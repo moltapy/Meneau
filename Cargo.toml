@@ -42,7 +42,7 @@ parking_lot = "0.12"
 pollster = "1.0"
 serde = { version = "1.0.229", features = ["derive"] }
 swash = "0.2.10"
-taffy = { version = "0.15.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid"] }
+taffy = { version = "0.17.0", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid"] }
 thiserror = "2.0"
 toml = "1.2.2"
 tracing = "0.1.44"
