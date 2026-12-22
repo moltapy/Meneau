@@ -2166,13 +2166,20 @@ mod tests {
         let sw = m.compute_soft_wrap_visible_range(f32::MAX, 19.0);
         assert_eq!(sw, 0..2);
 
-        // 2. 100k-line document soft-wrap cache reuse on unchanged frames & bounded A11y value.
-        let mut big_doc = String::with_capacity(100_000 * 6);
-        for i in 0..100_000usize {
+        // 2. Large-document soft-wrap cache reuse on unchanged frames & bounded A11y value.
+        // Under Miri, use fewer longer lines (still > 64 KiB total) so the A11y cap and
+        // cache reuse execute the exact same paths without minutes of interpreter overhead.
+        let (line_count, line_text) = if cfg!(miri) {
+            (200usize, "a".repeat(400))
+        } else {
+            (100_000usize, "abcde".to_owned())
+        };
+        let mut big_doc = String::with_capacity(line_count * (line_text.len() + 1));
+        for i in 0..line_count {
             if i > 0 {
                 big_doc.push('\n');
             }
-            big_doc.push_str("abcde");
+            big_doc.push_str(&line_text);
         }
         let big_model = cx.new_entity(|ecx| TextAreaModel::new(big_doc, ecx));
         let big_view = cx.new_entity(|_| MaxHeightView {
@@ -2250,7 +2257,10 @@ mod tests {
     #[test]
     fn wrap_updates_only_newly_shaped_lines_on_round_trip() {
         let mut cx = AppContext::new();
-        let model = cx.new_entity(|cx| TextAreaModel::new("abcd\n".repeat(99_999) + "abcd", cx));
+        let line_count = if cfg!(miri) { 160usize } else { 100_000usize };
+        let scan_limit = if cfg!(miri) { 24usize } else { 120usize };
+        let model =
+            cx.new_entity(|cx| TextAreaModel::new("abcd\n".repeat(line_count - 1) + "abcd", cx));
         let layout = synthetic_layout(
             "abcd",
             &[
@@ -2266,9 +2276,9 @@ mod tests {
             m.last_font_size = 13.;
             m.last_line_height = 19.;
             m.rebuild_soft_wrap_rows();
-            assert_eq!(m.soft_wrap_rows.len(), 100_000);
+            assert_eq!(m.soft_wrap_rows.len(), line_count);
             let mut measured = std::collections::HashSet::new();
-            for pos in (0..120).chain((0..120).rev()) {
+            for pos in (0..scan_limit).chain((0..scan_limit).rev()) {
                 m.scroll_y = pos as f32 * 19.;
                 let visible = m.compute_soft_wrap_visible_range(200., 19.);
                 assert!(visible.len() < 32);
@@ -2282,10 +2292,16 @@ mod tests {
                 m.rebuild_soft_wrap_rows();
                 assert_eq!(m.soft_wrap_rebuilds, 1);
                 assert_eq!(m.soft_wrap_rows.updates, measured.len());
-                assert_eq!(m.soft_wrap_rows.len(), 100_000 + measured.len());
+                assert_eq!(m.soft_wrap_rows.len(), line_count + measured.len());
                 let last = m.soft_wrap_rows.len() - 1;
-                assert_eq!(m.soft_wrap_rows.get(last).unwrap().logical_line, 99_999);
-                assert_eq!(m.soft_wrap_rows.visual_index(99_999, m.edit.len()), last);
+                assert_eq!(
+                    m.soft_wrap_rows.get(last).unwrap().logical_line,
+                    line_count - 1
+                );
+                assert_eq!(
+                    m.soft_wrap_rows.visual_index(line_count - 1, m.edit.len()),
+                    last
+                );
             }
         });
     }

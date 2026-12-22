@@ -153,10 +153,11 @@ fn concurrent_latest_flood_and_critical_producers_account_for_every_result() {
         }
         full
     };
+    let latest_count: i32 = if cfg!(miri) { 256 } else { 100_000 };
     let rejected = std::thread::scope(|scope| {
         let latest = scope.spawn(|| {
             barrier.wait();
-            for seq in 0..100_000 {
+            for seq in 0..latest_count {
                 sender
                     .post(
                         TaskScope::App,
@@ -177,7 +178,7 @@ fn concurrent_latest_flood_and_critical_producers_account_for_every_result() {
     assert_eq!(stats.accepted + rejected, 1400);
     assert_eq!((stats.accepted, stats.pending), (1024, 1024));
     app.update_foreground(app.now());
-    assert_eq!(app.global::<i32>(), Some(&99_999));
+    assert_eq!(app.global::<i32>(), Some(&(latest_count - 1)));
     for _ in 1..17 {
         app.update_foreground(app.now());
     }
