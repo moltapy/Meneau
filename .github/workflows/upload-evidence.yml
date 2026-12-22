@@ -1,0 +1,54 @@
+name: Upload Release Evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_name:
+        description: Artifact name (e.g. meneau-0.3.0-evidence)
+        required: true
+        type: string
+      payload_b64:
+        description: Base64-encoded tar.xz archive of manifest.json and evidence JSON files
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload reviewed evidence bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Decode and validate evidence archive
+        env:
+          PAYLOAD_B64: ${{ inputs.payload_b64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, io, json, os, tarfile
+          from pathlib import Path
+
+          out = Path(os.environ["RUNNER_TEMP"]) / "evidence"
+          out.mkdir(parents=True, exist_ok=True)
+          raw = base64.b64decode(os.environ["PAYLOAD_B64"])
+          with tarfile.open(fileobj=io.BytesIO(raw), mode="r:xz") as tf:
+              for member in tf.getmembers():
+                  name = Path(member.name)
+                  if not member.isfile() or len(name.parts) != 1 or name.suffix != ".json":
+                      raise SystemExit(f"disallowed archive member: {member.name}")
+                  data = tf.extractfile(member).read()
+                  json.loads(data)
+                  (out / name.name).write_bytes(data)
+          manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+          for key, fname in manifest.items():
+              if not (out / fname).is_file():
+                  raise SystemExit(f"manifest target missing: {key} -> {fname}")
+          print(f"Validated {len(manifest)} evidence entries in {out}")
+          PY
+      - name: Upload evidence artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 90
+          if-no-files-found: error
