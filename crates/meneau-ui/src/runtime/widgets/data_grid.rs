@@ -1513,17 +1513,20 @@ mod tests {
             assert_eq!(m.selected, Some(0));
         });
         let _ = window.render_root(&root, &mut cx, &mut MonospaceEstimateMeasurer);
-        assert!(scroll.read(&cx).unwrap().offset_y() > 50_000.);
+        assert!(scroll.read(&cx).unwrap().offset_y() > expected_h - 400.0);
         model.update(&mut cx, |m, cx| m.set_rows(m.rows[..20].to_vec(), cx));
         let small = window.render_root(&root, &mut cx, &mut MonospaceEstimateMeasurer);
         let sc = scroll.read(&cx).unwrap();
         assert_eq!(sc.content_height(), 600.);
         assert_eq!(sc.offset_y(), sc.max_scroll_y());
+        let fifth_from_end = format!("item-{:04}", last_row - 5);
         assert!(
             small
                 .texts()
                 .iter()
-                .any(|r| r.text.as_ref() == "item-1994" && r.bounds.y >= 30. && r.bounds.y < 100.)
+                .any(|r| r.text.as_ref() == fifth_from_end
+                    && r.bounds.y >= 30.
+                    && r.bounds.y < 100.)
         );
     }
 
