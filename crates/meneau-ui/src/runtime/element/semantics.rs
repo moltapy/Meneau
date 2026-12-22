@@ -377,6 +377,17 @@ impl WindowContext {
         }
         let actionable = |n: &HitNode| match action {
             Click(_) => {
+                !n.meta.click_barrier_only
+                    && (n.on_click.is_some()
+                        || n.on_mouse_down.is_some()
+                        || n.on_mouse_up.is_some())
+            }
+            Scroll { .. } => n.on_scroll.is_some(),
+            TypeIme { .. } => n.on_ime.is_some() && n.focus_id.is_some() && n.meta.editable,
+            KeyChord(_) => false,
+        };
+        let intercepts = |n: &HitNode| match action {
+            Click(_) => {
                 n.on_click.is_some() || n.on_mouse_down.is_some() || n.on_mouse_up.is_some()
             }
             Scroll { .. } => n.on_scroll.is_some(),
@@ -386,7 +397,7 @@ impl WindowContext {
         if !actionable(node)
             || chain[position + 1..]
                 .iter()
-                .any(|&i| self.hit_nodes.get(i).is_some_and(actionable))
+                .any(|&i| self.hit_nodes.get(i).is_some_and(intercepts))
         {
             return Err(NotActionable);
         }

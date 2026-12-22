@@ -60,8 +60,8 @@ def completed_rows():
 def bundle(directory, rows, transform=None):
     manifest = {}
     for i, row in enumerate(rows):
-        output = (f"readback_passed: true\ncheck {i} completed"
-                  if row["check"] == "DX12 readback" else f"check {i} completed")
+        output = (f'DX12_READBACK {{"readback_passed":true}}\ntest result: ok. 1 passed; 0 failed; check {i} completed'
+                  if row["check"] == "DX12 readback" else f"test result: ok. 1 passed; 0 failed; check {i} completed")
         data = dict(row, exit_code=0, output=output,
                     output_sha256=hashlib.sha256(output.encode()).hexdigest())
         del data["evidence_digest"]
@@ -317,6 +317,30 @@ class DocumentationTests(unittest.TestCase):
             rows[0]["adapter"] = "virgl"
             with self.assertRaisesRegex(ValueError, "physical DX12"):
                 verify.validate_matrix(rows, evidence_dir=None)
+            # DX12 readback must reject suffix-key spoofing and non-zero failed tests,
+            # while accepting standard Cargo "0 failed" summary lines.
+            for bad_output, expected_err in [
+                ('DX12_READBACK {"previous_readback_passed":true}\ntest result: ok. 1 passed; 0 failed;',
+                 "readback_passed"),
+                ('DX12_READBACK {"readback_passed":false}\ntest result: ok. 1 passed; 0 failed;',
+                 "indicates failure"),
+                ('DX12_READBACK {"readback_passed":true}\ntest result: FAILED. 0 passed; 1 failed;',
+                 "indicates failure"),
+                ('no json marker here\ntest result: ok. 1 passed; 0 failed;',
+                 "DX12_READBACK"),
+            ]:
+                rows = completed_rows()
+                with self.subTest(bad_output=bad_output):
+                    bundle(
+                        directory,
+                        rows,
+                        transform=lambda d, out=bad_output: json.dumps(
+                            d | {"output": out, "output_sha256": hashlib.sha256(out.encode()).hexdigest()}
+                            if d["check"] == "DX12 readback" else d
+                        ).encode(),
+                    )
+                    with self.assertRaisesRegex(ValueError, expected_err):
+                        verify.validate_matrix(rows, directory, True)
 
     def test_reject_missing_evidence_and_non_physical_adapter(self):
         rows = verify.record(verify.MATRIX, "matrix")

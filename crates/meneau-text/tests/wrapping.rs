@@ -385,13 +385,44 @@ fn rtl_combining_and_indic_zwj_stay_on_grapheme_boundaries_across_narrow_widths(
         "שָׁלוֹם עוֹלָם",
         "שלום e\u{301} 👩\u{200d}👩\u{200d}👧\u{200d}👦 fin",
         "aक\u{94d}\u{200d}षb",
+        "a \u{301}b",
+        "\u{600} א",
+        "אx\u{301}b",
     ];
     for text in samples {
-        for width in [1.0f32, 5.0, 12.0, 20.0, 30.0, 48.0, 80.0] {
+        let boundaries: std::collections::HashSet<usize> = meneau_text::grapheme_indices(text)
+            .map(|(i, _)| i)
+            .chain(std::iter::once(text.len()))
+            .collect();
+        for width in [
+            1.0f32, 4.0, 5.0, 12.0, 19.0, 20.0, 25.0, 30.0, 32.0, 39.0, 48.0, 80.0,
+        ] {
             let wrapped = eng
                 .shape_wrapped_line(text, &style, width)
                 .expect("wrapped complex script");
             assert_contiguous(text, &wrapped);
+            for (idx, row) in wrapped.rows.iter().enumerate() {
+                assert!(
+                    !row.range.is_empty(),
+                    "sample {text:?} width {width} produced empty row {idx}: {:?}",
+                    row.range
+                );
+                assert!(
+                    boundaries.contains(&row.range.start) && boundaries.contains(&row.range.end),
+                    "sample {text:?} width {width} row {idx} {:?} splits grapheme cluster",
+                    row.range
+                );
+                let visible_slice = text[row.range.clone()].trim_end_matches(' ');
+                let row_graphemes = meneau_text::grapheme_indices(visible_slice).count();
+                if row_graphemes > 1 {
+                    assert!(
+                        row.line.width <= width + 0.05,
+                        "sample {text:?} width {width} multi-grapheme row {idx} ({:?}) exceeds wrap width: {}",
+                        &text[row.range.clone()],
+                        row.line.width
+                    );
+                }
+            }
         }
     }
 }

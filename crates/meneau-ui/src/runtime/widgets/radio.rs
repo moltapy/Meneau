@@ -430,6 +430,9 @@ impl Radio {
                     control.stop_propagation();
                 })
                 .on_raw_key_down(move |ev: &KeyDownEvent, control, window, cx| {
+                    if control.is_default_prevented() {
+                        return;
+                    }
                     if matches!(ev.key, InputKey::Space | InputKey::Enter) {
                         if let Some(action) = key_action.as_ref() {
                             let _ = action.dispatch(&(), window, cx);

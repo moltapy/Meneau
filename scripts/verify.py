@@ -227,11 +227,18 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
             require(isinstance(output, str) and output.strip()
                     and hashlib.sha256(output.encode("utf-8")).hexdigest() == evidence.get("output_sha256"),
                     f"missing output or invalid output digest for {row_id}")
-            require(not re.search(r'(?:^|\b)(?:FAIL|FAILED|test result:\s*FAILED|"?readback_passed"?\s*:\s*false)(?:\b|$)',
-                                  output, re.I), f"evidence output indicates failure for {row_id}")
+            require(not re.search(r'(?:^|\b)(?:FAIL|FAILED)(?:\b|$)|test result:\s*FAILED|\b[1-9]\d*\s+failed\b|"readback_passed"\s*:\s*false\b',
+                                  output), f"evidence output indicates failure for {row_id}")
             if check == "DX12 readback":
-                require(bool(re.search(r'"?readback_passed"?\s*:\s*true\b', output, re.I)),
-                        f"DX12 evidence output missing readback_passed confirmation for {row_id}")
+                matches = re.findall(r"(?m)^\s*DX12_READBACK\s+(\{.*\})\s*$", output)
+                require(len(matches) == 1,
+                        f"DX12 evidence output must contain exactly one DX12_READBACK JSON object for {row_id}")
+                try:
+                    dx12_record = json.loads(matches[0])
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"invalid DX12_READBACK JSON for {row_id}: {exc}") from exc
+                require(isinstance(dx12_record, dict) and dx12_record.get("readback_passed") is True,
+                        f"DX12 evidence output missing readback_passed: true confirmation for {row_id}")
         elif evidence_dir is not None:
             # In candidate mode, verify local verification log files whenever present on disk.
             log_map = {("Windows", "x64", "DX12 readback"): Path(evidence_dir) / "dx12.log",

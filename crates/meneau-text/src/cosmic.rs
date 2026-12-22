@@ -811,30 +811,57 @@ impl CosmicTextEngine {
         if layouts.is_empty() {
             return Err(TextError::LayoutFailed);
         }
-        let layouts = rejoin_split_graphemes(shaped_text, shape.rtl, layouts);
+        let (repaired_layouts, explicit_ranges) = if needs_grapheme_repair(shaped_text, &layouts) {
+            let repaired = repair_wrapped_graphemes(
+                &mut self.font_system,
+                shaped_text,
+                &attrs_list,
+                style,
+                width,
+                &shape,
+            );
+            let mut out_layouts = Vec::with_capacity(repaired.len());
+            let mut out_ranges = Vec::with_capacity(repaired.len());
+            for (range, layout) in repaired {
+                out_ranges.push(range);
+                out_layouts.push(layout);
+            }
+            (out_layouts, Some(out_ranges))
+        } else {
+            (layouts, None)
+        };
+        let layouts = repaired_layouts;
 
         let mut ranges = Vec::with_capacity(layouts.len());
-        let mut start = 0;
-        for (index, layout) in layouts.iter().enumerate() {
-            let end = if let Some(next) = layouts.get(index + 1) {
-                let next_start = next.glyphs.iter().map(|glyph| glyph.start).min();
-                let row_end = layout
-                    .glyphs
-                    .iter()
-                    .map(|glyph| glyph.end)
-                    .max()
-                    .unwrap_or(start);
-                next_start
-                    .filter(|next_start| *next_start > start)
-                    .unwrap_or(row_end.max(start))
-            } else {
-                shaped_text.len()
-            };
-            let end = end.clamp(start, shaped_text.len());
-            let mapped_start = offset_map.as_ref().map_or(start, |map| map[start]);
-            let mapped_end = offset_map.as_ref().map_or(end, |map| map[end]);
-            ranges.push(mapped_start..mapped_end);
-            start = end;
+        if let Some(raw_ranges) = explicit_ranges {
+            for raw in raw_ranges {
+                let mapped_start = offset_map.as_ref().map_or(raw.start, |map| map[raw.start]);
+                let mapped_end = offset_map.as_ref().map_or(raw.end, |map| map[raw.end]);
+                ranges.push(mapped_start..mapped_end);
+            }
+        } else {
+            let mut start = 0;
+            for (index, layout) in layouts.iter().enumerate() {
+                let end = if let Some(next) = layouts.get(index + 1) {
+                    let next_start = next.glyphs.iter().map(|glyph| glyph.start).min();
+                    let row_end = layout
+                        .glyphs
+                        .iter()
+                        .map(|glyph| glyph.end)
+                        .max()
+                        .unwrap_or(start);
+                    next_start
+                        .filter(|next_start| *next_start > start)
+                        .unwrap_or(row_end.max(start))
+                } else {
+                    shaped_text.len()
+                };
+                let end = end.clamp(start, shaped_text.len());
+                let mapped_start = offset_map.as_ref().map_or(start, |map| map[start]);
+                let mapped_end = offset_map.as_ref().map_or(end, |map| map[end]);
+                ranges.push(mapped_start..mapped_end);
+                start = end;
+            }
         }
 
         let mut rows = Vec::with_capacity(layouts.len());
@@ -981,118 +1008,156 @@ fn text_attrs<'a>(
         .letter_spacing(style.letter_spacing / style.font_size)
 }
 
-/// Rejoins extended grapheme clusters (including LTR/RTL ZWJ emoji fallback
-/// runs, Hebrew/Latin combining marks, and Indic ZWJ sequences) that
-/// `cosmic-text` split across adjacent wrapped rows, in a single `O(N)` pass.
+/// Checks in `O(N)` whether `cosmic-text`'s wrapped rows split any Unicode
+/// extended grapheme cluster (including space + combining mark, ZWJ emoji,
+/// Hebrew/Latin combining marks, and Indic ZWJ clusters) or produced an empty
+/// multi-row entry.
 ///
-/// Each grapheme cluster stays atomic on the row that started it, metrics
-/// (`max_ascent`, `max_descent`, `w`) are updated to match the moved glyphs,
-/// and emptied continuation rows are dropped without shifting the vector.
-fn rejoin_split_graphemes(
-    shaped_text: &str,
-    line_rtl: bool,
-    layouts: Vec<LayoutLine>,
-) -> Vec<LayoutLine> {
+/// Untouched lines return `false` so `cosmic-text`'s exact word wrapping,
+/// RTL advance widths, and hanging diacritic offsets remain verbatim.
+fn needs_grapheme_repair(shaped_text: &str, layouts: &[LayoutLine]) -> bool {
     if layouts.len() <= 1 || shaped_text.is_empty() {
-        return layouts;
+        return false;
     }
     let len = shaped_text.len();
-    let mut grapheme_end = vec![len; len + 1];
-    for (g_start, g) in shaped_text.grapheme_indices(true) {
+    let mut is_boundary = vec![false; len + 1];
+    is_boundary[0] = true;
+    is_boundary[len] = true;
+    for (g_start, _) in shaped_text.grapheme_indices(true) {
+        is_boundary[g_start] = true;
+    }
+    let mut prev_max_end = 0usize;
+    for layout in layouts {
+        if layout.glyphs.is_empty() {
+            return true;
+        }
+        let mut row_min_start = usize::MAX;
+        let mut row_max_end = 0usize;
+        for glyph in &layout.glyphs {
+            if glyph.start >= glyph.end || glyph.end > len {
+                return true;
+            }
+            if !is_boundary[glyph.start] || !is_boundary[glyph.end] {
+                return true;
+            }
+            row_min_start = row_min_start.min(glyph.start);
+            row_max_end = row_max_end.max(glyph.end);
+        }
+        if row_min_start < prev_max_end {
+            return true;
+        }
+        prev_max_end = prev_max_end.max(row_max_end);
+    }
+    false
+}
+
+/// Re-wraps `shaped_text` on atomic Unicode extended grapheme cluster
+/// boundaries in `O(N)` time, shaping each repaired row intact with HarfBuzz
+/// (`Wrap::None`) so combining marks, bidi ordering, `max_ascent`/`max_descent`,
+/// and advance widths remain exact.
+fn repair_wrapped_graphemes(
+    font_system: &mut FontSystem,
+    shaped_text: &str,
+    attrs_list: &AttrsList,
+    style: &TextStyle,
+    max_width: f32,
+    full_shape: &ShapeLine,
+) -> Vec<(std::ops::Range<usize>, LayoutLine)> {
+    let len = shaped_text.len();
+    let mut clusters: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut byte_to_cluster = vec![0usize; len];
+    for (idx, (g_start, g)) in shaped_text.grapheme_indices(true).enumerate() {
         let g_end = g_start + g.len();
-        for slot in &mut grapheme_end[g_start..g_end] {
-            *slot = g_end;
+        clusters.push(g_start..g_end);
+        for slot in &mut byte_to_cluster[g_start..g_end] {
+            *slot = idx;
         }
     }
-    let snap_end = |byte: usize| -> usize {
-        if byte == 0 {
-            0
-        } else {
-            grapheme_end[(byte - 1).min(len - 1)]
-        }
-    };
-    let line_max_end = |line: &LayoutLine| -> usize {
-        line.glyphs
-            .iter()
-            .map(|glyph| snap_end(glyph.end).max(grapheme_end[glyph.start.min(len - 1)]))
-            .max()
-            .unwrap_or(0)
-    };
-    let normalize_row = |line: &mut LayoutLine| {
-        if line.glyphs.is_empty() {
-            line.w = 0.0;
-            return;
-        }
-        let min_x = line
-            .glyphs
-            .iter()
-            .map(|glyph| glyph.x)
-            .fold(f32::INFINITY, f32::min);
-        if min_x.is_finite() && min_x != 0.0 {
-            for glyph in &mut line.glyphs {
-                glyph.x -= min_x;
+    if clusters.is_empty() {
+        return Vec::new();
+    }
+
+    // Measure each atomic grapheme cluster's advance width once in O(N) from
+    // the already-shaped un-wrapped paragraph.
+    let mut cluster_widths = vec![0.0f32; clusters.len()];
+    let full_layouts = full_shape.layout(
+        style.font_size,
+        None,
+        Wrap::None,
+        None,
+        None,
+        Hinting::Disabled,
+    );
+    if let Some(full_line) = full_layouts.first() {
+        for glyph in &full_line.glyphs {
+            if glyph.start < len && glyph.w.is_finite() {
+                let cid = byte_to_cluster[glyph.start];
+                cluster_widths[cid] += glyph.w.max(0.0);
             }
         }
-        line.w = line
-            .glyphs
-            .iter()
-            .map(|glyph| glyph.x + glyph.w)
-            .fold(0.0, f32::max);
+    }
+
+    // Greedily pack atomic grapheme clusters into rows and shape each repaired
+    // row intact with `Wrap::None`. If contextual shaping (e.g. Arabic final
+    // forms at a newly introduced break) widens a multi-grapheme row past
+    // `max_width`, trim trailing clusters onto the next row so no
+    // multi-grapheme row exceeds `max_width`.
+    let shape_slice = |font_system: &mut FontSystem, range: std::ops::Range<usize>| -> LayoutLine {
+        let slice = &shaped_text[range.clone()];
+        let row_shape = ShapeLine::new(
+            font_system,
+            slice,
+            attrs_list,
+            Shaping::Advanced,
+            style.tab_width,
+        );
+        let row_layouts = row_shape.layout(
+            style.font_size,
+            None,
+            Wrap::None,
+            None,
+            None,
+            Hinting::Disabled,
+        );
+        let mut layout = row_layouts.into_iter().next().unwrap_or(LayoutLine {
+            w: 0.0,
+            max_ascent: style.font_size * 0.8,
+            max_descent: style.font_size * 0.2,
+            line_height_opt: Some(style.line_height),
+            glyphs: Vec::new(),
+            decorations: Vec::new(),
+        });
+        for glyph in &mut layout.glyphs {
+            glyph.start += range.start;
+            glyph.end += range.start;
+        }
+        layout
     };
 
-    let mut merged: Vec<LayoutLine> = Vec::with_capacity(layouts.len());
-    let mut current_end = 0usize;
-    for mut next in layouts {
-        if merged.is_empty() {
-            current_end = line_max_end(&next);
-            merged.push(next);
-            continue;
+    let mut result = Vec::new();
+    let mut row_start_idx = 0usize;
+    while row_start_idx < clusters.len() {
+        let mut row_end_idx = row_start_idx + 1;
+        let mut row_width = cluster_widths[row_start_idx];
+        while row_end_idx < clusters.len()
+            && row_width + cluster_widths[row_end_idx] <= max_width + 1e-3
+        {
+            row_width += cluster_widths[row_end_idx];
+            row_end_idx += 1;
         }
-        // Any glyph whose logical byte range begins before `current_end` belongs
-        // to an extended grapheme cluster already started on the current row.
-        let mut carry = Vec::new();
-        let mut keep = Vec::with_capacity(next.glyphs.len());
-        for glyph in next.glyphs.drain(..) {
-            if glyph.start < current_end || glyph.end <= current_end {
-                carry.push(glyph);
-            } else {
-                keep.push(glyph);
-            }
+
+        let mut range = clusters[row_start_idx].start..clusters[row_end_idx - 1].end;
+        let mut layout = shape_slice(font_system, range.clone());
+        while row_end_idx - row_start_idx > 1 && layout.w > max_width + 1e-3 {
+            row_end_idx -= 1;
+            range = clusters[row_start_idx].start..clusters[row_end_idx - 1].end;
+            layout = shape_slice(font_system, range.clone());
         }
-        if !carry.is_empty() {
-            let current = merged.last_mut().expect("non-empty merged layouts");
-            current.max_ascent = current.max_ascent.max(next.max_ascent);
-            current.max_descent = current.max_descent.max(next.max_descent);
-            let carry_w: f32 = carry.iter().map(|glyph| glyph.w).sum();
-            if line_rtl {
-                for glyph in &mut current.glyphs {
-                    glyph.x += carry_w;
-                }
-                let mut x = 0.0;
-                for mut glyph in carry {
-                    glyph.x = x;
-                    x += glyph.w;
-                    current.glyphs.push(glyph);
-                }
-            } else {
-                let mut x = current.w;
-                for mut glyph in carry {
-                    glyph.x = x;
-                    x += glyph.w;
-                    current.glyphs.push(glyph);
-                }
-            }
-            normalize_row(current);
-            current_end = current_end.max(line_max_end(current));
-        }
-        if !keep.is_empty() {
-            next.glyphs = keep;
-            normalize_row(&mut next);
-            current_end = current_end.max(line_max_end(&next));
-            merged.push(next);
-        }
+
+        result.push((range, layout));
+        row_start_idx = row_end_idx;
     }
-    merged
+    result
 }
 
 fn convert_layout(

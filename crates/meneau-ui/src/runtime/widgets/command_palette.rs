@@ -802,6 +802,9 @@ impl CommandPaletteHost {
     /// Confirms the selected enabled command, closes the palette, and emits
     /// [`CommandPaletteEvent::Selected`].
     pub fn confirm(&mut self, cx: &mut EntityContext<'_, Self>) -> Option<CommandId> {
+        if !self.open {
+            return None;
+        }
         let id = self.model.confirm()?;
         self.open = false;
         self.preedit = None;
@@ -817,6 +820,9 @@ impl CommandPaletteHost {
         index: usize,
         cx: &mut EntityContext<'_, Self>,
     ) -> Option<CommandId> {
+        if !self.open {
+            return None;
+        }
         if !self
             .model
             .visible()
@@ -827,6 +833,27 @@ impl CommandPaletteHost {
         }
         self.model.state_mut().set_selected(Some(index));
         self.confirm(cx)
+    }
+
+    /// Selects and confirms the currently visible enabled row matching `id`.
+    ///
+    /// Returns `None` if the palette is already closed or `id` is no longer in
+    /// the current filtered visible list (for example after a same-frame query
+    /// update).
+    pub fn select_and_confirm_id(
+        &mut self,
+        id: &CommandId,
+        cx: &mut EntityContext<'_, Self>,
+    ) -> Option<CommandId> {
+        if !self.open {
+            return None;
+        }
+        let index = self
+            .model
+            .visible()
+            .iter()
+            .position(|entry| entry.id() == id && entry.is_enabled())?;
+        self.select_and_confirm(index, cx)
     }
 }
 
@@ -1061,11 +1088,15 @@ impl CommandPalette {
         };
 
         let ime_host = self.host.clone();
-        let ime_query_cb = self.on_query_change.clone();
-        // Share the full snapshot model across listeners so same-frame edits
-        // recompute the filtered selection before Enter confirms.
+        let query_notifier = QueryNotifier::new(self.on_query_change.clone());
+        let ime_query_cb = query_notifier.clone();
+        // Share the full snapshot model and open state across listeners so
+        // same-frame edits recompute filtered visibility before Enter or row
+        // clicks confirm, and closing suppresses duplicate same-frame triggers.
         let live_model = Rc::new(RefCell::new(model.clone()));
+        let live_open = Rc::new(std::cell::Cell::new(is_open));
         let ime_model_snapshot = live_model.clone();
+        let ime_open = live_open.clone();
         let mut search_box = div()
             .accessibility(
                 Accessibility::new(AccessibilityRole::TextInput)
@@ -1088,12 +1119,15 @@ impl CommandPalette {
                         let next = (!text.is_empty()).then(|| (text.clone(), byte));
                         if let Some(host) = ime_host.as_ref() {
                             host.update(cx, |h, hcx| {
+                                if !h.is_open() {
+                                    return;
+                                }
                                 if h.preedit != next {
                                     h.preedit = next;
                                     hcx.notify();
                                 }
                             });
-                        } else {
+                        } else if ime_open.get() {
                             window.palette_preedit = next.map(|(s, i)| (resolved_focus, s, i));
                             window.invalidate_interaction(cx);
                         }
@@ -1106,6 +1140,9 @@ impl CommandPalette {
                         if let Some(host) = ime_host.as_ref() {
                             let mut updated = None;
                             host.update(cx, |h, hcx| {
+                                if !h.is_open() {
+                                    return;
+                                }
                                 let had_preedit = h.preedit.take().is_some();
                                 if !committed.is_empty() {
                                     h.push_query(committed, hcx);
@@ -1114,12 +1151,10 @@ impl CommandPalette {
                                     hcx.notify();
                                 }
                             });
-                            if let (Some(updated), Some(cb)) = (updated, ime_query_cb.as_ref())
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(&updated, window, cx);
+                            if let Some(updated) = updated {
+                                ime_query_cb.notify(updated, window, cx);
                             }
-                        } else if !committed.is_empty() {
+                        } else if ime_open.get() && !committed.is_empty() {
                             let updated = {
                                 let mut snap = ime_model_snapshot.borrow_mut();
                                 let mut next = snap.query().to_owned();
@@ -1127,11 +1162,7 @@ impl CommandPalette {
                                 snap.set_query(&next);
                                 next
                             };
-                            if let Some(cb) = ime_query_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(&updated, window, cx);
-                            }
+                            ime_query_cb.notify(updated, window, cx);
                         }
                         control.stop_propagation();
                     }
@@ -1299,20 +1330,39 @@ impl CommandPalette {
                     let click_id = entry.id().clone();
                     let click_host = self.host.clone();
                     let click_cb = self.on_select.clone();
+                    let click_model_snapshot = live_model.clone();
+                    let click_open = live_open.clone();
                     row = row.cursor(CursorIcon::Pointer).on_raw_click(
                         move |ev, control, window, cx| {
                             if ev.button != PointerButton::Left {
                                 return;
                             }
-                            if let Some(host) = click_host.as_ref() {
+                            let confirmed = if let Some(host) = click_host.as_ref() {
+                                let mut id = None;
                                 host.update(cx, |h, hcx| {
-                                    h.select_and_confirm(index, hcx);
+                                    id = h.select_and_confirm_id(&click_id, hcx);
                                 });
-                            }
-                            if let Some(cb) = click_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
+                                id
+                            } else if click_open.get()
+                                && click_model_snapshot
+                                    .borrow()
+                                    .visible()
+                                    .iter()
+                                    .any(|entry| entry.id() == &click_id && entry.is_enabled())
                             {
-                                f(&click_id, window, cx);
+                                click_open.set(false);
+                                Some(click_id.clone())
+                            } else {
+                                None
+                            };
+                            if let Some(confirmed_id) = confirmed {
+                                if let Some(cb) = click_cb.as_ref()
+                                    && let Ok(mut f) = cb.try_borrow_mut()
+                                {
+                                    f(&confirmed_id, window, cx);
+                                }
+                            } else {
+                                window.focus(resolved_focus);
                             }
                             control.stop_propagation();
                         },
@@ -1348,12 +1398,14 @@ impl CommandPalette {
         let key_host = self.host.clone();
         let key_select_cb = self.on_select.clone();
         let key_dismiss_cb = self.on_dismiss.clone();
-        let key_query_cb = self.on_query_change.clone();
+        let key_query_cb = query_notifier.clone();
         let key_model_snapshot = live_model.clone();
+        let key_open = live_open.clone();
 
         let text_host = self.host.clone();
-        let text_query_cb = self.on_query_change.clone();
+        let text_query_cb = query_notifier;
         let text_model_snapshot = live_model;
+        let text_open = live_open;
 
         let body = div()
             .flex_col()
@@ -1362,19 +1414,20 @@ impl CommandPalette {
             .key_context("CommandPalette")
             .on_raw_text_input(move |ev: &TextInputEvent, control, window, cx| {
                 if let Some(host) = text_host.as_ref() {
-                    let mut updated = String::new();
+                    let mut updated = None;
                     host.update(cx, |h, hcx| {
+                        if !h.is_open() {
+                            return;
+                        }
                         h.push_query(&ev.text, hcx);
-                        updated = h.model().query().to_owned();
+                        updated = Some(h.model().query().to_owned());
                     });
-                    if let Some(cb) = text_query_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(&updated, window, cx);
+                    if let Some(updated) = updated {
+                        text_query_cb.notify(updated, window, cx);
+                        control.stop_propagation();
+                        control.prevent_default();
                     }
-                    control.stop_propagation();
-                    control.prevent_default();
-                } else {
+                } else if text_open.get() {
                     let updated = {
                         let mut snap = text_model_snapshot.borrow_mut();
                         let mut next = snap.query().to_owned();
@@ -1382,16 +1435,23 @@ impl CommandPalette {
                         snap.set_query(&next);
                         next
                     };
-                    if let Some(cb) = text_query_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(&updated, window, cx);
-                    }
+                    text_query_cb.notify(updated, window, cx);
                     control.stop_propagation();
                     control.prevent_default();
                 }
             })
             .on_raw_key_down(move |ev: &KeyDownEvent, control, window, cx| {
+                if control.is_default_prevented() {
+                    return;
+                }
+                let palette_open = if let Some(host) = key_host.as_ref() {
+                    host.read(cx).is_some_and(CommandPaletteHost::is_open)
+                } else {
+                    key_open.get()
+                };
+                if !palette_open {
+                    return;
+                }
                 let composing_now = if let Some(host) = key_host.as_ref() {
                     host.read(cx).is_some_and(|h| h.preedit.is_some())
                 } else {
@@ -1401,6 +1461,10 @@ impl CommandPalette {
                         .is_some_and(|(fid, text, _)| *fid == resolved_focus && !text.is_empty())
                 } || window.is_focus_composing(resolved_focus);
                 match ev.key {
+                    InputKey::ArrowLeft | InputKey::ArrowRight if composing_now => {
+                        control.stop_propagation();
+                        control.prevent_default();
+                    }
                     InputKey::ArrowDown => {
                         if composing_now {
                             control.stop_propagation();
@@ -1455,10 +1519,8 @@ impl CommandPalette {
                             if cancelled {
                                 window.cancel_active_composition();
                             }
-                            if let (Some(updated), Some(cb)) = (updated, key_query_cb.as_ref())
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(&updated, window, cx);
+                            if let Some(updated) = updated {
+                                key_query_cb.notify(updated, window, cx);
                             }
                             control.stop_propagation();
                             control.prevent_default();
@@ -1477,11 +1539,7 @@ impl CommandPalette {
                                 snap.set_query(&next);
                                 next
                             };
-                            if let Some(cb) = key_query_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(&updated, window, cx);
-                            }
+                            key_query_cb.notify(updated, window, cx);
                             control.stop_propagation();
                             control.prevent_default();
                         }
@@ -1500,7 +1558,11 @@ impl CommandPalette {
                             });
                             id
                         } else {
-                            key_model_snapshot.borrow().confirm()
+                            let id = key_model_snapshot.borrow().confirm();
+                            if id.is_some() {
+                                key_open.set(false);
+                            }
+                            id
                         };
                         if let Some(id) = confirmed {
                             if let Some(cb) = key_select_cb.as_ref()
@@ -1528,10 +1590,13 @@ impl CommandPalette {
                         if cancelled_preedit {
                             window.cancel_active_composition();
                             window.invalidate_interaction(cx);
-                        } else if let Some(cb) = key_dismiss_cb.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(window, cx);
+                        } else {
+                            key_open.set(false);
+                            if let Some(cb) = key_dismiss_cb.as_ref()
+                                && let Ok(mut f) = cb.try_borrow_mut()
+                            {
+                                f(window, cx);
+                            }
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -1564,6 +1629,36 @@ impl CommandPalette {
         }
 
         dialog.into_any_element()
+    }
+}
+
+#[derive(Clone)]
+struct QueryNotifier {
+    cb: Option<QueryCallback>,
+    pending: Rc<RefCell<Option<String>>>,
+}
+
+impl QueryNotifier {
+    fn new(cb: Option<QueryCallback>) -> Self {
+        Self {
+            cb,
+            pending: Rc::new(RefCell::new(None)),
+        }
+    }
+
+    fn notify(&self, query: String, window: &mut WindowContext, cx: &mut AppContext) {
+        let Some(cb) = self.cb.as_ref() else {
+            return;
+        };
+        let Ok(mut f) = cb.try_borrow_mut() else {
+            *self.pending.borrow_mut() = Some(query);
+            return;
+        };
+        let mut next = Some(query);
+        while let Some(q) = next {
+            f(&q, window, cx);
+            next = self.pending.borrow_mut().take();
+        }
     }
 }
 
@@ -2357,6 +2452,187 @@ mod tests {
         );
         assert_eq!(
             confirmed.borrow().as_slice(),
+            &[CommandId::from("cmd.open")]
+        );
+        // 4. After confirming closed, a second same-frame Enter must not confirm again.
+        w.dispatch_input(
+            InputEvent::Key {
+                key: InputKey::Enter,
+                state: KeyState::Pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            },
+            &mut app,
+        );
+        assert_eq!(
+            confirmed.borrow().as_slice(),
+            &[CommandId::from("cmd.open")]
+        );
+    }
+
+    #[test]
+    fn host_same_frame_stale_row_click_closed_enter_reentrant_query_and_ime_empty_commit() {
+        use crate::runtime::{AnyView, IntoNode, Node, Ui, View};
+        use meneau_core::{
+            ClickCount, InputBatchId, InputEvent, KeyState, Modifiers, Point, PointerButton,
+            PointerContact, PointerEvent, PointerId,
+        };
+
+        let events = Rc::new(RefCell::new(Vec::<CommandPaletteEvent>::new()));
+        let cb_selected = Rc::new(RefCell::new(Vec::<CommandId>::new()));
+        let queries = Rc::new(RefCell::new(Vec::<String>::new()));
+
+        let mut app = AppContext::new();
+        let host = app.new_entity(|cx| {
+            let mut h = CommandPaletteHost::new(
+                CommandPaletteModel::new(vec![
+                    CommandItem::new("cmd.delete", "Delete All").into(),
+                    CommandItem::new("cmd.open", "Open File").into(),
+                ]),
+                cx,
+            );
+            h.open(cx);
+            h
+        });
+        let ev_clone = events.clone();
+        let _sub = app.subscribe(&host, move |ev: &CommandPaletteEvent, _| {
+            ev_clone.borrow_mut().push(ev.clone());
+        });
+
+        struct HostView {
+            host: Entity<CommandPaletteHost>,
+            cb_selected: Rc<RefCell<Vec<CommandId>>>,
+            queries: Rc<RefCell<Vec<String>>>,
+        }
+        impl View for HostView {
+            fn view(&self, _ui: &Ui<Self>) -> Node {
+                let cb_selected = self.cb_selected.clone();
+                let queries = self.queries.clone();
+                div()
+                    .size_full()
+                    .child(
+                        CommandPalette::from_host(&self.host)
+                            .on_query_change(move |q, w, cx| {
+                                queries.borrow_mut().push(q.to_owned());
+                                if q == "a" {
+                                    let _ = w.dispatch_ime(ImeUpdate::Commit("b".into()), cx);
+                                }
+                            })
+                            .on_select(move |id, _, _| {
+                                cb_selected.borrow_mut().push(id.clone());
+                            }),
+                    )
+                    .into_node()
+            }
+        }
+
+        let view = app.new_entity(|_| HostView {
+            host: host.clone(),
+            cb_selected: cb_selected.clone(),
+            queries: queries.clone(),
+        });
+        let root = AnyView::from_view(view);
+        let mut w = WindowContext::new(Size::new(800., 600.), 1.);
+        let mut fonts = meneau_text::CosmicTextEngine::new();
+        let _ = w.render_root(&root, &mut app, &mut fonts);
+
+        // 1. IME Escape followed by Commit("") then late Commit("中") must reject both.
+        assert!(w.dispatch_ime(
+            ImeUpdate::Preedit {
+                text: "zhong".into(),
+                cursor: Some((0, 5)),
+            },
+            &mut app
+        ));
+        // ArrowLeft while composing must prevent_default so same-batch Text is suppressed.
+        let batch = InputBatchId(1);
+        w.dispatch_input_batch(
+            batch,
+            InputEvent::Key {
+                key: InputKey::ArrowLeft,
+                state: KeyState::Pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            },
+            &mut app,
+        );
+        w.dispatch_input_batch(batch, InputEvent::Text("X".into()), &mut app);
+        assert_eq!(host.read(&app).unwrap().model().query(), "");
+
+        w.dispatch_input(
+            InputEvent::Key {
+                key: InputKey::Escape,
+                state: KeyState::Pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            },
+            &mut app,
+        );
+        assert!(!w.dispatch_ime(ImeUpdate::Commit(String::new()), &mut app));
+        assert!(!w.dispatch_ime(ImeUpdate::Commit("中".into()), &mut app));
+        assert_eq!(host.read(&app).unwrap().model().query(), "");
+
+        // 2. Re-entrant on_query_change ("a" -> dispatches "b") must deliver BOTH "a" and "ab".
+        w.dispatch_input(InputEvent::Text("a".into()), &mut app);
+        assert_eq!(host.read(&app).unwrap().model().query(), "ab");
+        assert_eq!(queries.borrow().as_slice(), &["a", "ab"]);
+
+        // Reset query and render fresh frame so "cmd.delete" row is at index 0.
+        host.update(&mut app, |h, hcx| h.set_query("", hcx));
+        let scene = w.render_root(&root, &mut app, &mut fonts);
+        let delete_bounds = scene
+            .texts()
+            .iter()
+            .find(|t| t.text.as_ref() == "Delete All")
+            .expect("Delete All row")
+            .bounds;
+
+        // 3. Same-frame filter to "open", then click old Delete All coordinates:
+        //    must NOT confirm "cmd.delete" or mismatch Selected("open") vs callback("delete").
+        w.dispatch_input(InputEvent::Text("open".into()), &mut app);
+        let cx_pt = Point::new(
+            delete_bounds.x + delete_bounds.width * 0.5,
+            delete_bounds.y + delete_bounds.height * 0.5,
+        );
+        w.dispatch_input(
+            InputEvent::Pointer(PointerEvent::Pressed {
+                pointer_id: PointerId::MOUSE,
+                position: cx_pt,
+                button: PointerButton::Left,
+                click_count: ClickCount::SINGLE,
+                contact: PointerContact::default(),
+            }),
+            &mut app,
+        );
+        w.dispatch_input(
+            InputEvent::Pointer(PointerEvent::Released {
+                pointer_id: PointerId::MOUSE,
+                position: cx_pt,
+                button: PointerButton::Left,
+                click_count: ClickCount::SINGLE,
+                contact: PointerContact::default(),
+            }),
+            &mut app,
+        );
+        assert!(events.borrow().is_empty());
+        assert!(cb_selected.borrow().is_empty());
+        assert!(host.read(&app).unwrap().is_open());
+
+        // 4. Enter confirms "cmd.open" once; a second same-frame Enter must NOT confirm again.
+        let enter = InputEvent::Key {
+            key: InputKey::Enter,
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        w.dispatch_input(enter.clone(), &mut app);
+        w.dispatch_input(enter, &mut app);
+        assert_eq!(
+            events.borrow().as_slice(),
+            &[CommandPaletteEvent::Selected(CommandId::from("cmd.open"))]
+        );
+        assert_eq!(
+            cb_selected.borrow().as_slice(),
             &[CommandId::from("cmd.open")]
         );
     }

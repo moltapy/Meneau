@@ -216,7 +216,16 @@ impl WindowContext {
         self.flush_cancelled_surface(cx);
         let owner = self.active_ime_generation();
         match &update {
-            ImeUpdate::Commit(_) => {
+            ImeUpdate::Commit(text) => {
+                if self.composition_owner == Some(0) {
+                    // Keep the cancelled sentinel active across empty cancel-flush
+                    // commits (`Commit("")`) so a late non-empty commit arriving
+                    // right afterwards is still rejected.
+                    if !text.is_empty() {
+                        self.composition_owner = None;
+                    }
+                    return false;
+                }
                 if let Some(old) = self.composition_owner.take()
                     && Some(old) != owner
                 {

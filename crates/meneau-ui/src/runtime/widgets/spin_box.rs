@@ -572,6 +572,9 @@ impl SpinBox {
                     true
                 })
                 .on_raw_key_down(move |ev: &KeyDownEvent, control, window, cx| {
+                    if control.is_default_prevented() {
+                        return;
+                    }
                     let mut changed = false;
                     let mut next = 0.0;
                     match ev.key {

@@ -337,3 +337,83 @@ fn signal_short_circuits_equal_writes_and_drives_memo() {
     assert!(cx.dirty_signals().contains(&count.id()));
     assert!(cx.dirty_signals().contains(&doubled.signal().id()));
 }
+
+#[test]
+fn new_entity_swap_and_guard_take_do_not_corrupt_or_wedge_contexts() {
+    let mut a = AppContext::new();
+    let mut b = AppContext::new();
+    let b_entity = b.new_entity(|_| Counter { value: 999 });
+
+    // Swapping `a` and `b` inside `new_entity` must neither overwrite `b_entity`
+    // nor lose the newly constructed entity in the original context.
+    let a_entity = a.new_entity(|cx| {
+        std::mem::swap(cx.app(), &mut b);
+        Counter { value: 42 }
+    });
+    // Now `b` holds the original context `a`, and `a` holds the original context `b`.
+    assert_eq!(b_entity.read(&a).map(|c| c.value), Some(999));
+    assert_eq!(a_entity.read(&b).map(|c| c.value), Some(42));
+    assert_eq!(
+        a_entity.update(&mut b, |c, _| {
+            c.value += 1;
+            c.value
+        }),
+        Some(43)
+    );
+
+    // Taking `AppContext` inside an observer/subscriber callback must clean up
+    // `*_in_flight` on the original context and return listeners to it.
+    let mut orig = AppContext::new();
+    let src = orig.new_entity(|_| Counter { value: 0 });
+    let stolen: Rc<RefCell<Option<AppContext>>> = Rc::new(RefCell::new(None));
+    let obs_hits = Rc::new(Cell::new(0usize));
+    let sub_hits = Rc::new(Cell::new(0usize));
+
+    let stolen_obs = Rc::clone(&stolen);
+    let obs_hits_cb = Rc::clone(&obs_hits);
+    let watcher = orig.new_entity(|ecx| {
+        ecx.observe(&src, move |_: &mut Counter, _, cx| {
+            obs_hits_cb.set(obs_hits_cb.get() + 1);
+            if obs_hits_cb.get() == 1 {
+                *stolen_obs.borrow_mut() = Some(std::mem::take(cx.app()));
+            }
+        })
+        .unwrap()
+        .detach();
+        Counter { value: 0 }
+    });
+    let _watcher = watcher;
+
+    let stolen_sub = Rc::clone(&stolen);
+    let sub_hits_cb = Rc::clone(&sub_hits);
+    let _sub = orig.subscribe(&src, move |_: &CounterChanged, app| {
+        sub_hits_cb.set(sub_hits_cb.get() + 1);
+        if sub_hits_cb.get() == 1 {
+            *stolen_sub.borrow_mut() = Some(std::mem::take(app));
+        }
+    });
+
+    src.update(&mut orig, |_, cx| {
+        cx.notify();
+    });
+    let mut moved_orig = stolen.borrow_mut().take().expect("moved original app");
+    assert_eq!(obs_hits.get(), 1);
+    // Original context must NOT be wedged in `observers_in_flight`: subsequent
+    // notifications and events must still fire cleanly!
+    src.update(&mut moved_orig, |_, cx| {
+        cx.notify();
+        cx.emit(CounterChanged(1));
+    });
+    assert_eq!(obs_hits.get(), 2);
+    assert_eq!(sub_hits.get(), 1);
+    // Subscriber also took `AppContext` on its first hit; original context
+    // must NOT be wedged in `subscribers_in_flight` either!
+    let mut moved_again = stolen
+        .borrow_mut()
+        .take()
+        .expect("moved original app from subscriber");
+    src.update(&mut moved_again, |_, cx| {
+        cx.emit(CounterChanged(2));
+    });
+    assert_eq!(sub_hits.get(), 2);
+}

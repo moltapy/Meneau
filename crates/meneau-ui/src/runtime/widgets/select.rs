@@ -378,13 +378,21 @@ impl Select {
                     toggle_model.update(cx, |m, cx| m.toggle(window, cx));
                     control.stop_propagation();
                 })
-                .on_raw_key_down(move |ev: &KeyDownEvent, control, window, cx| match ev.key {
-                    InputKey::Enter | InputKey::Space | InputKey::ArrowDown | InputKey::ArrowUp => {
-                        key_model.update(cx, |m, cx| m.open(window, cx));
-                        control.stop_propagation();
-                        control.prevent_default();
+                .on_raw_key_down(move |ev: &KeyDownEvent, control, window, cx| {
+                    if control.is_default_prevented() {
+                        return;
                     }
-                    _ => {}
+                    match ev.key {
+                        InputKey::Enter
+                        | InputKey::Space
+                        | InputKey::ArrowDown
+                        | InputKey::ArrowUp => {
+                            key_model.update(cx, |m, cx| m.open(window, cx));
+                            control.stop_propagation();
+                            control.prevent_default();
+                        }
+                        _ => {}
+                    }
                 });
         }
 

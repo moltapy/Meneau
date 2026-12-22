@@ -64,6 +64,7 @@ struct Slot {
 type ObserverFn = Box<dyn FnMut(&mut AppContext) -> bool>;
 type EventHandlerFn = Box<dyn FnMut(&dyn Any, &mut AppContext) -> bool>;
 type MemoComputeFn = Box<dyn FnMut(&AppContext, &dyn Any) -> (Box<dyn Any>, bool)>;
+type ReturnedListeners<T> = Rc<RefCell<Vec<(SlotId, Vec<T>)>>>;
 
 struct ObserverEntry {
     owner: SlotId,
@@ -175,12 +176,16 @@ pub struct AppContext {
     globals: HashMap<TypeId, Box<dyn Any>>,
     observers: HashMap<SlotId, Vec<ObserverEntry>>,
     /// Sources whose observer list is being drained right now.
-    observers_in_flight: HashSet<SlotId>,
+    observers_in_flight: Rc<RefCell<HashSet<SlotId>>>,
+    /// Observer lists returned by guards whose callbacks swapped or took `AppContext`.
+    returned_observers: ReturnedListeners<ObserverEntry>,
     /// Notifications issued to a source that was already flushing.
     deferred_notifications: VecDeque<SlotId>,
     subscribers: HashMap<SlotId, Vec<EventEntry>>,
     /// Sources whose subscriber list is being drained right now.
-    subscribers_in_flight: HashSet<SlotId>,
+    subscribers_in_flight: Rc<RefCell<HashSet<SlotId>>>,
+    /// Subscriber lists returned by guards whose callbacks swapped or took `AppContext`.
+    returned_subscribers: ReturnedListeners<EventEntry>,
     /// Events emitted to a source that was already flushing.
     deferred_events: VecDeque<(SlotId, TypeId, Box<dyn Any>)>,
     batch: Rc<BatchState>,
@@ -227,10 +232,12 @@ impl AppContext {
             next_generation: 1,
             globals: HashMap::new(),
             observers: HashMap::new(),
-            observers_in_flight: HashSet::new(),
+            observers_in_flight: Rc::new(RefCell::new(HashSet::new())),
+            returned_observers: Rc::new(RefCell::new(Vec::new())),
             deferred_notifications: VecDeque::new(),
             subscribers: HashMap::new(),
-            subscribers_in_flight: HashSet::new(),
+            subscribers_in_flight: Rc::new(RefCell::new(HashSet::new())),
+            returned_subscribers: Rc::new(RefCell::new(Vec::new())),
             deferred_events: VecDeque::new(),
             batch: Rc::default(),
             graph: Default::default(),
@@ -333,19 +340,58 @@ impl AppContext {
         build: impl FnOnce(&mut EntityContext<'_, T>) -> T,
     ) -> Entity<T> {
         let (id, rc) = self.alloc_slot(false);
+        let returned = Rc::new(OnceCell::new());
+        if let Some(slot) = self.slots.get_mut(id.index) {
+            slot.returned = Some(returned.clone());
+            slot.leased = true;
+        }
+        struct BuildGuard<'a> {
+            app: &'a mut AppContext,
+            id: SlotId,
+            completed: bool,
+        }
+        impl Drop for BuildGuard<'_> {
+            fn drop(&mut self) {
+                if !self.completed
+                    && self.app.app_id == self.id.app_id
+                    && let Some(slot) = self.app.slots.get_mut(self.id.index)
+                    && slot.generation == self.id.generation
+                {
+                    slot.returned = None;
+                    slot.leased = false;
+                }
+            }
+        }
+        let mut guard = BuildGuard {
+            app: self,
+            id,
+            completed: false,
+        };
         let value = {
             let mut entity_cx = EntityContext {
                 id,
-                app: self,
+                app: guard.app,
                 _marker: PhantomData,
             };
             build(&mut entity_cx)
         };
-        if let Some(slot) = self.slots.get_mut(id.index) {
-            slot.value = Some(Box::new(value));
+        guard.completed = true;
+        if guard.app.app_id == id.app_id {
+            if let Some(slot) = guard.app.slots.get_mut(id.index)
+                && slot.generation == id.generation
+            {
+                slot.value = Some(Box::new(value));
+                slot.returned = None;
+                slot.leased = false;
+            }
+            guard.app.dirty_views.insert(id);
+            guard.app.needs_redraw = true;
+        } else {
+            // `build` swapped or moved `cx.app()` out of place. Deposit the
+            // constructed value into the original slot's `returned` channel
+            // without corrupting the replacement `AppContext`.
+            let _ = returned.set(Box::new(value));
         }
-        self.dirty_views.insert(id);
-        self.needs_redraw = true;
         Entity {
             id,
             ref_count: rc,
@@ -439,22 +485,45 @@ impl AppContext {
         result
     }
 
+    fn drain_returned_listeners(&mut self) {
+        let returned_obs = std::mem::take(&mut *self.returned_observers.borrow_mut());
+        for (source, mut entries) in returned_obs {
+            if !entries.is_empty() {
+                self.observers
+                    .entry(source)
+                    .or_default()
+                    .append(&mut entries);
+            }
+        }
+        let returned_subs = std::mem::take(&mut *self.returned_subscribers.borrow_mut());
+        for (source, mut entries) in returned_subs {
+            if !entries.is_empty() {
+                self.subscribers
+                    .entry(source)
+                    .or_default()
+                    .append(&mut entries);
+            }
+        }
+    }
+
     /// Flushes queued entity notifications, event emissions, and reclaims
     /// dropped entities and signals whose strong refcount reached zero.
     pub fn flush_effects(&mut self) {
         if self.batch.depth.get() != 0 {
             return;
         }
+        self.drain_returned_listeners();
         self.propagate();
         // Bounded iterations prevent infinite notification loops.
         for _ in 0..64 {
+            self.drain_returned_listeners();
             let mut progressed = false;
 
             while let Some(source) = self.pending_notifications.pop_front() {
                 progressed = true;
                 self.dirty_views.insert(source);
                 self.needs_redraw = true;
-                if self.observers_in_flight.contains(&source) {
+                if self.observers_in_flight.borrow().contains(&source) {
                     // A `notify()` issued from inside this source's own observer
                     // callbacks (a nested flush from `Entity::update`) used to be
                     // dropped because the list was out of the map. Defer it to a
@@ -466,26 +535,41 @@ impl AppContext {
                 if let Some(list) = self.observers.remove(&source) {
                     struct ObserverGuard<'a> {
                         app: &'a mut AppContext,
+                        origin_app_id: AppId,
+                        in_flight: Rc<RefCell<HashSet<SlotId>>>,
+                        returned: ReturnedListeners<ObserverEntry>,
                         source: SlotId,
                         remaining: VecDeque<ObserverEntry>,
                         kept: Vec<ObserverEntry>,
                     }
                     impl Drop for ObserverGuard<'_> {
                         fn drop(&mut self) {
-                            self.app.observers_in_flight.remove(&self.source);
+                            self.in_flight.borrow_mut().remove(&self.source);
                             self.kept.extend(self.remaining.drain(..));
                             if !self.kept.is_empty() {
-                                self.app
-                                    .observers
-                                    .entry(self.source)
-                                    .or_default()
-                                    .append(&mut self.kept);
+                                if self.app.app_id == self.origin_app_id {
+                                    self.app
+                                        .observers
+                                        .entry(self.source)
+                                        .or_default()
+                                        .append(&mut self.kept);
+                                } else {
+                                    self.returned
+                                        .borrow_mut()
+                                        .push((self.source, std::mem::take(&mut self.kept)));
+                                }
                             }
                         }
                     }
-                    self.observers_in_flight.insert(source);
+                    let origin_app_id = self.app_id;
+                    let in_flight = self.observers_in_flight.clone();
+                    let returned = self.returned_observers.clone();
+                    in_flight.borrow_mut().insert(source);
                     let mut guard = ObserverGuard {
                         app: self,
+                        origin_app_id,
+                        in_flight,
+                        returned,
                         source,
                         remaining: list.into(),
                         kept: Vec::new(),
@@ -504,7 +588,7 @@ impl AppContext {
 
             while let Some((source, event_type, payload)) = self.pending_events.pop_front() {
                 progressed = true;
-                if self.subscribers_in_flight.contains(&source) {
+                if self.subscribers_in_flight.borrow().contains(&source) {
                     self.deferred_events
                         .push_back((source, event_type, payload));
                     continue;
@@ -512,26 +596,41 @@ impl AppContext {
                 if let Some(list) = self.subscribers.remove(&source) {
                     struct SubscriberGuard<'a> {
                         app: &'a mut AppContext,
+                        origin_app_id: AppId,
+                        in_flight: Rc<RefCell<HashSet<SlotId>>>,
+                        returned: ReturnedListeners<EventEntry>,
                         source: SlotId,
                         remaining: VecDeque<EventEntry>,
                         kept: Vec<EventEntry>,
                     }
                     impl Drop for SubscriberGuard<'_> {
                         fn drop(&mut self) {
-                            self.app.subscribers_in_flight.remove(&self.source);
+                            self.in_flight.borrow_mut().remove(&self.source);
                             self.kept.extend(self.remaining.drain(..));
                             if !self.kept.is_empty() {
-                                self.app
-                                    .subscribers
-                                    .entry(self.source)
-                                    .or_default()
-                                    .append(&mut self.kept);
+                                if self.app.app_id == self.origin_app_id {
+                                    self.app
+                                        .subscribers
+                                        .entry(self.source)
+                                        .or_default()
+                                        .append(&mut self.kept);
+                                } else {
+                                    self.returned
+                                        .borrow_mut()
+                                        .push((self.source, std::mem::take(&mut self.kept)));
+                                }
                             }
                         }
                     }
-                    self.subscribers_in_flight.insert(source);
+                    let origin_app_id = self.app_id;
+                    let in_flight = self.subscribers_in_flight.clone();
+                    let returned = self.returned_subscribers.clone();
+                    in_flight.borrow_mut().insert(source);
                     let mut guard = SubscriberGuard {
                         app: self,
+                        origin_app_id,
+                        in_flight,
+                        returned,
                         source,
                         remaining: list.into(),
                         kept: Vec::new(),
@@ -556,12 +655,14 @@ impl AppContext {
             // Deferred work is re-queued only once no list is being drained: a
             // nested flush (from `Entity::update` inside a callback) must not
             // pick up what the outer flush is about to reinstate.
-            if self.observers_in_flight.is_empty() && !self.deferred_notifications.is_empty() {
+            if self.observers_in_flight.borrow().is_empty()
+                && !self.deferred_notifications.is_empty()
+            {
                 progressed = true;
                 self.pending_notifications
                     .extend(self.deferred_notifications.drain(..));
             }
-            if self.subscribers_in_flight.is_empty() && !self.deferred_events.is_empty() {
+            if self.subscribers_in_flight.borrow().is_empty() && !self.deferred_events.is_empty() {
                 progressed = true;
                 self.pending_events.extend(self.deferred_events.drain(..));
             }
@@ -581,6 +682,7 @@ impl AppContext {
         if self.lease_depth.get() != 0 || self.batch.depth.get() != 0 {
             return;
         }
+        self.drain_returned_listeners();
         loop {
             let batch = std::mem::take(
                 &mut *self
@@ -668,9 +770,23 @@ impl AppContext {
             .filter(|e| e.active.load(Ordering::Acquire))
             .count()
             + self
+                .returned_observers
+                .borrow()
+                .iter()
+                .flat_map(|(_, entries)| entries.iter())
+                .filter(|e| e.active.load(Ordering::Acquire))
+                .count()
+            + self
                 .subscribers
                 .values()
                 .flatten()
+                .filter(|e| e.active.load(Ordering::Acquire))
+                .count()
+            + self
+                .returned_subscribers
+                .borrow()
+                .iter()
+                .flat_map(|(_, entries)| entries.iter())
                 .filter(|e| e.active.load(Ordering::Acquire))
                 .count()
     }
