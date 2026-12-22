@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navigation and Overlays · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html" aria-current="true">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/components/navigation.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details open><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html" aria-current="page">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#tab" data-level="2">tab</a><a href="#tab-bar" data-level="2">tab_bar · TabBarModel</a><a href="#select" data-level="2">select · SelectModel · SelectOption</a><a href="#menu" data-level="2">menu · MenuModel</a><a href="#menu-bar" data-level="2">menu_bar · MenuBarModel · MenuBarItem</a><a href="#toolbar" data-level="2">toolbar · ToolbarModel · ToolbarItem</a><a href="#command-palette" data-level="2">command_palette · CommandPaletteModel · CommandPaletteHost</a><a href="#tooltip" data-level="2">tooltip · Tooltip</a><a href="#popover" data-level="2">popover</a><a href="#modal" data-level="2">modal</a><a href="#dialog" data-level="2">dialog · Dialog</a><a href="#toast" data-level="2">toast · Toast · ToastKind</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Components</b></div>
+<article>
+<h1>Navigation and Overlays</h1>
+<p>Choose the interaction before the surface. A tab changes the active document. A menu runs a command. A popover adds context without reflowing the page. Reserve a modal or dialog for work that must interrupt the current task.</p>
+<p>Every builder below is exported from <code>meneau::prelude</code> and constructs reactive nodes without opening a window. In a live view, retain model entities and signals on the parent, and read each visibility signal with <code>ui.get</code> when building the tree.</p>
+<aside class="alert tip"><strong>Tip</strong><p>Test a complete keyboard round trip. Start at the trigger, open the surface, navigate, dismiss it with Escape, and check the next focus target. A visually hidden layer can still disrupt navigation if its interactive nodes remain mounted.</p></aside>
+<h2 id="tab">tab<a class="permalink" href="#tab" aria-label="Link · tab">#</a></h2>
+<p>Build a custom runtime tab strip when the parent already knows the current document. Pass the active flag to each tab and attach a click handler to change the shared selection. This factory leaves arrow-key traversal and close behavior to you.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Tabs</span> {
+    current: <span class="tok-type">Signal</span>&lt;<span class="tok-type">usize</span>&gt;,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Tabs</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> active = ui.<span class="tok-call">get</span>(&amp;<span class="tok-keyword">self</span>.current).<span class="tok-call">unwrap_or</span>(<span class="tok-number">0</span>);
+        <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> bar = <span class="tok-call">div</span>().<span class="tok-call">flex_row</span>();
+        <span class="tok-keyword">for</span> (i, label) <span class="tok-keyword">in</span> [<span class="tok-string">&quot;Editor&quot;</span>, <span class="tok-string">&quot;Preview&quot;</span>].<span class="tok-call">into_iter</span>().<span class="tok-call">enumerate</span>() {
+            bar = bar.<span class="tok-call">child</span>(<span class="tok-call">tab</span>(label, active == i, <span class="tok-type">Theme</span>::<span class="tok-call">dark</span>())
+                .<span class="tok-call">on_activate</span>(ui.<span class="tok-call">action</span>(<span class="tok-keyword">move</span> |tabs, tx| {
+                    <span class="tok-keyword">let</span> _ = tx.<span class="tok-call">set</span>(&amp;tabs.current, i);
+                })));
+        }
+        bar.<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> current = app.<span class="tok-call">signal</span>(0usize);
+    <span class="tok-keyword">let</span> _view = <span class="tok-type">AnyView</span>::<span class="tok-call">from_view</span>(app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Tabs</span> { current }));
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
+<h2 id="tab-bar">tab_bar · TabBarModel<a class="permalink" href="#tab-bar" aria-label="Link · tab_bar · TabBarModel">#</a></h2>
+<p>Use the runtime bar for arrow-key navigation and close requests. The active index starts at zero here. <code>TabSpec::id</code> supplies a stable identity for typed events. On close, remove the tab in your model and choose a valid successor, including an empty state for the last tab.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> tabs = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">TabBarModel</span>::<span class="tok-call">new</span>(<span class="tok-number">0</span>, cx));
+    <span class="tok-keyword">let</span> _bar = <span class="tok-call">tab_bar</span>(&amp;tabs)
+        .<span class="tok-call">tab</span>(<span class="tok-type">TabSpec</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Start&quot;</span>).<span class="tok-call">id</span>(<span class="tok-string">&quot;welcome&quot;</span>))
+        .<span class="tok-call">tab</span>(<span class="tok-type">TabSpec</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;lib.rs&quot;</span>).<span class="tok-call">id</span>(<span class="tok-string">&quot;src/lib.rs&quot;</span>).<span class="tok-call">closable</span>(<span class="tok-keyword">true</span>))
+        .<span class="tok-call">on_close</span>(|index, _, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Close tab {index}&quot;</span>))
+        .<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(tabs.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">active_index</span>(), <span class="tok-number">0</span>);
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/tab_bar.rs">tab_bar.rs</a></p>
+<h2 id="select">select · SelectModel · SelectOption<a class="permalink" href="#select" aria-label="Link · select · SelectModel · SelectOption">#</a></h2>
+<p>For a single choice, initialize the runtime model with <code>None</code> to display a prompt. The callback receives the index and option value. Persist the value if labels may be translated or options reordered, then remap it to the current index.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> language = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">SelectModel</span>::<span class="tok-call">new</span>(<span class="tok-type">None</span>, cx));
+    <span class="tok-keyword">let</span> _picker = <span class="tok-call">select</span>(&amp;language).<span class="tok-call">placeholder</span>(<span class="tok-string">&quot;Language&quot;</span>)
+        .<span class="tok-call">option</span>(<span class="tok-type">SelectOption</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;en&quot;</span>, <span class="tok-string">&quot;English&quot;</span>))
+        .<span class="tok-call">option</span>(<span class="tok-type">SelectOption</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;zh-CN&quot;</span>, <span class="tok-string">&quot;简体中文&quot;</span>))
+        .<span class="tok-call">on_change</span>(|_, value, _, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Locale {value}&quot;</span>))
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/select.rs">select.rs</a></p>
+<h2 id="menu">menu · MenuModel<a class="permalink" href="#menu" aria-label="Link · menu · MenuModel">#</a></h2>
+<p>Use the runtime menu when each row triggers an action. Keyboard navigation skips disabled items and separators. Moving the active row only highlights a candidate. Commit the command from <code>on_select</code> and handle dismissal separately.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> model = app.<span class="tok-call">new_entity</span>(<span class="tok-type">MenuModel</span>::new);
+    <span class="tok-keyword">let</span> save = <span class="tok-type">MenuItemSpec</span>::<span class="tok-call">item</span>(<span class="tok-string">&quot;Save&quot;</span>).<span class="tok-call">on_select</span>(|_, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Save&quot;</span>));
+    <span class="tok-keyword">let</span> _actions = <span class="tok-call">menu</span>(&amp;model).<span class="tok-call">item</span>(save)
+        .<span class="tok-call">item</span>(<span class="tok-type">MenuItemSpec</span>::<span class="tok-call">item</span>(<span class="tok-string">&quot;Revert&quot;</span>).<span class="tok-call">disabled</span>(<span class="tok-keyword">true</span>))
+        .<span class="tok-call">on_close</span>(|_, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Restore focus&quot;</span>))
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/menu.rs">menu.rs</a></p>
+<h2 id="menu-bar">menu_bar · MenuBarModel · MenuBarItem<a class="permalink" href="#menu-bar" aria-label="Link · menu_bar · MenuBarModel · MenuBarItem">#</a></h2>
+<p>Group top-level menus as <code>MenuBarItem</code> values inside <code>Entity&lt;MenuBarModel&gt;</code> and render them with <code>menu_bar</code>. Dropdown menus paint as deferred popovers that clamp inside the viewport. Arrow keys move across menus and items while skipping separators and disabled entries.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> file = <span class="tok-type">MenuBarItem</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;file&quot;</span>, <span class="tok-string">&quot;File&quot;</span>, vec![
+        <span class="tok-type">MenuItemSpec</span>::<span class="tok-call">item</span>(<span class="tok-string">&quot;Open&quot;</span>).<span class="tok-call">id</span>(<span class="tok-string">&quot;file.open&quot;</span>),
+        <span class="tok-type">MenuItemSpec</span>::<span class="tok-call">separator</span>(),
+        <span class="tok-type">MenuItemSpec</span>::<span class="tok-call">item</span>(<span class="tok-string">&quot;Quit&quot;</span>).<span class="tok-call">id</span>(<span class="tok-string">&quot;app.quit&quot;</span>),
+    ]);
+    <span class="tok-keyword">let</span> model = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">MenuBarModel</span>::<span class="tok-call">new</span>(vec![file], cx));
+    model.<span class="tok-call">update</span>(&amp;<span class="tok-keyword">mut</span> app, |bar, cx| {
+        bar.<span class="tok-call">open</span>(<span class="tok-number">0</span>, cx);
+    });
+    <span class="tok-keyword">let</span> _bar = <span class="tok-call">menu_bar</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Main menu&quot;</span>).<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">open_menu</span>(), <span class="tok-type">Some</span>(<span class="tok-number">0</span>));
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/menu_bar.rs">menu_bar.rs</a></p>
+<h2 id="toolbar">toolbar · ToolbarModel · ToolbarItem<a class="permalink" href="#toolbar" aria-label="Link · toolbar · ToolbarModel · ToolbarItem">#</a></h2>
+<p>Use <code>toolbar</code> with <code>Entity&lt;ToolbarModel&gt;</code> for a single-tab-stop command strip. Roving focus automatically skips <code>ToolbarItem::separator()</code> and disabled items, and switches between horizontal and vertical arrow navigation when <code>vertical()</code> is set.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> items = vec![
+        <span class="tok-type">ToolbarItem</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;pen&quot;</span>, <span class="tok-string">&quot;Pen&quot;</span>).<span class="tok-call">active</span>(<span class="tok-keyword">true</span>),
+        <span class="tok-type">ToolbarItem</span>::<span class="tok-call">separator</span>(),
+        <span class="tok-type">ToolbarItem</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;erase&quot;</span>, <span class="tok-string">&quot;Eraser&quot;</span>),
+    ];
+    <span class="tok-keyword">let</span> model = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">ToolbarModel</span>::<span class="tok-call">new</span>(items, cx));
+    model.<span class="tok-call">update</span>(&amp;<span class="tok-keyword">mut</span> app, |bar, cx| {
+        bar.<span class="tok-call">move_next</span>(cx);
+    });
+    <span class="tok-keyword">let</span> _strip = <span class="tok-call">toolbar</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Tools&quot;</span>).<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">focused_index</span>(), <span class="tok-number">2</span>);
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/toolbar.rs">toolbar.rs</a></p>
+<h2 id="command-palette">command_palette · CommandPaletteModel · CommandPaletteHost<a class="permalink" href="#command-palette" aria-label="Link · command_palette · CommandPaletteModel · CommandPaletteHost">#</a></h2>
+<p>Project command entries into <code>CommandPaletteModel</code> (directly or via <code>CommandPaletteModel::from_registry</code>) to filter by multi-token substring and fuzzy subsequence matching. Pass a snapshot to <code>command_palette</code>, or bind an <code>Entity&lt;CommandPaletteHost&gt;</code> via <code>CommandPalette::from_host</code> for live keyboard filtering inside a modal overlay.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> model = <span class="tok-type">CommandPaletteModel</span>::<span class="tok-call">new</span>(vec![
+        <span class="tok-type">CommandPaletteEntry</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;file.open&quot;</span>, <span class="tok-string">&quot;Open file&quot;</span>).<span class="tok-call">with_shortcut</span>(<span class="tok-string">&quot;Ctrl+O&quot;</span>),
+        <span class="tok-type">CommandPaletteEntry</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;view.zoom&quot;</span>, <span class="tok-string">&quot;Zoom in&quot;</span>),
+    ]);
+    model.<span class="tok-call">set_query</span>(<span class="tok-string">&quot;open&quot;</span>);
+    <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">len</span>(), <span class="tok-number">1</span>);
+    <span class="tok-keyword">let</span> _snapshot = <span class="tok-call">command_palette</span>(&amp;model).<span class="tok-call">title</span>(<span class="tok-string">&quot;Commands&quot;</span>).<span class="tok-call">into_node</span>();
+    <span class="tok-keyword">let</span> host = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">CommandPaletteHost</span>::<span class="tok-call">new</span>(model, cx));
+    host.<span class="tok-call">update</span>(&amp;<span class="tok-keyword">mut</span> app, |palette, cx| {
+        palette.<span class="tok-call">open</span>(cx);
+    });
+    <span class="tok-keyword">let</span> _live = <span class="tok-type">CommandPalette</span>::<span class="tok-call">from_host</span>(&amp;host).<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>For full desktop integration with <code>CommandRegistry</code> and <code>Keymap</code> shortcut hints, see the linked example (requires <code>window</code>, <code>ui-editing</code>, and <code>theme-config</code>).</p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/command_palette.rs">command_palette.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/command_palette.rs">command_palette.rs</a></p>
+<h2 id="tooltip">tooltip · Tooltip<a class="permalink" href="#tooltip" aria-label="Link · tooltip · Tooltip">#</a></h2>
+<p>Wrap any trigger with <code>tooltip</code> to display a non-interactive hover hint in the deferred overlay layer, escaping ancestor clips and automatically flipping to stay inside the viewport. Configure <code>PopupPlacement</code> to control preferred side and alignment, or call <code>open(true)</code> to force visibility for focus hints and tests.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> placement = <span class="tok-type">PopupPlacement</span>::<span class="tok-call">new</span>(<span class="tok-type">PopupSide</span>::<span class="tok-type">Bottom</span>, <span class="tok-type">PopupAlign</span>::<span class="tok-type">Start</span>);
+    <span class="tok-keyword">let</span> _hint = <span class="tok-call">tooltip</span>(<span class="tok-string">&quot;Save changes&quot;</span>, <span class="tok-call">text</span>(<span class="tok-string">&quot;Save&quot;</span>))
+        .<span class="tok-call">placement</span>(placement)
+        .<span class="tok-call">open</span>(<span class="tok-keyword">true</span>)
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/tooltip.rs">tooltip.rs</a></p>
+<h2 id="popover">popover<a class="permalink" href="#popover" aria-label="Link · popover">#</a></h2>
+<p>Use a runtime popover for interactive content aligned to a trigger. The trigger stays in the layout while deferred painting lets the floating body escape ancestor clipping. Keep the open flag in the parent and update it on dismissal, or the next build can reopen the panel.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> open = app.<span class="tok-call">signal</span>(<span class="tok-keyword">true</span>);
+    <span class="tok-keyword">let</span> visible = open.<span class="tok-call">get</span>(&amp;app).<span class="tok-call">unwrap_or</span>(<span class="tok-keyword">false</span>);
+    <span class="tok-keyword">let</span> _panel = <span class="tok-call">popover</span>(visible, <span class="tok-call">text</span>(<span class="tok-string">&quot;Details&quot;</span>), <span class="tok-call">text</span>(<span class="tok-string">&quot;2 files changed&quot;</span>))
+        .<span class="tok-call">on_close</span>(<span class="tok-keyword">move</span> |_, app| { open.<span class="tok-call">set</span>(<span class="tok-keyword">false</span>, app); })
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/popover.rs">popover.rs</a></p>
+<h2 id="modal">modal<a class="permalink" href="#modal" aria-label="Link · modal">#</a></h2>
+<p>Use a runtime modal for a focused decision. Disable backdrop dismissal if an outside click could lose work. Treat <code>on_close</code> as cancellation. Run a destructive command only from its explicit confirmation action.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> open = app.<span class="tok-call">signal</span>(<span class="tok-keyword">true</span>);
+    <span class="tok-keyword">let</span> visible = open.<span class="tok-call">get</span>(&amp;app).<span class="tok-call">unwrap_or</span>(<span class="tok-keyword">false</span>);
+    <span class="tok-keyword">let</span> _dialog = <span class="tok-call">modal</span>(visible, <span class="tok-string">&quot;Unsaved changes&quot;</span>, <span class="tok-call">text</span>(<span class="tok-string">&quot;Save before closing.&quot;</span>))
+        .<span class="tok-call">dismiss_on_backdrop</span>(<span class="tok-keyword">false</span>)
+        .<span class="tok-call">on_close</span>(<span class="tok-keyword">move</span> |_, app| { open.<span class="tok-call">set</span>(<span class="tok-keyword">false</span>, app); })
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/modal.rs">modal.rs</a></p>
+<h2 id="dialog">dialog · Dialog<a class="permalink" href="#dialog" aria-label="Link · dialog · Dialog">#</a></h2>
+<p>Use <code>dialog</code> for a structured modal dialog with title, body slot, optional custom footer, and trailing action buttons. Backed by <code>Modal</code>, it handles the viewport scrim, <code>AccessibilityRole::Dialog</code>, backdrop dismissal, and <code>Escape</code> handling, and supports both <code>on_dismiss</code> (<code>UiAction</code>) and <code>on_close</code>.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> open = app.<span class="tok-call">signal</span>(<span class="tok-keyword">true</span>);
+    <span class="tok-keyword">let</span> visible = open.<span class="tok-call">get</span>(&amp;app).<span class="tok-call">unwrap_or</span>(<span class="tok-keyword">false</span>);
+    <span class="tok-keyword">let</span> _settings = <span class="tok-call">dialog</span>(<span class="tok-string">&quot;Settings&quot;</span>)
+        .<span class="tok-call">open</span>(visible)
+        .<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">360.0</span>))
+        .<span class="tok-call">body</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Theme and editor preferences.&quot;</span>))
+        .<span class="tok-call">action</span>(<span class="tok-call">button</span>(<span class="tok-string">&quot;Done&quot;</span>, <span class="tok-type">Theme</span>::<span class="tok-call">dark</span>()))
+        .<span class="tok-call">on_close</span>(<span class="tok-keyword">move</span> |_, cx| {
+            open.<span class="tok-call">set</span>(<span class="tok-keyword">false</span>, cx);
+        })
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/dialog.rs">dialog.rs</a></p>
+<h2 id="toast">toast · Toast · ToastKind<a class="permalink" href="#toast" aria-label="Link · toast · Toast · ToastKind">#</a></h2>
+<p>Use <code>toast</code> to announce a transient notification without stealing focus. <code>ToastKind::Info</code> and <code>ToastKind::Success</code> map to polite <code>AccessibilityRole::Status</code>, while <code>ToastKind::Warning</code> and <code>ToastKind::Error</code> map to assertive <code>AccessibilityRole::Alert</code>. Attach an inline action or dismiss callback and keep essential recovery commands accessible after dismissal.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> _notice = <span class="tok-call">toast</span>(<span class="tok-string">&quot;Saved document&quot;</span>)
+        .<span class="tok-call">kind</span>(<span class="tok-type">ToastKind</span>::<span class="tok-type">Success</span>)
+        .<span class="tok-call">title</span>(<span class="tok-string">&quot;Saved&quot;</span>)
+        .<span class="tok-call">action_label</span>(<span class="tok-string">&quot;Undo&quot;</span>)
+        .<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(<span class="tok-type">ToastKind</span>::<span class="tok-type">Success</span>.<span class="tok-call">role</span>(), <span class="tok-type">AccessibilityRole</span>::<span class="tok-type">Status</span>);
+    <span class="tok-call">assert_eq!</span>(<span class="tok-type">ToastKind</span>::<span class="tok-type">Error</span>.<span class="tok-call">role</span>(), <span class="tok-type">AccessibilityRole</span>::<span class="tok-type">Alert</span>);
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/toast.rs">toast.rs</a></p>
+<p>See <a href="../guide/input.html">input and commands</a> for routing keyboard shortcuts.</p>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/components/navigation.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../components/containers.html" rel="prev"><small>← Previous</small>Containers and Virtualization</a><a href="../advanced/extensions.html" rel="next"><small>Next →</small>Custom Graphics</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#tab" data-level="2">tab</a><a href="#tab-bar" data-level="2">tab_bar · TabBarModel</a><a href="#select" data-level="2">select · SelectModel · SelectOption</a><a href="#menu" data-level="2">menu · MenuModel</a><a href="#menu-bar" data-level="2">menu_bar · MenuBarModel · MenuBarItem</a><a href="#toolbar" data-level="2">toolbar · ToolbarModel · ToolbarItem</a><a href="#command-palette" data-level="2">command_palette · CommandPaletteModel · CommandPaletteHost</a><a href="#tooltip" data-level="2">tooltip · Tooltip</a><a href="#popover" data-level="2">popover</a><a href="#modal" data-level="2">modal</a><a href="#dialog" data-level="2">dialog · Dialog</a><a href="#toast" data-level="2">toast · Toast · ToastKind</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

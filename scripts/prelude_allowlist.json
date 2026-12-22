@@ -1,0 +1,167 @@
+[
+  {
+    "source": "crate",
+    "feature": "window",
+    "group": "host",
+    "names": [
+      "AppHandle", "Application", "CloseDecision", "CloseIntent", "CloseRequest", "CloseTicket",
+      "DeviceGeneration", "DeviceRecoveryEvent", "FrameObservation", "TitlebarMetrics", "TrayError", "TraySpec",
+      "UpdateContext", "WindowGeometryEvent", "WindowHost", "WindowId", "WindowSpec"
+    ]
+  },
+  {
+    "source": "crate",
+    "feature": null,
+    "group": "config",
+    "names": [
+      "Config", "ConfigError"
+    ]
+  },
+  {
+    "source": "meneau_core",
+    "feature": null,
+    "group": "core",
+    "names": [
+      "A11yAction", "A11yActionKind", "A11yNode", "A11yScroll", "A11yTree", "A11yTreeUpdate",
+      "A11yValueRange", "Accessibility", "AccessibilityLive", "AccessibilityRole", "AlignContent",
+      "AlignItems", "AlignSelf", "AvailableSpace", "BlendMode", "BoxShadow", "ClickCount",
+      "ClickTracker", "Clipboard", "ClipboardContent", "ClipboardFormats", "Color", "ConicGradient",
+      "Corners", "CursorIcon", "Damage", "DesktopPoint", "DevicePixels", "DevicePoint",
+      "DeviceRect", "Edges", "ElementId", "ElementKey", "FallbackReason", "FileDropEvent",
+      "FlexWrap", "FrameReport", "Gradient", "GradientId", "GradientStop", "GridAutoFlow",
+      "GridLine", "GridPlacement", "GridTrack", "ImageData", "ImageError", "ImageFit", "ImageId",
+      "InputBatchId", "InputEvent", "InputKey", "Insets", "JustifyContent",
+      "JustifyItems", "KeyState", "LayoutEngine", "LayoutHandle", "LayoutNode", "LayoutStats",
+      "LayoutTree", "Length", "LinearGradient", "LogicalPoint", "Measure", "MeasureInput",
+      "MemoryClipboard", "Modifiers", "PaintSlotId", "Pixels", "PixelsExt", "Point",
+      "PointerButton", "PointerCapture", "PointerContact", "PointerEvent", "PointerId",
+      "PointerTilt", "PopupAlign", "PopupGeometry", "PopupPlacement", "PopupSide", "PopupSpec",
+      "Position", "QuarterTurn", "RadialGradient", "Rect", "ScaledPixels", "Scene", "SceneCommand",
+      "SceneTextRun", "ScrollDelta", "ScrollDirection", "ScrollUnit", "Size", "Style",
+      "SystemColorScheme", "TextDecoration", "TextDirection", "TextId", "TextStyleSpan",
+      "TransformOrigin", "WindowInput", "format_shortcut", "place_popup", "platform_shortcut", "px"
+    ]
+  },
+  {
+    "source": "meneau_config",
+    "feature": null,
+    "group": "config",
+    "names": [
+      "DEFAULT_CODE_FONT_SIZE", "DEFAULT_CODE_LINE_HEIGHT", "DEFAULT_FONT_SIZE",
+      "DEFAULT_LINE_HEIGHT", "DEFAULT_TAB_WIDTH", "FontFamily", "MAX_TEXT_SIZE", "TextConfig",
+      "app_data_dir", "app_logs_dir"
+    ]
+  },
+  {
+    "source": "meneau_text",
+    "feature": null,
+    "group": "text",
+    "names": [
+      "Affinity", "CosmicTextEngine", "FontId", "FontWeight", "GlyphContent", "GlyphImage",
+      "GlyphRasterizer", "Hit", "LineKey", "LineMeasure", "ShapedGlyph", "ShapedLine", "TextEngine",
+      "TextError", "TextStyle", "VisualLine", "VisualLineCache", "VisualLineCacheStats",
+      "VisualLineInput", "VisualRowRef", "VisualWindow", "WrapEngine", "WrappedHit", "WrappedLine",
+      "WrappedRow"
+    ]
+  },
+  {
+    "source": "meneau_text",
+    "feature": "ui-editing",
+    "group": "text",
+    "names": [
+      "Composition", "DEFAULT_UNDO_LIMIT", "LineChange", "TextChange", "TextEdit", "TextSelection"
+    ]
+  },
+  {
+    "source": "meneau_i18n",
+    "feature": null,
+    "group": "i18n",
+    "names": [
+      "Catalog", "Locale", "LocaleError", "Localizer", "LocalizerError", "PluralCategory",
+      "PluralRule"
+    ]
+  },
+  {
+    "source": "meneau_theme",
+    "feature": null,
+    "group": "theme",
+    "names": [
+      "ColorVision", "ContrastRequirement", "ContrastViolation", "Theme", "ThemeContrast",
+      "ThemeMode", "ThemePreference", "ThemeToken"
+    ]
+  },
+  {
+    "source": "meneau_theme",
+    "feature": "theme-config",
+    "group": "theme",
+    "names": [
+      "ThemeConfig", "ThemePatch"
+    ]
+  },
+  {
+    "source": "meneau_ui",
+    "feature": null,
+    "group": "keymap",
+    "names": [
+      "KeyChord", "KeyConditions", "KeyContextStack", "KeySequence", "KeySequenceResult",
+      "KeySequenceState", "Keymap", "KeymapConflict", "KeymapConflictKind", "WhenExpr",
+      "WhenExprParseError"
+    ]
+  },
+  {
+    "source": "meneau_ui::runtime",
+    "feature": null,
+    "group": "runtime",
+    "names": [
+      "AnyView", "AppContext", "AppId", "AppWakeHandle", "CancellationToken", "CaptureEndReason",
+      "ClickEvent", "Clock", "CommandItem", "CommandPalette", "CommandPaletteEntry",
+      "CommandPaletteEvent", "CommandPaletteHost", "CommandPaletteModel", "CommandPaletteState",
+      "DataGrid", "DataGridColumn", "DataGridEvent", "DataGridModel", "DataGridRow",
+      "DataGridSort", "Delivery", "Dialog", "Div", "Dock", "DockEvent", "DockModel", "DockNode",
+      "DockPaneId", "Entity", "EntityContext", "EventControl", "EventEmitter", "EventPhase",
+      "FocusId", "ImeUpdate", "InlineToken", "Inspector", "InspectorRow", "InteractKey",
+      "KeyAction", "KeyDownEvent", "KeyUpEvent", "Markdown", "MarkdownBlock", "Memo", "Menu",
+      "MenuBar", "MenuBarEvent", "MenuBarItem", "MenuBarModel", "MenuEvent", "MenuItemSpec",
+      "MenuModel", "Modal", "MouseDownEvent", "MouseMoveEvent", "MouseUpEvent",
+      "PointerCaptureLease", "Popover", "PostError", "PostStatus", "Progress", "Radio",
+      "RadioGroup", "RadioGroupEvent", "RadioGroupModel", "RadioOption", "Reactive", "ReadSignal",
+      "RichSpan", "RichText", "ScrollAxis", "ScrollBarMetrics", "ScrollEvent", "ScrollView",
+      "ScrollViewModel", "Select", "SelectEvent", "SelectModel", "SelectOption", "SharedString",
+      "Signal", "SizingPolicy", "Slider", "SliderEvent", "SliderModel", "SortDirection", "SpinBox",
+      "SpinBoxEvent", "SpinBoxModel", "SplitDirection", "Splitter", "SplitterModel",
+      "Subscription", "Switch", "SystemClock", "TabBar", "TabBarEvent", "TabBarModel", "TabSpec",
+      "Task", "TaskError", "TaskScope", "TextElement", "TextInputClient", "TextInputEvent",
+      "TextMeasurer", "TextSelectionModel", "TextSelectionPoint", "Toast", "ToastKind", "Toolbar",
+      "ToolbarEvent", "ToolbarItem", "ToolbarModel", "Tooltip", "Tree", "TreeEvent", "TreeItem",
+      "TreeModel", "VariableHeightVirtualList", "ViewScope", "VirtualClock", "WakeKey",
+      "WakeStats", "WeakEntity", "WeakSignal", "WindowContext", "WindowScope", "button",
+      "checkbox", "command_palette", "data_grid", "dialog", "div", "dock", "inspector", "list_row",
+      "markdown", "menu", "menu_bar", "modal", "popover", "progress", "progress_indeterminate",
+      "radio", "radio_group", "rich_text", "scroll_view", "select", "slider", "spin_box",
+      "splitter", "switch", "tab", "tab_bar", "text", "toast", "toolbar", "tooltip", "tree"
+    ]
+  },
+  {
+    "source": "meneau_ui::runtime",
+    "feature": null,
+    "group": "view-and-extensions",
+    "names": [
+      "ActionError", "AnchorPosition", "BoundsSnapshot", "CanvasInfo", "HitRegion", "IntoNode",
+      "Node", "Painter", "Surface", "SurfaceContext", "SurfaceError", "SurfaceEvent", "SurfaceNode",
+      "Transaction", "Ui", "UiAction", "View", "canvas", "layout_anchor", "observe_bounds",
+      "surface"
+    ]
+  },
+  {
+    "source": "meneau_ui::runtime",
+    "feature": "ui-editing",
+    "group": "editing",
+    "names": [
+      "ControlledTextArea", "DocumentKey", "EditIntent", "EditOutcome", "EditRejection",
+      "EditRequest", "EditTicket", "PendingEdit", "PreeditState", "ProjectionError",
+      "ProjectionSpec", "TextArea", "TextAreaDiagnostic", "TextAreaEvent", "TextAreaModel",
+      "TextField", "TextFieldEvent", "TextFieldModel", "TextSnapshot", "ViewKey", "text_area",
+      "text_field"
+    ]
+  }
+]

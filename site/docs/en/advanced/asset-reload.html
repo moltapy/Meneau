@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset Reload · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html" aria-current="true">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/advanced/asset-reload.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details open><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html" aria-current="page">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#watch" data-level="2">Observe stable bytes</a><a href="#apply" data-level="2">Publish one resource at a time</a><a href="#recovery" data-level="2">Recover after a device change</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Advanced</b></div>
+<article>
+<h1>Asset Reload</h1>
+<p>Treat each changed file as a candidate. Keep showing the last valid version until the candidate passes validation. Keep counters, selections and undo history in the model so a theme edit can never replace them.</p>
+<h2 id="watch">Observe stable bytes<a class="permalink" href="#watch" aria-label="Link · Observe stable bytes">#</a></h2>
+<p>Add <code>asset-reload</code> to the default desktop features. Save the <a href="theme-i18n.html">theme sample</a> as <code>theme.toml</code> in the working directory. This synchronous probe takes two matching samples, applies the candidate and prints the installed revision or diagnostic.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::assets::{<span class="tok-type">AssetKind</span>, <span class="tok-type">AssetRegistry</span>, <span class="tok-type">AssetWatcher</span>, <span class="tok-type">ReloadOutcome</span>};
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), <span class="tok-type">Box</span>&lt;<span class="tok-keyword">dyn</span> std::error::<span class="tok-type">Error</span>&gt;&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> files = <span class="tok-type">AssetWatcher</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> id = files.<span class="tok-call">watch</span>(<span class="tok-type">AssetKind</span>::<span class="tok-type">Theme</span>, <span class="tok-string">&quot;theme.toml&quot;</span>);
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> registry = <span class="tok-type">AssetRegistry</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">for</span> _ <span class="tok-keyword">in</span> <span class="tok-number">0</span>..<span class="tok-number">2</span> {
+        <span class="tok-keyword">for</span> change <span class="tok-keyword">in</span> files.<span class="tok-call">poll_now</span>()? {
+            <span class="tok-keyword">match</span> registry.<span class="tok-call">apply</span>(change) {
+                <span class="tok-type">ReloadOutcome</span>::<span class="tok-type">Applied</span> { revision, .. } =&gt; <span class="tok-call">println!</span>(<span class="tok-string">&quot;{revision:?}&quot;</span>),
+                <span class="tok-type">ReloadOutcome</span>::<span class="tok-type">Rejected</span> { .. } =&gt; <span class="tok-call">eprintln!</span>(<span class="tok-string">&quot;{:?}&quot;</span>, registry.<span class="tok-call">diagnostic</span>(id)),
+                _ =&gt; {}
+            }
+        }
+    }
+    <span class="tok-type">Ok</span>(())
+}</code></pre></figure>
+<h2 id="apply">Publish one resource at a time<a class="permalink" href="#apply" aria-label="Link · Publish one resource at a time">#</a></h2>
+<p>For continuous updates keep the handle from <code>AssetWatcher::start</code> and drain it on the UI thread. After <code>ReloadOutcome::Applied</code>, pick up the resource by ID and update the relevant app global or signal. The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/asset_reload.rs">desktop example</a> demonstrates all four inputs.</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code>cargo run --locked -p meneau --example asset_reload --features asset-reload</code></pre></figure>
+<ul>
+<li><code>Theme</code> validates contrast before installation. Resolve component overrides after success.</li>
+<li><code>Keymap</code> needs <code>register_action</code> for known actions. Reject conflicting prefixes before displaying shortcut hints.</li>
+<li><code>Catalog</code> validates locale and messages. Read the installed localizer to update translated labels.</li>
+<li><code>Wgsl</code> requires a GPU backend. A module can parse yet fail pipeline creation. Inspect the diagnostic and keep the previous shader.</li>
+</ul>
+<h2 id="recovery">Recover after a device change<a class="permalink" href="#recovery" aria-label="Link · Recover after a device change">#</a></h2>
+<p>Forward <code>on_shader_device</code> events to <code>AssetRegistry::set_device</code>. During suspension, the registry retains source but rendering can fail. Recovery rebuilds installed shaders without advancing their revisions and then retries pending candidates. Log each returned diagnostic. Only a successful new installation advances the revision.</p>
+<aside class="alert warning"><strong>Warning</strong><p>A successful exchange covers one registration. Multiple files can be at different revisions. Test malformed TOML after a valid save, then fix it and verify that the counter survives. See <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/assets/registry.rs">registry.rs</a>.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/advanced/asset-reload.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../advanced/automation.html" rel="prev"><small>← Previous</small>Automation Protocol</a><a href="../api/crates.html" rel="next"><small>Next →</small>Crate Map</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#watch" data-level="2">Observe stable bytes</a><a href="#apply" data-level="2">Publish one resource at a time</a><a href="#recovery" data-level="2">Recover after a device change</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incremental Inspector · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html" aria-current="true">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/advanced/devtools.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details open><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html" aria-current="page">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#inspector" data-level="2">Compare two frames with F12</a><a href="#report" data-level="2">Record the counters in your own application</a><a href="#counters" data-level="2">Read work before timing it</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Advanced</b></div>
+<article>
+<h1>Incremental Inspector</h1>
+<p>A frame got slower after a color change. First find out which work ran. The Inspector pairs a committed frame with its counters so you can distinguish a layout pass from a patched paint slot.</p>
+<h2 id="inspector">Compare two frames with F12<a class="permalink" href="#inspector" aria-label="Link · Compare two frames with F12">#</a></h2>
+<p>Enable <code>devtools</code> alongside the default desktop features. Run the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/incremental_inspector.rs">Inspector example</a> from the workspace root. Default builds leave F12 available to application code.</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code>cargo run --locked -p meneau --example incremental_inspector --features devtools -- --nodes 10000</code></pre></figure>
+<ol>
+<li>Press F10 to change color, then F11 to change width. Keep the viewport fixed.</li>
+<li>Press F12 and browse the history with arrow keys. Pin a reference frame with Enter and compare the changed commands.</li>
+<li>Return to live frames with End. Repeat the experiment without resizing or changing focus.</li>
+</ol>
+<h2 id="report">Record the counters in your own application<a class="permalink" href="#report" aria-label="Link · Record the counters in your own application">#</a></h2>
+<p>The prelude exports <code>FrameReport</code>. This desktop probe logs reports as the native host observes frames. Resize once and compare with the initial mount.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Card</span>;
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Card</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">bg</span>(ui.<span class="tok-call">theme</span>().background)
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Resize me&quot;</span>).<span class="tok-call">color</span>(ui.<span class="tok-call">theme</span>().text)).<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>()
+        .<span class="tok-call">on_frame_observed</span>(|frame| <span class="tok-call">println!</span>(<span class="tok-string">&quot;{:?}&quot;</span>, frame.report))
+        .<span class="tok-call">run_view</span>(|_, app| app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Card</span>))
+}</code></pre></figure>
+<h2 id="counters">Read work before timing it<a class="permalink" href="#counters" aria-label="Link · Read work before timing it">#</a></h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Field</th><th scope="col">Question</th></tr></thead><tbody><tr><td><code>views_rebuilt</code></td><td>Which change reran a builder?</td></tr><tr><td><code>nodes_laid_out</code> and <code>layout_passes</code></td><td>Was layout recomputed or merely queried? Passes include cache hits.</td></tr><tr><td><code>text_lines_shaped</code></td><td>Did lines miss the shaping cache?</td></tr><tr><td><code>paint_slots_changed</code></td><td>Did bound paint properties change?</td></tr><tr><td><code>scene_bytes_copied</code> and <code>full_scene_clones</code></td><td>How much existing scene data was duplicated?</td></tr><tr><td><code>fallback</code></td><td>Why was incremental scene editing unavailable?</td></tr></tbody></table></div>
+<aside class="alert warning"><strong>Warning</strong><p>A zero-layout frame in this experiment says nothing about a simultaneous theme or text change. Isolate one input and compare the <a href="../cookbook/paint-only.html">two binding styles</a>.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/advanced/devtools.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../advanced/theme-i18n.html" rel="prev"><small>← Previous</small>Themes and Localization</a><a href="../advanced/testing.html" rel="next"><small>Next →</small>Headless Testing</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#inspector" data-level="2">Compare two frames with F12</a><a href="#report" data-level="2">Record the counters in your own application</a><a href="#counters" data-level="2">Read work before timing it</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

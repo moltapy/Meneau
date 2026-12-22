@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust API 参考 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html" aria-current="true">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/api/rustdoc.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details open><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html" aria-current="page">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#local-rustdoc" data-level="2">构建本地参考</a><a href="#signature-check" data-level="2">核对受特性控制的方法</a><a href="#published-reference" data-level="2">查找 Pages 构建产物</a><a href="#packages" data-level="2">各 crate 源码与 API</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>API</b></div>
+<article>
+<h1>Rust API 参考</h1>
+<p>先用 <a href="crates.html">crate 地图</a>选择层次，再用 <a href="prelude.html">Prelude 速查</a>确定导入路径。精确签名、trait 实现、错误变体与当前检出版本的定义位置可在 rustdoc 中核对。</p>
+<h2 id="local-rustdoc">构建本地参考<a class="permalink" href="#local-rustdoc" aria-label="链接 · 构建本地参考">#</a></h2>
+<p>在仓库根目录为整个工作区构建包含全部可选 API 的参考文档。<code>--locked</code> 使用现有锁文件检查依赖解析，<code>--no-deps</code> 排除第三方依赖文档。</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code>cargo doc --locked --workspace --all-features --no-deps --open</code></pre></figure>
+<p>依赖缓存就绪后，可使用下面的命令离线构建，再打开 <code>target/doc/meneau/index.html</code>。如果设置了 <code>CARGO_TARGET_DIR</code>，请用该目录替换 <code>target</code>。</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code>cargo doc --locked --offline --workspace --all-features --no-deps</code></pre></figure>
+<p>rustdoc 将 crate 名中的连字符改成下划线，所以 UI 层入口为 <code>target/doc/meneau_ui/index.html</code>。静态指南与本地 rustdoc 分别生成到不同目录。</p>
+<h2 id="signature-check">核对受特性控制的方法<a class="permalink" href="#signature-check" aria-label="链接 · 核对受特性控制的方法">#</a></h2>
+<p>在 rustdoc 中搜索 <code>TestSession</code>，比较 <code>mount</code> 和 <code>open_view</code>。前者接收已有视图值，后者接收闭包，可用会话的 <code>AppContext</code> 创建实体。对于无状态视图，<code>mount</code> 已够用。</p>
+<aside class="alert warning"><strong>注意</strong><p>开启全部特性的工作区文档包含默认应用无法直接导入的条目。此程序可关闭默认特性，只为 <code>meneau</code> 开启 <code>ui-testing</code>，无需原生窗口。</p></aside>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::{prelude::*, testing::{<span class="tok-type">TestError</span>, <span class="tok-type">TestSession</span>}};
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Ready</span>;
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Ready</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, _: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">text</span>(<span class="tok-string">&quot;Ready&quot;</span>).<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), <span class="tok-type">TestError</span>&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> session = <span class="tok-type">TestSession</span>::<span class="tok-call">new</span>()?;
+    <span class="tok-keyword">let</span> window = session.<span class="tok-call">mount</span>(<span class="tok-type">Ready</span>)?;
+    <span class="tok-keyword">let</span> report: <span class="tok-type">FrameReport</span> = session.<span class="tok-call">pump</span>(window)?;
+    <span class="tok-call">println!</span>(<span class="tok-string">&quot;Layout passes: {}&quot;</span>, report.layout_passes);
+    <span class="tok-type">Ok</span>(())
+}</code></pre></figure>
+<p>挂载时已提交第一帧。这里打印的报告描述后续一次推进。断言与快照见<a href="../advanced/testing.html">无窗口测试</a>。</p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/testing/session.rs">session.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/lib.rs">lib.rs</a></p>
+<h2 id="published-reference">查找 Pages 构建产物<a class="permalink" href="#published-reference" aria-label="链接 · 查找 Pages 构建产物">#</a></h2>
+<p>GitHub Pages 将九个 crate 的入口放在项目路径下与 <code>docs/</code> 同级的 <code>api/</code> 目录。先打开门面入口 <code>api/meneau/index.html</code>，再沿重导出链接查找定义。若通过本地文件打开指南，请使用上方的本地构建方法。对比签名时同时核对 rustdoc 中的版本和应用依赖版本。</p>
+<h2 id="packages">各 crate 源码与 API<a class="permalink" href="#packages" aria-label="链接 · 各 crate 源码与 API">#</a></h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Crate</th><th scope="col">参考</th></tr></thead><tbody><tr><td><code>meneau</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/lib.rs">src/lib.rs</a><a data-crate="meneau" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-config</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-config/src/lib.rs">src/lib.rs</a><a data-crate="meneau_config" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-core</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-core/src/lib.rs">src/lib.rs</a><a data-crate="meneau_core" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-i18n</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-i18n/src/lib.rs">src/lib.rs</a><a data-crate="meneau_i18n" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-render</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-render/src/lib.rs">src/lib.rs</a><a data-crate="meneau_render" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-text</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-text/src/lib.rs">src/lib.rs</a><a data-crate="meneau_text" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-theme</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-theme/src/lib.rs">src/lib.rs</a><a data-crate="meneau_theme" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-ui</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/lib.rs">src/lib.rs</a><a data-crate="meneau_ui" hidden>rustdoc ↗</a></td></tr><tr><td><code>meneau-window</code></td><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-window/src/lib.rs">src/lib.rs</a><a data-crate="meneau_window" hidden>rustdoc ↗</a></td></tr></tbody></table></div>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/api/rustdoc.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../api/prelude.html" rel="prev"><small>← 上一篇</small>Prelude 速查</a><a href="../cookbook/ide-layout.html" rel="next"><small>下一篇 →</small>搭建 IDE 分栏</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#local-rustdoc" data-level="2">构建本地参考</a><a href="#signature-check" data-level="2">核对受特性控制的方法</a><a href="#published-reference" data-level="2">查找 Pages 构建产物</a><a href="#packages" data-level="2">各 crate 源码与 API</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

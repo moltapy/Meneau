@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>布局与样式 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html" aria-current="true">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/guide/layout.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details open><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html" aria-current="page">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#flex" data-level="2">给运行时 Flex 行分配宽度</a><a href="#grid" data-level="2">对齐多列行与自动换行卡片</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>指南</b></div>
+<article>
+<h1>布局与样式</h1>
+<p>设计一个双栏工作区。为文件列表预留空间，把剩余宽度交给预览区。先选择布局层，它决定了能插入哪些类型的子节点。</p>
+<h2 id="flex">给运行时 Flex 行分配宽度<a class="permalink" href="#flex" aria-label="链接 · 给运行时 Flex 行分配宽度">#</a></h2>
+<p>使用默认的 <code>window</code> Feature，从 <code>meneau::prelude</code> 导入 <code>div</code> 与 <code>px</code>。让整行占满视口，用内边距留出四周空间，子节点之间留一道间隙。调整窗口尺寸，观察预览区吸收宽度变化。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Panes</span>;
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Panes</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> t = ui.<span class="tok-call">theme</span>();
+        <span class="tok-keyword">let</span> sidebar: <span class="tok-type">Pixels</span> = <span class="tok-call">px</span>(<span class="tok-number">180</span>.);
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">flex_row</span>().<span class="tok-call">gap</span>(<span class="tok-number">12</span>.).<span class="tok-call">p</span>(<span class="tok-number">16</span>.).<span class="tok-call">bg</span>(t.background)
+            .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">w</span>(sidebar).<span class="tok-call">flex_col</span>()
+                .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Files&quot;</span>).<span class="tok-call">color</span>(t.text)))
+            .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">flex_1</span>().<span class="tok-call">p</span>(<span class="tok-number">12</span>.).<span class="tok-call">bg</span>(t.background)
+                .<span class="tok-call">border</span>(<span class="tok-number">1</span>., t.muted).<span class="tok-call">rounded</span>(<span class="tok-number">8</span>.).<span class="tok-call">opacity</span>(<span class="tok-number">0.95</span>)
+                .<span class="tok-call">shadow</span>(<span class="tok-type">BoxShadow</span>::<span class="tok-call">new</span>(<span class="tok-type">Color</span>::<span class="tok-call">rgba</span>(<span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">96</span>),
+                    <span class="tok-type">Point</span>::<span class="tok-call">new</span>(<span class="tok-number">0</span>., <span class="tok-number">2</span>.), <span class="tok-number">8</span>., <span class="tok-number">0</span>.))
+                .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Preview&quot;</span>).<span class="tok-call">color</span>(t.text)))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>().<span class="tok-call">run_view</span>(|_, app| app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Panes</span>))
+}</code></pre></figure>
+<p><code>Pixels</code> 表示逻辑尺寸。用 <code>.w_fraction(0.25)</code> 占参考宽度的四分之一，用 <code>.h(40.)</code> 固定工具栏高度。两个各占一半的子节点再加间隙，会争抢超出可用宽度的空间。弹性一侧优先使用 <code>flex_1()</code>。对整个面板设置透明度后要复查对比度。</p>
+<h2 id="grid">对齐多列行与自动换行卡片<a class="permalink" href="#grid" aria-label="链接 · 对齐多列行与自动换行卡片">#</a></h2>
+<p>在响应式 <code>View</code> 中将固定宽度列、弹性列与 <code>flex_wrap()</code> 组合使用。关闭默认 Feature 后，<code>meneau::prelude</code> 仍提供 <code>View</code>、<code>div</code>、<code>px</code>、<code>AppContext</code> 和 <code>WindowContext</code>，可在不打开窗口的情况下构建和检查布局。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">GridBoard</span>;
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">GridBoard</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> t = ui.<span class="tok-call">theme</span>();
+        <span class="tok-keyword">let</span> row = |label: &amp;&#x27;<span class="tok-keyword">static</span> <span class="tok-type">str</span>, value: &amp;&#x27;<span class="tok-keyword">static</span> <span class="tok-type">str</span>| {
+            <span class="tok-call">div</span>().<span class="tok-call">w_full</span>().<span class="tok-call">flex_row</span>().<span class="tok-call">gap</span>(<span class="tok-number">12</span>.)
+                .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">180</span>.)).<span class="tok-call">child</span>(<span class="tok-call">text</span>(label).<span class="tok-call">color</span>(t.muted)))
+                .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">flex_1</span>().<span class="tok-call">child</span>(<span class="tok-call">text</span>(value).<span class="tok-call">color</span>(t.text)))
+        };
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">flex_col</span>().<span class="tok-call">gap</span>(<span class="tok-number">8</span>.).<span class="tok-call">p</span>(<span class="tok-number">16</span>.).<span class="tok-call">bg</span>(t.background)
+            .<span class="tok-call">child</span>(<span class="tok-call">row</span>(<span class="tok-string">&quot;Target&quot;</span>, <span class="tok-string">&quot;desktop&quot;</span>))
+            .<span class="tok-call">child</span>(<span class="tok-call">row</span>(<span class="tok-string">&quot;Layout&quot;</span>, <span class="tok-string">&quot;reactive&quot;</span>))
+            .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">flex_row</span>().<span class="tok-call">flex_wrap</span>().<span class="tok-call">gap</span>(<span class="tok-number">8</span>.)
+                .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">140</span>.)).<span class="tok-call">h</span>(<span class="tok-call">px</span>(<span class="tok-number">48</span>.)).<span class="tok-call">rounded</span>(<span class="tok-number">6</span>.).<span class="tok-call">bg</span>(t.panel))
+                .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">140</span>.)).<span class="tok-call">h</span>(<span class="tok-call">px</span>(<span class="tok-number">48</span>.)).<span class="tok-call">rounded</span>(<span class="tok-number">6</span>.).<span class="tok-call">bg</span>(t.panel)))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> root = app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">GridBoard</span>);
+    <span class="tok-keyword">let</span> _view = <span class="tok-type">AnyView</span>::<span class="tok-call">from_view</span>(root);
+    <span class="tok-keyword">let</span> _window = <span class="tok-type">WindowContext</span>::<span class="tok-call">new</span>(<span class="tok-type">Size</span>::<span class="tok-call">new</span>(<span class="tok-number">640</span>., <span class="tok-number">400</span>.), <span class="tok-number">1</span>.);
+}</code></pre></figure>
+<aside class="alert warning"><strong>注意</strong><p>运行时控件统一留在 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element.rs">Div 树</a>中。键值属性列表可使用 <a href="../components/containers.html#inspector">Inspector</a>，需要可拖动分隔线时请用<a href="../cookbook/ide-layout.html">分栏控件</a>。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/guide/layout.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../guide/reactivity.html" rel="prev"><small>← 上一篇</small>响应式与事务</a><a href="../guide/input.html" rel="next"><small>下一篇 →</small>输入、焦点与命令</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#flex" data-level="2">给运行时 Flex 行分配宽度</a><a href="#grid" data-level="2">对齐多列行与自动换行卡片</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

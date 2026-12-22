@@ -1,0 +1,49 @@
+name: Feature request
+description: Something Meneau should be able to do.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us what you are trying to build. A request that names the
+        application it comes from is much easier to judge than one that
+        names only an API.
+  - type: dropdown
+    id: crate
+    attributes:
+      label: Crate
+      options:
+        - meneau (facade)
+        - meneau-core
+        - meneau-config
+        - meneau-i18n
+        - meneau-render
+        - meneau-text
+        - meneau-theme
+        - meneau-ui
+        - meneau-window
+        - Multiple / Cross-crate
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The goal, not the API shape you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API
+      description: Optional. A sketch is welcome, but the goal matters more.
+      render: rust
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead
+    validations:
+      required: false

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<title>Meneau snapshot comparison</title>
+<style>
+body{max-width:1440px;margin:auto;padding:3%;background:#101521;color:#e7edf6;font:16px/1.6 system-ui,sans-serif}
+h1,h2,h3,p{margin:0 0 12px}h2{font-size:1.2rem;color:#94deda;margin-top:24px}p{color:#c2d0e4;overflow-wrap:anywhere}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+article,pre{padding:16px;background:#1a2233;border:1px solid #303d56;border-radius:10px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:44vh;overflow:auto}
+img{display:block;width:100%;height:auto;background:repeating-conic-gradient(#373e51 0 25%,#242b39 0 50%) 0 0/20px 20px;image-rendering:pixelated}
+</style>
+<body>
+<header><h2>Meneau / Frame comparison</h2><h1>{{test}}</h1><p>{{meta}}</p></header>
+<p>{{reason}}</p>
+<section>
+<article><h3>Baseline</h3><img alt="Baseline" src="data:image/png;base64,{{before}}"></article>
+<article><h3>Actual</h3><img alt="Actual" src="data:image/png;base64,{{after}}"></article>
+<article><h3>Pixel diff heatmap</h3><img alt="Changed pixels" src="data:image/png;base64,{{heat}}"></article>
+</section>
+<h2>SceneCommand diff</h2><pre>{{commands}}</pre>
+<h2>A11yTree diff</h2><pre>{{semantics}}</pre>
+<h2>FrameReport</h2><pre>{{reports}}</pre>
+</body>
+</html>

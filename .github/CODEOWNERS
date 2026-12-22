@@ -1,0 +1,25 @@
+# Default owners for every file in the repository.
+* @moltapy
+
+# Governance, CI, and release automation
+/.github/ @moltapy
+/GOVERNANCE.md @moltapy
+/MAINTAINERS.md @moltapy
+/SECURITY.md @moltapy
+/deny.toml @moltapy
+
+# Documentation and promotional website
+/docs/ @moltapy
+/site/ @moltapy
+/README*.md @moltapy
+
+# Core workspace crates
+/crates/meneau/ @moltapy
+/crates/meneau-config/ @moltapy
+/crates/meneau-core/ @moltapy
+/crates/meneau-i18n/ @moltapy
+/crates/meneau-render/ @moltapy
+/crates/meneau-text/ @moltapy
+/crates/meneau-theme/ @moltapy
+/crates/meneau-ui/ @moltapy
+/crates/meneau-window/ @moltapy

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switching Languages · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html" aria-current="true">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/cookbook/language-switching.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details open><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html" aria-current="page">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#switch" data-level="2">Bind the active locale</a><a href="#check" data-level="2">Verify both the label and fallback</a><a href="#shared" data-level="2">Share the preference across windows</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Cookbook</b></div>
+<article>
+<h1>Switching Languages</h1>
+<p>Change a button label between English and Simplified Chinese without opening another window. Preserve the count across language changes. The locale belongs in the model, the translated label in the view.</p>
+<h2 id="switch">Bind the active locale<a class="permalink" href="#switch" aria-label="Link · Bind the active locale">#</a></h2>
+<p>Use the default desktop features. <code>Catalog</code>, <code>Locale</code> and <code>Localizer</code> are in <code>meneau::prelude</code>. Register the messages once and bind an activation that changes the locale and notifies this view.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Language</span> {
+    messages: <span class="tok-type">Localizer</span>,
+    switches: <span class="tok-type">u32</span>,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Language</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> label = <span class="tok-keyword">self</span>.messages.<span class="tok-call">get</span>(<span class="tok-string">&quot;switch&quot;</span>, &amp;[]).<span class="tok-call">unwrap_or_else</span>(|| <span class="tok-string">&quot;Language&quot;</span>.<span class="tok-call">into</span>());
+        <span class="tok-call">button</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;{} ({})&quot;</span>, label, <span class="tok-keyword">self</span>.switches), ui.<span class="tok-call">theme</span>())
+            .<span class="tok-call">on_activate</span>(ui.<span class="tok-call">action</span>(|model, tx| {
+                <span class="tok-keyword">let</span> current = model.messages.<span class="tok-call">locale</span>().<span class="tok-call">map</span>(<span class="tok-type">Locale</span>::language);
+                <span class="tok-keyword">let</span> next = <span class="tok-keyword">if</span> current == <span class="tok-type">Some</span>(<span class="tok-string">&quot;en&quot;</span>) { <span class="tok-string">&quot;zh-CN&quot;</span> } <span class="tok-keyword">else</span> { <span class="tok-string">&quot;en&quot;</span> };
+                model.messages.<span class="tok-call">set_locale</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(next).<span class="tok-call">unwrap</span>());
+                model.switches += <span class="tok-number">1</span>;
+                tx.<span class="tok-call">notify</span>();
+            }))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> messages = <span class="tok-type">Localizer</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">for</span> (tag, label) <span class="tok-keyword">in</span> [(<span class="tok-string">&quot;en&quot;</span>, <span class="tok-string">&quot;Switch language&quot;</span>), (<span class="tok-string">&quot;zh-CN&quot;</span>, <span class="tok-string">&quot;切换语言&quot;</span>)] {
+        <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> catalog = <span class="tok-type">Catalog</span>::<span class="tok-call">new</span>(tag);
+        catalog.<span class="tok-call">set</span>(<span class="tok-string">&quot;switch&quot;</span>, label);
+        messages.<span class="tok-call">add_catalog</span>(catalog).<span class="tok-call">unwrap</span>();
+    }
+    messages.<span class="tok-call">set_locale</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;en&quot;</span>).<span class="tok-call">unwrap</span>());
+    messages.<span class="tok-call">set_fallback</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;en&quot;</span>).<span class="tok-call">unwrap</span>());
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>().<span class="tok-call">run_view</span>(<span class="tok-keyword">move</span> |_, app| {
+        app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Language</span> { messages, switches: <span class="tok-number">0</span> })
+    })
+}</code></pre></figure>
+<h2 id="check">Verify both the label and fallback<a class="permalink" href="#check" aria-label="Link · Verify both the label and fallback">#</a></h2>
+<ol>
+<li>Run <code>cargo run</code>. Expect <code>Switch language (0)</code>, then <code>切换语言 (1)</code> and <code>Switch language (2)</code> on successive clicks.</li>
+<li>Skip <code>catalog.set</code> for Chinese and restart. The first click should retain the English message and increment the count.</li>
+<li>Restore the message. Test with a font that contains Chinese glyphs and check a narrow window for clipping.</li>
+</ol>
+<h2 id="shared">Share the preference across windows<a class="permalink" href="#shared" aria-label="Link · Share the preference across windows">#</a></h2>
+<p>For several roots, share a locale signal and read it in every view that resolves messages. Use <code>tx.set</code> when the preference changes and choose the matching catalog for each build. See <a href="../guide/windows-tasks.html">shared window state</a> and <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-i18n/src/localizer.rs">fallback resolution</a>.</p>
+<aside class="alert warning"><strong>Warning</strong><p>Caching translated strings at startup leaves stale text after a switch. Keep stable keys, refresh derived strings and handle missing messages explicitly.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/cookbook/language-switching.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../cookbook/ide-layout.html" rel="prev"><small>← Previous</small>IDE Layout</a><a href="../cookbook/paint-only.html" rel="next"><small>Next →</small>Diagnosing Paint-Only Fallbacks</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#switch" data-level="2">Bind the active locale</a><a href="#check" data-level="2">Verify both the label and fallback</a><a href="#shared" data-level="2">Share the preference across windows</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

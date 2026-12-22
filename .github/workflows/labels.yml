@@ -1,0 +1,29 @@
+name: Sync labels
+on:
+  push:
+    branches: [main]
+    paths: [".github/labels.yml", ".github/workflows/labels.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create or update declared labels without deleting others
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/labels.yml?ref=$GITHUB_SHA" --jq .content | base64 -d > "$RUNNER_TEMP/labels.yml"
+          ruby -ryaml -e '
+            YAML.safe_load_file(ARGV.first).each do |label|
+              system("gh", "label", "create", label.fetch("name"), "--repo", ENV.fetch("GITHUB_REPOSITORY"),
+                     "--color", label.fetch("color"), "--description", label.fetch("description"),
+                     "--force", exception: true)
+            end
+          ' "$RUNNER_TEMP/labels.yml"

@@ -1,0 +1,42 @@
+name: Documentation issue
+description: Report missing, unclear, or outdated documentation, examples, or website content.
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Documentation bugs are real bugs. Point us to the page, crate, or
+        example that was confusing or inaccurate.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Documentation area
+      options:
+        - README / Overview
+        - User Guide (docs/)
+        - API rustdoc (docs.rs)
+        - Examples
+        - Promotional Website (site/)
+        - Architecture Decision Records (docs/adr/)
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: File path or URL
+      placeholder: "docs/architecture.md or crates/meneau-ui/src/lib.rs"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What is missing, wrong, or unclear?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested improvement (optional)
+    validations:
+      required: false

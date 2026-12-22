@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Views and Composition · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html" aria-current="true">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/guide/views.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details open><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html" aria-current="page">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#compose" data-level="2">Mount a child entity</a><a href="#read" data-level="2">Read only what the parent needs</a><a href="#lifetime" data-level="2">Separate mount and model lifetime</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Guide</b></div>
+<article>
+<h1>Views and Composition</h1>
+<p>Start with a status bar inside a workspace. The workspace decides whether the bar is present. The bar decides how to display its file name. Separate those decisions if the bar needs its own state or subscriptions.</p>
+<h2 id="compose">Mount a child entity<a class="permalink" href="#compose" aria-label="Link · Mount a child entity">#</a></h2>
+<p>With the default desktop features, import <code>View</code>, <code>Ui</code>, <code>Entity</code> and <code>IntoNode</code> from <code>meneau::prelude</code>. Allocate the child once when the window starts. Pass its handle to the parent.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Status</span>(<span class="tok-type">String</span>);
+<span class="tok-keyword">struct</span> <span class="tok-type">Workspace</span> {
+    bar: <span class="tok-type">Entity</span>&lt;<span class="tok-type">Status</span>&gt;,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Status</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;&#x27;_, <span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">text</span>(<span class="tok-keyword">self</span>.<span class="tok-number">0</span>.<span class="tok-call">clone</span>()).<span class="tok-call">color</span>(ui.<span class="tok-call">theme</span>().text).<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Workspace</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;&#x27;_, <span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">flex_col</span>().<span class="tok-call">bg</span>(ui.<span class="tok-call">theme</span>().background)
+            .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">flex_1</span>().<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Editor&quot;</span>)))
+            .<span class="tok-call">child</span>(ui.<span class="tok-call">child</span>(&amp;<span class="tok-keyword">self</span>.bar))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>().<span class="tok-call">run_view</span>(|_, app| {
+        <span class="tok-keyword">let</span> bar = app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Status</span>(<span class="tok-string">&quot;notes.md&quot;</span>.<span class="tok-call">into</span>()));
+        app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Workspace</span> { bar })
+    })
+}</code></pre></figure>
+<p>The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/view.rs">view contract</a> borrows <code>self</code> and <code>Ui</code> for one build. The returned <code>Node</code> owns its subtree. <code>into_node()</code> erases the concrete builder type, so different branches can return a label or a panel. <code>ui.child</code> already returns a node with a separate mount.</p>
+<h2 id="read">Read only what the parent needs<a class="permalink" href="#read" aria-label="Link · Read only what the parent needs">#</a></h2>
+<p>If the window title also needs the file name, <code>ui.read(&amp;self.bar)</code> registers the parent as a reader when the borrow succeeds. Handle <code>None</code> for a foreign or currently leased entity. If only the child needs the name, let it read its own field and keep the parent out of this dependency.</p>
+<h2 id="lifetime">Separate mount and model lifetime<a class="permalink" href="#lifetime" aria-label="Link · Separate mount and model lifetime">#</a></h2>
+<p>Hide the bar by omitting the child. The parent still holds a strong <code>Entity</code>, so showing it again can reuse the file name. Bind fresh actions on the new mount. Reusing an old action can return <code>ActionError::Unmounted</code> even while the model lives.</p>
+<aside class="alert warning"><strong>Warning</strong><p>A parent and child holding strong handles to each other can leak. Store a <code>WeakEntity</code> from <code>downgrade()</code> on the return path and handle failed upgrades. For edits, bind a <a href="reactivity.html">typed action</a> during the build.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/guide/views.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../guide/getting-started.html" rel="prev"><small>← Previous</small>Getting Started</a><a href="../guide/reactivity.html" rel="next"><small>Next →</small>Reactivity and Transactions</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#compose" data-level="2">Mount a child entity</a><a href="#read" data-level="2">Read only what the parent needs</a><a href="#lifetime" data-level="2">Separate mount and model lifetime</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

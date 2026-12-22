@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows and Tasks · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html" aria-current="true">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/guide/windows-tasks.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details open><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html" aria-current="page">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#windows" data-level="2">Share a clock and defer closure</a><a href="#scope" data-level="2">Match work to a lifetime</a><a href="#delivery" data-level="2">Post results back to the UI</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Guide</b></div>
+<article>
+<h1>Windows and Tasks</h1>
+<p>Two counters should agree even when one window is minimized. Store one timer with the application, share the signal and let each window create its own root. Each window can then go away without owning the other’s progress.</p>
+<h2 id="windows">Share a clock and defer closure<a class="permalink" href="#windows" aria-label="Link · Share a clock and defer closure">#</a></h2>
+<p>Run <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/background_updates.rs">background_updates.rs</a> with default features. The prelude includes <code>WindowSpec</code>, <code>Task</code> and <code>CloseTicket</code>. <code>run_multi_view</code> invokes the builder per window. Only the first builder starts the interval.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> std::time::<span class="tok-type">Duration</span>;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Counter</span> {
+    ticks: <span class="tok-type">Signal</span>&lt;<span class="tok-type">u64</span>&gt;,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Counter</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, cx: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> theme = cx.<span class="tok-call">theme</span>();
+        <span class="tok-keyword">let</span> ticks = cx.<span class="tok-call">get</span>(&amp;<span class="tok-keyword">self</span>.ticks).<span class="tok-call">unwrap_or_default</span>();
+        <span class="tok-call">div</span>()
+            .<span class="tok-call">w_full</span>()
+            .<span class="tok-call">h_full</span>()
+            .<span class="tok-call">flex_col</span>()
+            .<span class="tok-call">bg</span>(theme.background)
+            .<span class="tok-call">p</span>(<span class="tok-number">24.0</span>)
+            .<span class="tok-call">gap</span>(<span class="tok-number">12.0</span>)
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;SHARED TIMER&quot;</span>).<span class="tok-call">size</span>(<span class="tok-number">12.0</span>).<span class="tok-call">bold</span>().<span class="tok-call">color</span>(theme.muted))
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;{ticks} ticks&quot;</span>)).<span class="tok-call">size</span>(<span class="tok-number">32.0</span>).<span class="tok-call">color</span>(theme.text))
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Minimize both windows and restore either one.&quot;</span>).<span class="tok-call">color</span>(theme.text))
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Close requests finish on the next tick.&quot;</span>).<span class="tok-call">color</span>(theme.muted))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+#[<span class="tok-call">derive</span>(<span class="tok-type">Default</span>)]
+<span class="tok-keyword">struct</span> <span class="tok-type">Waiting</span>(<span class="tok-type">Vec</span>&lt;<span class="tok-type">CloseTicket</span>&gt;);
+
+<span class="tok-keyword">struct</span> <span class="tok-type">SharedTimer</span> {
+    _task: <span class="tok-type">Task</span>&lt;()&gt;,
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>()
+        .<span class="tok-call">window</span>(
+            <span class="tok-type">WindowSpec</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Counter A&quot;</span>)
+                .<span class="tok-call">with_size</span>(<span class="tok-number">420</span>, <span class="tok-number">200</span>)
+                .<span class="tok-call">with_position</span>(<span class="tok-number">100</span>, <span class="tok-number">120</span>),
+        )
+        .<span class="tok-call">window</span>(
+            <span class="tok-type">WindowSpec</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Counter B&quot;</span>)
+                .<span class="tok-call">with_size</span>(<span class="tok-number">420</span>, <span class="tok-number">200</span>)
+                .<span class="tok-call">with_position</span>(<span class="tok-number">560</span>, <span class="tok-number">120</span>),
+        )
+        .<span class="tok-call">on_close_requested</span>(|req, app| {
+            app.update_global::&lt;<span class="tok-type">Waiting</span>, _&gt;(|waiting| waiting.<span class="tok-number">0</span>.<span class="tok-call">push</span>(req.ticket));
+            <span class="tok-type">CloseDecision</span>::<span class="tok-type">Defer</span>(req.ticket)
+        })
+        .<span class="tok-call">run_multi_view</span>(|_, _, app| {
+            <span class="tok-keyword">let</span> ticks = <span class="tok-keyword">if</span> <span class="tok-keyword">let</span> <span class="tok-type">Some</span>(existing) = app.global::&lt;<span class="tok-type">Signal</span>&lt;<span class="tok-type">u64</span>&gt;&gt;() {
+                existing.<span class="tok-call">clone</span>()
+            } <span class="tok-keyword">else</span> {
+                <span class="tok-keyword">let</span> ticks = app.<span class="tok-call">signal</span>(<span class="tok-number">0u64</span>);
+                <span class="tok-keyword">let</span> counter = ticks.<span class="tok-call">clone</span>();
+                app.<span class="tok-call">set_global</span>(<span class="tok-type">Waiting</span>::<span class="tok-call">default</span>());
+                app.<span class="tok-call">set_global</span>(ticks.<span class="tok-call">clone</span>());
+                <span class="tok-keyword">let</span> timer = app.<span class="tok-call">interval</span>(<span class="tok-type">TaskScope</span>::<span class="tok-type">App</span>, <span class="tok-type">Duration</span>::<span class="tok-call">from_secs</span>(<span class="tok-number">1</span>), <span class="tok-keyword">move</span> |app| {
+                    counter.<span class="tok-call">update</span>(app, |n| *n += <span class="tok-number">1</span>);
+                    <span class="tok-keyword">let</span> tickets =
+                        app.update_global::&lt;<span class="tok-type">Waiting</span>, _&gt;(|waiting| std::mem::<span class="tok-call">take</span>(&amp;<span class="tok-keyword">mut</span> waiting.<span class="tok-number">0</span>));
+                    <span class="tok-keyword">if</span> <span class="tok-keyword">let</span> (<span class="tok-type">Some</span>(handle), <span class="tok-type">Some</span>(tickets)) = (app.global::&lt;<span class="tok-type">AppHandle</span>&gt;(), tickets) {
+                        <span class="tok-keyword">for</span> ticket <span class="tok-keyword">in</span> tickets {
+                            handle.<span class="tok-call">resolve_close</span>(ticket, <span class="tok-type">CloseDecision</span>::<span class="tok-type">Allow</span>);
+                        }
+                    }
+                });
+                <span class="tok-comment">// Keep the RAII task alive until the last window closes.</span>
+                app.<span class="tok-call">set_global</span>(<span class="tok-type">SharedTimer</span> { _task: timer });
+                ticks
+            };
+            app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Counter</span> { ticks })
+        })
+}</code></pre></figure>
+<p>Close one window. <code>CloseDecision::Defer</code> keeps its ticket pending. On the next tick the handler drains the queue and resolves each ticket once. For a save dialog, also provide an explicit cancellation path when writing fails.</p>
+<h2 id="scope">Match work to a lifetime<a class="permalink" href="#scope" aria-label="Link · Match work to a lifetime">#</a></h2>
+<ul>
+<li><code>TaskScope::App</code> suits shared progress. <code>TaskScope::Window</code> ends when its window closes. <code>TaskScope::View</code> follows a particular mount.</li>
+<li><code>tx.spawn_local</code> polls a local future on the UI thread. Avoid blocking it with CPU work.</li>
+<li><code>tx.spawn_background</code> accepts a sendable worker. Check the cancellation token between chunks and handle a failure to start. Both helpers inherit the view scope.</li>
+</ul>
+<aside class="alert warning"><strong>Warning</strong><p>Dropping <code>Task&lt;T&gt;</code> requests cancellation. A temporary handle may disappear before the first poll. Keep it in a model or a typed global, and release it when the work becomes irrelevant.</p></aside>
+<h2 id="delivery">Post results back to the UI<a class="permalink" href="#delivery" aria-label="Link · Post results back to the UI">#</a></h2>
+<p>Send an <code>AppWakeHandle</code> from <code>app.wake_handle()</code> to a worker. Call <code>post</code> with a scope, delivery policy, optional deadline and a callback taking <code>&amp;mut AppContext</code>. Choose <code>Delivery::Critical</code> for FIFO operations and retry or report <code>PostError::Full</code>. Choose <code>Delivery::Latest(WakeKey(7))</code> for progress where a newer pending update can replace an older one in that scope.</p>
+<aside class="alert tip"><strong>Tip</strong><p>Acceptance can precede expiration. Test that case with <code>VirtualClock::advance</code> and a foreground pump or use <a href="../advanced/testing.html">TestSession</a>. See <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/executor/inbox.rs">inbox.rs</a> for delivery accounting.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/guide/windows-tasks.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../guide/input.html" rel="prev"><small>← Previous</small>Input and Commands</a><a href="../components/basic.html" rel="next"><small>Next →</small>Basic Controls</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#windows" data-level="2">Share a clock and defer closure</a><a href="#scope" data-level="2">Match work to a lifetime</a><a href="#delivery" data-level="2">Post results back to the UI</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,15 @@
+---
+source: crates/meneau-text/tests/shaping.rs
+expression: output
+---
+rtl=false
+0..1 "M" level=0 rtl=false
+1..2 "e" level=0 rtl=false
+2..3 "n" level=0 rtl=false
+3..4 "e" level=0 rtl=false
+4..5 "a" level=0 rtl=false
+5..6 "u" level=0 rtl=false
+6..7 " " level=0 rtl=false
+7..8 "1" level=0 rtl=false
+8..9 "2" level=0 rtl=false
+9..10 "3" level=0 rtl=false

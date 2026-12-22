@@ -1,0 +1,48 @@
+# The supply-chain workflow checks the full dependency graph with cargo-deny.
+# The resolved packages and their license expressions change with Cargo.lock.
+# Each expression must have an allowed alternative, including every license
+# required together by AND.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+# `unmaintained` keeps its default of `workspace`: an unmaintained advisory
+# fails the check only for a crate a workspace member depends on directly.
+# The unmaintained crates of this graph are transitive and have no fixed
+# version: `ttf-parser` (RUSTSEC-2026-0192) comes from `fontdb` through
+# `cosmic-text`, and `zbus_names`, `zvariant`, and `zvariant_derive`
+# (RUSTSEC-2026-0371, -0370, -0372) from the AT-SPI side of `accesskit`.
+ignore = []
+
+[licenses]
+version = 2
+allow = [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    # Linux's arboard dependency locks clipboard-win and error-code for
+    # Windows. Both use the OSI-approved, permissive Boost Software License.
+    "BSL-1.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+deny = []
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

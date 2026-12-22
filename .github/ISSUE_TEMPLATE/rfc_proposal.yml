@@ -1,0 +1,46 @@
+name: RFC / Architecture Proposal
+description: Propose a major public API change, cross-platform capability, or architectural shift.
+title: "[RFC]: "
+labels: ["rfc", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for changes that affect public contracts, workspace
+        boundaries, rendering guarantees, or cross-platform semantics. Accepted
+        RFCs are recorded as ADRs in `docs/adr/`.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: One short paragraph describing the proposed change and its scope.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation & Real-World Use Case
+      description: What problem does this solve? Which applications or workflows need it?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Detailed Design
+      description: Key types, invariants, error handling, and cross-platform behavior (Windows / macOS / Linux).
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility & Migration Impact
+      description: Is this a breaking change? How do existing users migrate? Does it affect MSRV or feature flags?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered & Non-Goals
+      description: What other approaches were evaluated and why were they rejected?
+    validations:
+      required: true

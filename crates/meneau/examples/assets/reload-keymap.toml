@@ -1,0 +1,3 @@
+[[bindings]]
+key = "ctrl+k"
+action = "increment"

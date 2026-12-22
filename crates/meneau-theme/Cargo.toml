@@ -1,0 +1,31 @@
+[package]
+name = "meneau-theme"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Semantic palettes, component overrides and contrast checks for Meneau"
+documentation = "https://docs.rs/meneau-theme"
+readme = "README.md"
+
+[features]
+default = ["config"]
+# The TOML theme configuration and the sparse component patch API.
+config = ["dep:toml"]
+
+[dependencies]
+meneau-core = { workspace = true }
+serde = { workspace = true }
+thiserror.workspace = true
+toml = { workspace = true, optional = true }
+
+[[test]]
+name = "theme_config"
+required-features = ["config"]
+
+[package.metadata.docs.rs]
+all-features = true

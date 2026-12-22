@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Meneau · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html" aria-current="true">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/guide/why-meneau.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details open><summary>Guide</summary><a href="../guide/why-meneau.html" aria-current="page">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#ownership" data-level="2">Give each fact one owner</a><a href="#tradeoffs" data-level="2">Check the fit before porting</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Guide</b></div>
+<article>
+<h1>Why Meneau</h1>
+<p>Imagine typing in a split editor. Two panes show the same file at different scroll positions. A status indicator changes color while indexing. Which change needs a new document snapshot? Which needs layout? Meneau makes these decisions visible in your data model.</p>
+<h2 id="ownership">Give each fact one owner<a class="permalink" href="#ownership" aria-label="Link · Give each fact one owner">#</a></h2>
+<p>Keep text, revision and undo history in the application. Each pane owns its focus and selection. Derive status from the shared revision. In this display-free sketch, <code>meneau::prelude</code> provides the entire dependency graph with default features disabled.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> revision = app.<span class="tok-call">signal</span>(<span class="tok-number">7_u64</span>);
+    <span class="tok-keyword">let</span> saved = app.<span class="tok-call">signal</span>(<span class="tok-number">7_u64</span>);
+    <span class="tok-keyword">let</span> dirty = app.<span class="tok-call">memo</span>({
+        <span class="tok-keyword">let</span> current = revision.<span class="tok-call">clone</span>();
+        <span class="tok-keyword">let</span> disk = saved.<span class="tok-call">clone</span>();
+        <span class="tok-keyword">move</span> |cx| current.<span class="tok-call">get</span>(cx) != disk.<span class="tok-call">get</span>(cx)
+    });
+    <span class="tok-call">assert_eq!</span>(dirty.<span class="tok-call">get</span>(&amp;app), <span class="tok-type">Some</span>(<span class="tok-keyword">false</span>));
+    revision.<span class="tok-call">set</span>(<span class="tok-number">8</span>, &amp;<span class="tok-keyword">mut</span> app);
+    <span class="tok-call">assert_eq!</span>(dirty.<span class="tok-call">get</span>(&amp;app), <span class="tok-type">Some</span>(<span class="tok-keyword">true</span>));
+    saved.<span class="tok-call">set</span>(<span class="tok-number">8</span>, &amp;<span class="tok-keyword">mut</span> app);
+    <span class="tok-call">assert_eq!</span>(dirty.<span class="tok-call">get</span>(&amp;app), <span class="tok-type">Some</span>(<span class="tok-keyword">false</span>));
+}</code></pre></figure>
+<p>The closure owns handles. Every read uses the current app context, so the value can follow edits and saves. When saving asynchronously, store the revision sent to disk. If revision 9 arrives before save 8 completes, the dirty indicator should stay on.</p>
+<h2 id="tradeoffs">Check the fit before porting<a class="permalink" href="#tradeoffs" aria-label="Link · Check the fit before porting">#</a></h2>
+<ul>
+<li>For a large document, test two <a href="../advanced/controlled-document.html">projections</a> across a CRLF boundary. Budget for implementing the snapshot and edit protocol.</li>
+<li>For a dashboard, bind a background directly and measure <a href="../cookbook/paint-only.html">paint-only updates</a>. A width change can still affect every sibling.</li>
+<li>For CI, try <a href="../advanced/testing.html">software rendering</a> with pinned fonts. Also test native focus, IME and GPU presentation on your target systems.</li>
+</ul>
+<aside class="alert warning"><strong>Warning</strong><p>The native host targets desktop apps. A passing headless snapshot cannot certify a platform or a release. Review <a href="https://github.com/moltapy/Meneau/blob/main/docs/verification/0.3.0-matrix.md">the platform matrix</a> before making deployment commitments.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/guide/why-meneau.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../index.html" rel="prev"><small>← Previous</small>Documentation</a><a href="../guide/getting-started.html" rel="next"><small>Next →</small>Getting Started</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#ownership" data-level="2">Give each fact one owner</a><a href="#tradeoffs" data-level="2">Check the fit before porting</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

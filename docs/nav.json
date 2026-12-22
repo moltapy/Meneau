@@ -1,0 +1,392 @@
+{
+  "version": "0.3.0",
+  "locales": [
+    "en",
+    "zh-CN"
+  ],
+  "pages": [
+    {
+      "id": "index",
+      "group": "home",
+      "title": {
+        "en": "Documentation",
+        "zh-CN": "文档首页"
+      },
+      "keywords": [
+        "Meneau",
+        "Rust",
+        "docs",
+        "start"
+      ]
+    },
+    {
+      "id": "guide/why-meneau",
+      "group": "guide",
+      "title": {
+        "en": "Why Meneau",
+        "zh-CN": "为什么选 Meneau"
+      },
+      "keywords": [
+        "architecture",
+        "desktop",
+        "incremental",
+        "document"
+      ]
+    },
+    {
+      "id": "guide/getting-started",
+      "group": "guide",
+      "title": {
+        "en": "Getting Started",
+        "zh-CN": "快速开始与 Feature 选择"
+      },
+      "keywords": [
+        "cargo",
+        "installation",
+        "hello",
+        "features",
+        "window",
+        "software",
+        "render"
+      ]
+    },
+    {
+      "id": "guide/views",
+      "group": "guide",
+      "title": {
+        "en": "Views and Composition",
+        "zh-CN": "视图与组件组合"
+      },
+      "keywords": [
+        "View",
+        "Ui",
+        "Node",
+        "Entity",
+        "child",
+        "IntoNode"
+      ]
+    },
+    {
+      "id": "guide/reactivity",
+      "group": "guide",
+      "title": {
+        "en": "Reactivity and Transactions",
+        "zh-CN": "响应式与事务"
+      },
+      "keywords": [
+        "Transaction",
+        "notify",
+        "Signal",
+        "Memo",
+        "Entity",
+        "tx.notify"
+      ]
+    },
+    {
+      "id": "guide/layout",
+      "group": "guide",
+      "title": {
+        "en": "Layout and Styling",
+        "zh-CN": "布局与样式"
+      },
+      "keywords": [
+        "Flex",
+        "div",
+        "Pixels",
+        "flex_wrap",
+        "style"
+      ]
+    },
+    {
+      "id": "guide/input",
+      "group": "guide",
+      "title": {
+        "en": "Input and Commands",
+        "zh-CN": "输入、焦点与命令"
+      },
+      "keywords": [
+        "Keymap",
+        "focus",
+        "CommandRegistry",
+        "WhenExpr",
+        "CommandRouter"
+      ]
+    },
+    {
+      "id": "guide/windows-tasks",
+      "group": "guide",
+      "title": {
+        "en": "Windows and Tasks",
+        "zh-CN": "多窗口与作用域异步"
+      },
+      "keywords": [
+        "TaskScope",
+        "Task",
+        "interval",
+        "WindowSpec",
+        "Delivery",
+        "AppWakeHandle"
+      ]
+    },
+    {
+      "id": "components/basic",
+      "group": "components",
+      "title": {
+        "en": "Basic Controls",
+        "zh-CN": "基础交互控件"
+      },
+      "keywords": [
+        "button",
+        "checkbox",
+        "list_row",
+        "Radio",
+        "RadioGroup",
+        "Switch",
+        "Slider",
+        "SpinBox",
+        "Progress"
+      ]
+    },
+    {
+      "id": "components/text",
+      "group": "components",
+      "title": {
+        "en": "Text and Editing",
+        "zh-CN": "文本与编辑"
+      },
+      "keywords": [
+        "TextElement",
+        "RichText",
+        "Markdown",
+        "TextFieldModel",
+        "TextAreaModel",
+        "ControlledTextArea"
+      ]
+    },
+    {
+      "id": "components/containers",
+      "group": "components",
+      "title": {
+        "en": "Containers and Virtualization",
+        "zh-CN": "容器与虚拟化"
+      },
+      "keywords": [
+        "VariableHeightVirtualList",
+        "ScrollView",
+        "Splitter",
+        "Dock",
+        "Tree",
+        "DataGrid",
+        "Inspector"
+      ]
+    },
+    {
+      "id": "components/navigation",
+      "group": "components",
+      "title": {
+        "en": "Navigation and Overlays",
+        "zh-CN": "导航与浮层"
+      },
+      "keywords": [
+        "tab",
+        "TabBar",
+        "Select",
+        "Menu",
+        "MenuBar",
+        "Toolbar",
+        "CommandPalette",
+        "Tooltip",
+        "Popover",
+        "Modal",
+        "Dialog",
+        "Toast"
+      ]
+    },
+    {
+      "id": "advanced/extensions",
+      "group": "advanced",
+      "title": {
+        "en": "Custom Graphics",
+        "zh-CN": "三层自定义扩展"
+      },
+      "keywords": [
+        "Surface",
+        "canvas",
+        "observe_bounds",
+        "layout_anchor"
+      ]
+    },
+    {
+      "id": "advanced/controlled-document",
+      "group": "advanced",
+      "title": {
+        "en": "Controlled Documents",
+        "zh-CN": "十万行受控文档"
+      },
+      "keywords": [
+        "TextSnapshot",
+        "EditRequest",
+        "ProjectionSpec",
+        "EditTicket",
+        "IME",
+        "CRLF",
+        "resync"
+      ]
+    },
+    {
+      "id": "advanced/theme-i18n",
+      "group": "advanced",
+      "title": {
+        "en": "Themes and Localization",
+        "zh-CN": "主题与多语言"
+      },
+      "keywords": [
+        "ThemeConfig",
+        "Catalog",
+        "Locale",
+        "Localizer",
+        "i18n"
+      ]
+    },
+    {
+      "id": "advanced/devtools",
+      "group": "advanced",
+      "title": {
+        "en": "Incremental Inspector",
+        "zh-CN": "增量透视与排障"
+      },
+      "keywords": [
+        "F12",
+        "Inspector",
+        "devtools",
+        "FrameReport",
+        "fallback"
+      ]
+    },
+    {
+      "id": "advanced/testing",
+      "group": "advanced",
+      "title": {
+        "en": "Headless Testing",
+        "zh-CN": "无窗口测试与 HTML Diff"
+      },
+      "keywords": [
+        "TestSession",
+        "snapshot",
+        "HTML",
+        "diff",
+        "ui-testing"
+      ]
+    },
+    {
+      "id": "advanced/automation",
+      "group": "advanced",
+      "title": {
+        "en": "Automation Protocol",
+        "zh-CN": "自动化协议"
+      },
+      "keywords": [
+        "JSON-RPC",
+        "Stdio",
+        "Loopback",
+        "find",
+        "screenshot_png"
+      ]
+    },
+    {
+      "id": "advanced/asset-reload",
+      "group": "advanced",
+      "title": {
+        "en": "Asset Reload",
+        "zh-CN": "资产与 WGSL 热重载"
+      },
+      "keywords": [
+        "asset-reload",
+        "Theme",
+        "Keymap",
+        "Catalog",
+        "WGSL"
+      ]
+    },
+    {
+      "id": "api/crates",
+      "group": "api",
+      "title": {
+        "en": "Crate Map",
+        "zh-CN": "九个 crate 分层地图"
+      },
+      "keywords": [
+        "workspace",
+        "crates",
+        "modules"
+      ]
+    },
+    {
+      "id": "api/prelude",
+      "group": "api",
+      "title": {
+        "en": "Prelude Reference",
+        "zh-CN": "Prelude 速查"
+      },
+      "keywords": [
+        "meneau::prelude",
+        "import"
+      ]
+    },
+    {
+      "id": "api/rustdoc",
+      "group": "api",
+      "title": {
+        "en": "Rust API Reference",
+        "zh-CN": "Rust API 参考"
+      },
+      "keywords": [
+        "rustdoc",
+        "cargo",
+        "doc"
+      ]
+    },
+    {
+      "id": "cookbook/ide-layout",
+      "group": "cookbook",
+      "title": {
+        "en": "IDE Layout",
+        "zh-CN": "搭建 IDE 分栏"
+      },
+      "keywords": [
+        "DockModel",
+        "SplitterModel",
+        "TabBar",
+        "ScrollView",
+        "IDE"
+      ]
+    },
+    {
+      "id": "cookbook/language-switching",
+      "group": "cookbook",
+      "title": {
+        "en": "Switching Languages",
+        "zh-CN": "动态切换语言"
+      },
+      "keywords": [
+        "Catalog",
+        "Localizer",
+        "set_locale"
+      ]
+    },
+    {
+      "id": "cookbook/paint-only",
+      "group": "cookbook",
+      "title": {
+        "en": "Diagnosing Paint-Only Fallbacks",
+        "zh-CN": "排查 Paint-Only 回退"
+      },
+      "keywords": [
+        "FrameReport",
+        "PaintSlotId",
+        "paint-only",
+        "fallback"
+      ]
+    }
+  ]
+}

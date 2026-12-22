@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "version": "0.3.0",
+  "legacy_product_helpers": {},
+  "public_event_methods": {
+    "meneau-core::ClickCount": [
+      "get",
+      "is_double",
+      "is_single",
+      "is_triple"
+    ],
+    "meneau-core::ClickTracker": [
+      "cancel",
+      "distance",
+      "interval",
+      "new",
+      "pointer_moved",
+      "press",
+      "release",
+      "reset",
+      "with_settings"
+    ],
+    "meneau-core::FileDropEvent": [
+      "is_cancelled",
+      "is_dropped",
+      "is_entered",
+      "path"
+    ],
+    "meneau-core::InputBatchId": [],
+    "meneau-core::InputEvent": [],
+    "meneau-core::InputKey": [],
+    "meneau-core::KeyState": [],
+    "meneau-core::Modifiers": [
+      "is_platform_command",
+      "primary"
+    ],
+    "meneau-core::PointerButton": [],
+    "meneau-core::PointerCapture": [
+      "button",
+      "cancel",
+      "capture",
+      "clear",
+      "is_captured",
+      "is_empty",
+      "len",
+      "new",
+      "release",
+      "target"
+    ],
+    "meneau-core::PointerContact": [
+      "is_none",
+      "new"
+    ],
+    "meneau-core::PointerEvent": [
+      "button",
+      "click_count",
+      "contact",
+      "pointer_id",
+      "position",
+      "pressure",
+      "tilt"
+    ],
+    "meneau-core::PointerId": [
+      "get",
+      "new"
+    ],
+    "meneau-core::PointerTilt": [
+      "new"
+    ],
+    "meneau-core::ScrollDelta": [],
+    "meneau-core::ScrollDirection": [],
+    "meneau-core::ScrollUnit": [],
+    "meneau-core::WindowInput": [
+      "as_platform",
+      "from_platform",
+      "into_logical",
+      "into_platform"
+    ],
+    "meneau-ui::KeyChord": [
+      "new",
+      "same_key",
+      "unmodified"
+    ],
+    "meneau-ui::KeySequence": [
+      "as_slice",
+      "first",
+      "is_empty",
+      "len",
+      "new",
+      "starts_with"
+    ],
+    "meneau-ui::runtime::CaptureEndReason": [],
+    "meneau-ui::runtime::ClickEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::CommandPaletteEvent": [],
+    "meneau-ui::runtime::DataGridEvent": [],
+    "meneau-ui::runtime::DockEvent": [],
+    "meneau-ui::runtime::EventControl": [
+      "is_default_prevented",
+      "is_stopped",
+      "prevent_default",
+      "stop_propagation"
+    ],
+    "meneau-ui::runtime::EventPhase": [],
+    "meneau-ui::runtime::HitRegion": [
+      "accessibility",
+      "cursor",
+      "focus",
+      "new",
+      "on_input"
+    ],
+    "meneau-ui::runtime::ImeUpdate": [],
+    "meneau-ui::runtime::InteractKey": [],
+    "meneau-ui::runtime::KeyDownEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::KeyUpEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::MenuBarEvent": [],
+    "meneau-ui::runtime::MenuEvent": [],
+    "meneau-ui::runtime::MouseDownEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::MouseMoveEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::MouseUpEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::RadioGroupEvent": [],
+    "meneau-ui::runtime::ScrollEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::SelectEvent": [],
+    "meneau-ui::runtime::SliderEvent": [],
+    "meneau-ui::runtime::SpinBoxEvent": [],
+    "meneau-ui::runtime::SurfaceEvent": [],
+    "meneau-ui::runtime::TabBarEvent": [],
+    "meneau-ui::runtime::TextAreaEvent": [],
+    "meneau-ui::runtime::TextFieldEvent": [],
+    "meneau-ui::runtime::TextInputClient": [],
+    "meneau-ui::runtime::TextInputEvent": [
+      "new"
+    ],
+    "meneau-ui::runtime::ToolbarEvent": [],
+    "meneau-ui::runtime::TreeEvent": []
+  }
+}

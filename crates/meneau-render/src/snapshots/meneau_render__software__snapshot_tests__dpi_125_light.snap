@@ -1,0 +1,6 @@
+---
+source: crates/meneau-render/src/software.rs
+expression: ppm(&image)
+extension: ppm
+snapshot_kind: binary
+---

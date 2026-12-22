@@ -1,0 +1,246 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_BUILD_JOBS: "6"
+  EVIDENCE_ID: ${{ vars.MENEAU_EVIDENCE_ARTIFACT_ID }}
+  EVIDENCE_SHA256: ${{ vars.MENEAU_EVIDENCE_SHA256 }}
+  INSTA_UPDATE: "no"
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  RUST_TEST_THREADS: "1"
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Install the software GPU adapter
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
+      - name: Populate the locked cache for offline checks
+        run: cargo fetch --locked
+      - name: Default F12 reaches the application
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/meneau-f12.log"
+          cargo test --locked --offline -p meneau --features ui-testing --test devtools_host default_build_passes_f12_to_business -- --exact | tee "$log"
+          grep -F 'running 1 test' "$log"
+          grep -F 'test default_build_passes_f12_to_business ... ok' "$log"
+          grep -F '1 passed; 0 failed; 0 ignored' "$log"
+      - name: Opt-in inspector
+        run: cargo test --locked --offline -p meneau --features ui-testing,devtools --test devtools_host
+      - name: Identify release checks
+        if: runner.os == 'Linux'
+        run: echo "MODE=$(PYTHONPATH=scripts python3 -c 'import verify; print(verify.documentation_mode())')" >> "$GITHUB_ENV"
+      - name: Download and verify reviewed evidence
+        if: runner.os == 'Linux' && env.MODE == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$EVIDENCE_ID" =~ ^[0-9]+$ && "$EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          zip="$RUNNER_TEMP/evidence.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$EVIDENCE_ID/zip" > "$zip"
+          echo "$EVIDENCE_SHA256  $zip" | sha256sum --check -
+          python3 -m zipfile -e "$zip" "$RUNNER_TEMP/evidence"
+          echo "MENEAU_EVIDENCE_DIR=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+      - name: Site, documentation, dependency licenses and consumer examples
+        if: runner.os == 'Linux'
+        run: |
+          node --check site/app.js
+          if [[ "$MODE" == release ]]; then
+            python3 scripts/verify.py --mode release --expected-sha "${{ github.sha }}" --evidence-dir "$MENEAU_EVIDENCE_DIR"
+            node scripts/site-test.cjs --release
+            # Pre-publication compile test against the reviewed local sources.
+            PYTHONPATH=scripts python3 -c 'import verify; verify.examples()'
+          else
+            node scripts/site-test.cjs
+            python3 scripts/verify.py --examples
+          fi
+          python3 scripts/layer_guard.py
+          python3 scripts/prelude_guard.py
+          python3 -m unittest discover -s scripts -p "test_*.py"
+          cargo run --locked -p meneau-render --no-default-features --features software --example render_cpu
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Test
+        run: cargo test --locked --workspace --all-targets
+      - name: Doc tests
+        # `--all-targets` does not include doctests, so they need their own run.
+        run: cargo test --locked --workspace --doc
+
+  msrv:
+    name: MSRV (${{ matrix.msrv }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Check platform-specific dependencies against the same lockfile.
+        msrv: ["1.89"]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # `uses` is resolved before the matrix expands, so the toolchain cannot
+      # come from an expression in the action ref. It is passed as an input
+      # instead, which is why the action is pinned to `master`: that is the
+      # revision its README asks for when `toolchain` is given explicitly.
+      # The action also resolves `1.89` to the concrete patch release rustup
+      # installs, so the `name` output is what `cargo +` and `RUSTUP_TOOLCHAIN`
+      # have to name.
+      - id: toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ matrix.msrv }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Check
+        # The toolchain file in the repository root would send a plain
+        # `cargo` to stable, so the MSRV is named twice: once as the rustup
+        # override and once on the command line.
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.toolchain.outputs.name }}
+        run: cargo +${{ steps.toolchain.outputs.name }} check --locked --workspace --all-targets --all-features
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Build the documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --workspace --no-deps
+
+  features:
+    name: Feature combinations (${{ matrix.features }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        features: ["--all-features", "--no-default-features"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Install the software GPU adapter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
+      - name: Check
+        run: cargo check --locked --workspace ${{ matrix.features }} --all-targets
+      - name: Test
+        run: cargo test --locked --workspace --lib --tests ${{ matrix.features }}
+      - name: Doc tests
+        run: cargo test --locked --workspace --doc ${{ matrix.features }}
+      - name: Check software-only renderer
+        if: matrix.features == '--no-default-features'
+        run: |
+          cargo check --locked -p meneau-render --no-default-features --features software --all-targets
+          cargo test --locked -p meneau-render --no-default-features --features software --lib --tests
+      - name: Check independent facade feature combinations
+        if: matrix.features == '--no-default-features'
+        run: |
+          cargo check --locked -p meneau --lib --no-default-features
+          for feat in software render devtools automation ui-testing ui-editing theme-config asset-reload software,asset-reload window window,asset-reload; do
+            cargo check --locked -p meneau --lib --no-default-features --features "$feat"
+          done
+      - name: Build the documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --workspace --no-deps ${{ matrix.features }}
+      - name: Check standalone documentation without feature unification
+        if: matrix.features == '--no-default-features'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --locked -p meneau-ui --no-deps --no-default-features
+          cargo doc --locked -p meneau-render --no-deps --no-default-features
+
+  benchmarks:
+    name: Benchmarks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Build the benchmarks
+        run: cargo bench --locked --workspace --no-run
+
+  miri:
+    name: Miri (meneau-core & meneau-ui)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@433b34784f5b975f1a98afdfcd8723899f9db394 # nightly
+        with:
+          components: miri
+      - name: Set up Miri
+        run: cargo +nightly miri setup
+      - name: Run core and UI runtime tests under Miri
+        # The window layer calls into the OS and the render layer talks to a
+        # graphics driver, neither of which Miri can execute. Both meneau-core
+        # and meneau-ui's reactive runtime / widgets are pure Rust and checked
+        # here.
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+          # Without this, insta shells out to `cargo metadata` to find the
+          # workspace root, and spawning a process is unsupported under Miri:
+          # std creates the child's socketpair with SOCK_SEQPACKET. Naming the
+          # root gives insta the same answer `cargo metadata` would.
+          INSTA_WORKSPACE_ROOT: ${{ github.workspace }}
+        run: |
+          cargo +nightly miri test --locked -p meneau-core
+          cargo +nightly miri test --locked -p meneau-ui --test runtime_widgets --test widgets_controls_scroll
+          cargo +nightly miri test --locked -p meneau-ui --lib runtime::
+          cargo +nightly miri test --locked -p meneau-ui --test view_contract --test action_transactions --test bounds_observation --test layout_anchor --test surface_lifecycle
+          cargo +nightly miri test --locked -p meneau-ui --test dependency_graph --test memo_transactions --test window_invalidation --test incremental_frame --test action_phase_regressions
+          cargo +nightly miri test --locked -p meneau-ui --features devtools --test devtools_history
+          cargo +nightly miri test --locked -p meneau-ui --features editing,testing,automation --test controlled_document --test controlled_projection --test virtual_clock --test semantic_driver --test wake_flow
+
+  cross:
+    name: Cross check (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Check
+        # A cross check compiles for another target without linking, so it
+        # needs that target's standard library but no cross linker.
+        run: cargo check --locked --workspace --target ${{ matrix.target }}

@@ -1,0 +1,6 @@
+/target
+.idea/
+*.tmp
+
+__pycache__/
+*.pyc

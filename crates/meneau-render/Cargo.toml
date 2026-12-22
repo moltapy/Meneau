@@ -1,0 +1,85 @@
+[package]
+name = "meneau-render"
+description = "CPU and wgpu rendering with incremental damage tracking for Meneau scenes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/meneau-render"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[features]
+default = ["gpu"]
+# The wgpu backend: a surface renderer and a headless offscreen renderer.
+gpu = ["dep:bytemuck", "dep:pollster", "dep:wgpu"]
+# The CPU backend: a full frame snapshot renderer with no GPU dependency.
+software = []
+asset-reload = []
+
+[dependencies]
+bytemuck = { workspace = true, optional = true }
+meneau-core.workspace = true
+meneau-text.workspace = true
+pollster = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+wgpu = { workspace = true, optional = true }
+
+[dev-dependencies]
+insta.workspace = true
+meneau-theme.workspace = true
+meneau-ui = { workspace = true, features = ["editing"] }
+parking_lot.workspace = true
+
+[[test]]
+# The headless tests compare the GPU backend against the CPU backend, so
+# they need both backends compiled.
+name = "headless"
+required-features = ["gpu", "software"]
+
+[[test]]
+name = "incremental_damage"
+required-features = ["gpu", "software"]
+
+[[test]]
+name = "fragment_render"
+required-features = ["gpu", "software"]
+
+[[test]]
+name = "msaa"
+required-features = ["gpu"]
+
+[[test]]
+name = "image"
+required-features = ["software"]
+
+[[test]]
+name = "controls"
+required-features = ["software"]
+
+[[test]]
+name = "gradient"
+required-features = ["software"]
+
+[[test]]
+name = "color_space"
+required-features = ["software"]
+
+[[example]]
+name = "render_headless"
+required-features = ["gpu"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[[example]]
+name = "render_cpu"
+required-features = ["software"]
+
+[[example]]
+name = "gallery"
+required-features = ["software"]

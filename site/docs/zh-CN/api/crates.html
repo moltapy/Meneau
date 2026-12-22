@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>九个 crate 分层地图 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html" aria-current="true">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/api/crates.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details open><summary>API</summary><a href="../api/crates.html" aria-current="page">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#layers" data-level="2">定位所属 crate</a><a href="#cpu-frame" data-level="2">跟踪一帧 CPU 绘制</a><a href="#feature-scope" data-level="2">检查特性作用域</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>API</b></div>
+<article>
+<h1>九个 crate 分层地图</h1>
+<p>桌面应用从 <code>meneau</code> 门面开始。九个 crate 共享 <code>0.3.0</code> 版本，采用 Rust 2024，最低 Rust 版本为 <code>1.89</code>。按<a href="../guide/getting-started.html">快速开始</a>配置本地路径，即可直接使用检出的候选版本。</p>
+<h2 id="layers">定位所属 crate<a class="permalink" href="#layers" aria-label="链接 · 定位所属 crate">#</a></h2>
+<p>点击 crate 名查看公开源码。应用只依赖 <code>meneau</code> 时，使用中间一列的路径导入。</p>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Crate</th><th scope="col">门面入口</th><th scope="col">何时使用</th></tr></thead><tbody><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/lib.rs">meneau</a></td><td><code>meneau</code></td><td>用一个依赖组合视图、宿主集成、配置和按需启用的测试。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/lib.rs">meneau-ui</a></td><td><code>meneau::ui</code></td><td>构造控件并路由输入。<code>meneau::runtime</code> 与 <code>meneau::ui::runtime</code> 指向同一响应式运行时。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-core/src/lib.rs">meneau-core</a></td><td><code>meneau::core</code></td><td>在渲染前检查几何、保留式布局、无障碍树与场景命令。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-text/src/lib.rs">meneau-text</a></td><td><code>meneau::text</code></td><td>测量与塑形文本行、段落换行和字形栅格化。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-render/src/lib.rs">meneau-render</a></td><td><code>meneau::render</code></td><td>将场景栅格化。<code>render</code> 启用 GPU，<code>software</code> 启用 CPU。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-window/src/lib.rs">meneau-window</a></td><td><code>meneau::window</code></td><td>启用 <code>window</code> 接入原生事件、剪贴板与画面呈现。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-theme/src/lib.rs">meneau-theme</a></td><td><code>meneau::theme</code></td><td>选择语义色，启用 <code>theme-config</code> 读取 TOML 配置。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-i18n/src/lib.rs">meneau-i18n</a></td><td><code>meneau::i18n</code></td><td>处理语言标签、翻译目录、回退和复数形式。</td></tr><tr><td><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-config/src/lib.rs">meneau-config</a></td><td><code>meneau::TextConfig</code></td><td>使用字体默认值与 <code>meneau::app_data_dir</code> 等选定导出。门面还定义了自己的 <code>Config</code>。</td></tr></tbody></table></div>
+<h2 id="cpu-frame">跟踪一帧 CPU 绘制<a class="permalink" href="#cpu-frame" aria-label="链接 · 跟踪一帧 CPU 绘制">#</a></h2>
+<p>要分开检查布局绘制与原生事件，可关闭默认特性，只启用 <code>software</code>。这样即可使用 CPU 渲染器，无需原生窗口。在同级应用目录中配置如下依赖。</p>
+<figure><figcaption>toml<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-key">[dependencies]</span>
+<span class="tok-key">meneau</span> = { <span class="tok-key">path</span> = <span class="tok-string">&quot;../Meneau/crates/meneau&quot;</span>, <span class="tok-key">default-features</span> = <span class="tok-keyword">false</span>, <span class="tok-key">features</span> = [<span class="tok-string">&quot;software&quot;</span>] }</code></pre></figure>
+<p>直接构造一个 32 乘 16 的 <code>Scene</code>，再由渲染器输出图像。即便这里只有纯色矩形，仍需提供字体引擎以满足渲染器的字形光栅化接口。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::{<span class="tok-type">Color</span>, <span class="tok-type">CosmicTextEngine</span>, <span class="tok-type">Rect</span>, <span class="tok-type">Scene</span>, <span class="tok-type">SceneCommand</span>, render::<span class="tok-type">CpuRenderer</span>};
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> scene = <span class="tok-type">Scene</span>::<span class="tok-call">new</span>();
+    scene.<span class="tok-call">push</span>(<span class="tok-type">SceneCommand</span>::<span class="tok-type">FillRect</span> {
+        rect: <span class="tok-type">Rect</span>::<span class="tok-call">new</span>(<span class="tok-number">0.0</span>, <span class="tok-number">0.0</span>, <span class="tok-number">32.0</span>, <span class="tok-number">16.0</span>),
+        color: <span class="tok-type">Color</span>::<span class="tok-type">WHITE</span>,
+        radius: [<span class="tok-number">0.0</span>, <span class="tok-number">0.0</span>],
+    });
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> renderer = <span class="tok-type">CpuRenderer</span>::<span class="tok-call">new</span>(<span class="tok-number">32</span>, <span class="tok-number">16</span>).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> fonts = <span class="tok-type">CosmicTextEngine</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> image = renderer.<span class="tok-call">render</span>(&amp;scene, &amp;<span class="tok-keyword">mut</span> fonts).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(image.<span class="tok-call">pixel</span>(<span class="tok-number">15</span>, <span class="tok-number">7</span>), <span class="tok-type">Some</span>([<span class="tok-number">255</span>, <span class="tok-number">255</span>, <span class="tok-number">255</span>, <span class="tok-number">255</span>]));
+}</code></pre></figure>
+<p>若像素不符，先检查布局边界，再查场景命令，最后核对渲染目标与混合模式。如果视图还需要输入与调度器，请使用<a href="../advanced/testing.html">无窗口测试</a>。</p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-render/src/software/mod.rs">software.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-render/tests/image.rs">image.rs</a></p>
+<h2 id="feature-scope">检查特性作用域<a class="permalink" href="#feature-scope" aria-label="链接 · 检查特性作用域">#</a></h2>
+<p>门面默认启用 <code>theme-config</code>、<code>ui-editing</code>、<code>render</code> 和 <code>window</code>。按需添加 <code>devtools</code> 使用检查器，或添加 <code>asset-reload</code> 使用热重载。<code>ui-testing</code> 和 <code>automation</code> 都会引入软件渲染。具体传播关系见<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/Cargo.toml">依赖清单</a>。</p>
+<aside class="alert warning"><strong>注意</strong><p>特性名称属于具体包。例如 <code>meneau</code> 的 <code>ui-editing</code> 会转发给 <code>meneau-ui/editing</code>。声明门面依赖时应使用前者。工作区其他成员开启的额外特性可能掩盖缺失配置，直到独立应用构建时才暴露问题。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/api/crates.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../advanced/asset-reload.html" rel="prev"><small>← 上一篇</small>资产与 WGSL 热重载</a><a href="../api/prelude.html" rel="next"><small>下一篇 →</small>Prelude 速查</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#layers" data-level="2">定位所属 crate</a><a href="#cpu-frame" data-level="2">跟踪一帧 CPU 绘制</a><a href="#feature-scope" data-level="2">检查特性作用域</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,4 @@
+mode = "dark"
+
+[components.counter]
+border = "#6983b7"

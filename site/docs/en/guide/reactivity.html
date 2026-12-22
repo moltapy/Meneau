@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reactivity and Transactions · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html" aria-current="true">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/guide/reactivity.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details open><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html" aria-current="page">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#counter" data-level="2">Bind an action during the build</a><a href="#transaction" data-level="2">Choose the right Transaction operation</a><a href="#signals" data-level="2">Decide where a value is read</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Guide</b></div>
+<article>
+<h1>Reactivity and Transactions</h1>
+<p>Follow one click to the next frame. The button shows an owned snapshot of the count. Updating the integer does not change that string. The runtime needs to know when to call the view again.</p>
+<h2 id="counter">Bind an action during the build<a class="permalink" href="#counter" aria-label="Link · Bind an action during the build">#</a></h2>
+<p>Use the default desktop features. <code>button</code>, <code>View</code> and <code>Application</code> are in <code>meneau::prelude</code>. Paste this into the <a href="getting-started.html">starter project</a> and click twice.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Counter</span> {
+    count: <span class="tok-type">u32</span>,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Counter</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">button</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;Count: {}&quot;</span>, <span class="tok-keyword">self</span>.count), ui.<span class="tok-call">theme</span>())
+            .<span class="tok-call">on_activate</span>(ui.<span class="tok-call">action</span>(|model, tx| {
+                model.count += <span class="tok-number">1</span>;
+                tx.<span class="tok-call">notify</span>();
+            }))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>()
+        .<span class="tok-call">title</span>(<span class="tok-string">&quot;Counter&quot;</span>)
+        .<span class="tok-call">run_view</span>(|_, app| app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Counter</span> { count: <span class="tok-number">0</span> }))
+}</code></pre></figure>
+<p>Expect <code>Count: 2</code>. <code>ui.action</code> creates a weak binding scoped to this mount. Only activation borrows the model mutably. Use <code>ui.action_with</code> for an event such as <code>&amp;KeyDownEvent</code>. The closure receives the event between the model and the transaction.</p>
+<h2 id="transaction">Choose the right Transaction operation<a class="permalink" href="#transaction" aria-label="Link · Choose the right Transaction operation">#</a></h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Operation</th><th scope="col">What happens</th></tr></thead><tbody><tr><td><code>model.count += 1</code></td><td>Changes a field without announcing it</td></tr><tr><td><code>tx.notify()</code></td><td>Notifies observers and structural readers once per entity in the batch</td></tr><tr><td><code>tx.set(&amp;signal, value)</code></td><td>Returns <code>Ok(false)</code> for an equal value on a valid signal</td></tr><tr><td><code>tx.request_redraw()</code></td><td>Requests a frame without notifying model observers</td></tr><tr><td><code>tx.update(&amp;other, f)</code></td><td>Leases another entity in the same batch. Notify its readers inside <code>f</code></td></tr></tbody></table></div>
+<aside class="alert warning"><strong>Warning</strong><p>Nested updates share the batch. Recursively leasing the current model returns <code>ActionError::ReentrantUpdate</code>. Validate the edit before mutating fields. Panics release leases without rolling back writes.</p></aside>
+<h2 id="signals">Decide where a value is read<a class="permalink" href="#signals" aria-label="Link · Decide where a value is read">#</a></h2>
+<p>For a count shared by two windows, use a <code>Signal</code>. Reading it with <code>ui.get</code> tracks a structural dependency. Use <code>ui.memo</code> to track a cached result, like the <a href="why-meneau.html">dirty flag</a>. Handle unavailable values explicitly. If the only output is a color, try <a href="../cookbook/paint-only.html">binding it directly</a>.</p>
+<aside class="alert tip"><strong>Tip</strong><p>Remove <code>tx.notify()</code> and observe the stale label before any unrelated rebuild. Restore it and compare. See <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/transaction.rs">transaction.rs</a> for validation and event capabilities.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/guide/reactivity.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../guide/views.html" rel="prev"><small>← Previous</small>Views and Composition</a><a href="../guide/layout.html" rel="next"><small>Next →</small>Layout and Styling</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#counter" data-level="2">Bind an action during the build</a><a href="#transaction" data-level="2">Choose the right Transaction operation</a><a href="#signals" data-level="2">Decide where a value is read</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

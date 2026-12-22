@@ -1,0 +1,159 @@
+name: Release
+
+# The crates are published one at a time, in dependency order, because
+# crates.io needs a dependency to exist before the crate that uses it can
+# be published. The order below is the dependency order of the workspace:
+#
+#   meneau-config -> meneau-core -> meneau-i18n -> meneau-text
+#   -> meneau-theme -> meneau-ui -> meneau-render -> meneau-window
+#   -> meneau
+#
+# Run the workflow once per crate, with the dry run enabled first. After a
+# crate is published, wait until the index has it before publishing the next
+# one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      crate:
+        description: The crate to publish
+        required: true
+        type: choice
+        options:
+          - meneau-config
+          - meneau-core
+          - meneau-i18n
+          - meneau-text
+          - meneau-theme
+          - meneau-ui
+          - meneau-render
+          - meneau-window
+          - meneau
+      commit_sha:
+        description: Reviewed full commit SHA on main
+        required: true
+        type: string
+      dry_run:
+        description: Dry run only (run this first)
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: crates-io-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_BUILD_JOBS: "6"
+  EVIDENCE_ID: ${{ vars.MENEAU_EVIDENCE_ARTIFACT_ID }}
+  EVIDENCE_SHA256: ${{ vars.MENEAU_EVIDENCE_SHA256 }}
+  CANDIDATE: ${{ inputs.commit_sha }}
+  CRATE: ${{ inputs.crate }}
+  RUSTDOCFLAGS: "-D warnings"
+
+jobs:
+  package:
+    name: Package every crate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the reviewed dispatch revision and successful push checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$CANDIDATE" == "$GITHUB_SHA" ]]
+          for workflow in ci.yml supply-chain.yml; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$CANDIDATE&branch=main&event=push&per_page=1" --jq '.workflow_runs[0].conclusion')
+            [[ "$result" == success ]] || { echo "$workflow has no successful candidate run"; exit 1; }
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: rustfmt
+      - name: Download and verify reviewed evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$EVIDENCE_ID" =~ ^[0-9]+$ && "$EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          zip="$RUNNER_TEMP/evidence.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$EVIDENCE_ID/zip" > "$zip"
+          echo "$EVIDENCE_SHA256  $zip" | sha256sum --check -
+          python3 -m zipfile -e "$zip" "$RUNNER_TEMP/evidence"
+          echo "MENEAU_EVIDENCE_DIR=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+      - name: Verify clean release tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test -z "$(git status --porcelain)"
+          cargo fmt --all -- --check
+          cargo fetch --locked
+          python3 scripts/verify.py --mode release --expected-sha "$CANDIDATE" --evidence-dir "$MENEAU_EVIDENCE_DIR"
+          node --check site/app.js
+          node scripts/site-test.cjs --release
+      - name: Check that every crate packages
+        # `cargo package` resolves the crate's dependencies against crates.io
+        # even with `--no-verify`, so it fails for a crate whose workspace
+        # dependency is not published yet. `--list` checks the file set without
+        # touching the registry, so this job runs before anything is
+        # published. The publish job builds the crate it releases.
+        run: |
+          for crate in meneau-config meneau-core meneau-i18n meneau-text \
+                      meneau-theme meneau-ui meneau-render meneau-window \
+                      meneau; do
+            echo "::group::$crate"
+            cargo package --locked --list -p "$crate"
+            echo "::endgroup::"
+          done
+
+      - name: Require a dry run and verified archive provenance for this crate
+        run: |
+          cargo publish --locked --dry-run -p "$CRATE"
+          python3 scripts/verify.py --check-packages target/package --crate "$CRATE" --expected-sha "$CANDIDATE"
+
+  publish:
+    name: Publish the selected crate
+    if: ${{ !inputs.dry_run }}
+    needs: package
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Verify the approved checkout
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test -z "$(git status --porcelain)"
+      - name: Download and verify reviewed evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$EVIDENCE_ID" =~ ^[0-9]+$ && "$EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          zip="$RUNNER_TEMP/evidence.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$EVIDENCE_ID/zip" > "$zip"
+          echo "$EVIDENCE_SHA256  $zip" | sha256sum --check -
+          python3 -m zipfile -e "$zip" "$RUNNER_TEMP/evidence"
+          echo "MENEAU_EVIDENCE_DIR=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+      - name: Require release authority and one revision across all nine packages
+        env:
+          RELEASE_MANIFEST: ${{ vars.MENEAU_RELEASE_MANIFEST }}
+        run: |
+          set -euo pipefail
+          cargo fetch --locked
+          python3 scripts/verify.py --mode release --expected-sha "$CANDIDATE" --evidence-dir "$MENEAU_EVIDENCE_DIR" --publish-crate "$CRATE"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test -z "$(git status --porcelain)"
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked -p "$CRATE"

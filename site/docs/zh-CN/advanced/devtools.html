@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>增量透视与排障 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html" aria-current="true">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/advanced/devtools.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details open><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html" aria-current="page">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#inspector" data-level="2">用 F12 比较两帧</a><a href="#report" data-level="2">在应用中记录计数器</a><a href="#counters" data-level="2">计时前先读工作量</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>进阶</b></div>
+<article>
+<h1>增量透视与排障</h1>
+<p>改颜色后帧变慢了，先看运行时究竟执行了哪些工作。透视工具将已提交帧与计数器关联起来，帮你区分布局计算和绘制槽更新。</p>
+<h2 id="inspector">用 F12 比较两帧<a class="permalink" href="#inspector" aria-label="链接 · 用 F12 比较两帧">#</a></h2>
+<p>在默认桌面 Feature 之外开启 <code>devtools</code>。在工作区根目录运行<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/incremental_inspector.rs">透视示例</a>。默认构建会把 F12 留给业务代码。</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code>cargo run --locked -p meneau --example incremental_inspector --features devtools -- --nodes 10000</code></pre></figure>
+<ol>
+<li>按 F10 改变颜色，再按 F11 改变宽度，保持视口不变。</li>
+<li>按 F12，用方向键浏览历史。按回车固定参考帧，对比变化的绘制命令。</li>
+<li>用 End 返回实时帧。保持尺寸与焦点不变，再做一次实验。</li>
+</ol>
+<h2 id="report">在应用中记录计数器<a class="permalink" href="#report" aria-label="链接 · 在应用中记录计数器">#</a></h2>
+<p>prelude 导出 <code>FrameReport</code>。下面的桌面程序在原生宿主观察帧时输出报告。调整一次窗口大小，与首次挂载比较。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Card</span>;
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Card</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">bg</span>(ui.<span class="tok-call">theme</span>().background)
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Resize me&quot;</span>).<span class="tok-call">color</span>(ui.<span class="tok-call">theme</span>().text)).<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>()
+        .<span class="tok-call">on_frame_observed</span>(|frame| <span class="tok-call">println!</span>(<span class="tok-string">&quot;{:?}&quot;</span>, frame.report))
+        .<span class="tok-call">run_view</span>(|_, app| app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Card</span>))
+}</code></pre></figure>
+<h2 id="counters">计时前先读工作量<a class="permalink" href="#counters" aria-label="链接 · 计时前先读工作量">#</a></h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">字段</th><th scope="col">排查方向</th></tr></thead><tbody><tr><td><code>views_rebuilt</code></td><td>哪次变化重新执行了视图构建？</td></tr><tr><td><code>nodes_laid_out</code> 与 <code>layout_passes</code></td><td>布局重新计算了，还是只查询了缓存？调用次数包含缓存命中。</td></tr><tr><td><code>text_lines_shaped</code></td><td>哪些行未命中文本塑形缓存？</td></tr><tr><td><code>paint_slots_changed</code></td><td>绑定的绘制属性是否改变？</td></tr><tr><td><code>scene_bytes_copied</code> 与 <code>full_scene_clones</code></td><td>复制了多少既有场景数据？</td></tr><tr><td><code>fallback</code></td><td>为何未能增量编辑场景？</td></tr></tbody></table></div>
+<aside class="alert warning"><strong>注意</strong><p>本次实验出现零布局帧，不代表同时改变主题或文本时仍然如此。隔离单个输入，对比<a href="../cookbook/paint-only.html">两种绑定方式</a>。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/advanced/devtools.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../advanced/theme-i18n.html" rel="prev"><small>← 上一篇</small>主题与多语言</a><a href="../advanced/testing.html" rel="next"><small>下一篇 →</small>无窗口测试与 HTML Diff</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#inspector" data-level="2">用 F12 比较两帧</a><a href="#report" data-level="2">在应用中记录计数器</a><a href="#counters" data-level="2">计时前先读工作量</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

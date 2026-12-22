@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主题与多语言 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html" aria-current="true">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/advanced/theme-i18n.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details open><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html" aria-current="page">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#tokens" data-level="2">将主题覆盖限定在组件内</a><a href="#fallback" data-level="2">处理缺失翻译</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>进阶</b></div>
+<article>
+<h1>主题与多语言</h1>
+<p>为颜色角色和消息键选择稳定的名字。计数器只需要一个边框和一个标题。主题决定颜色，翻译目录决定文案，两者都无需知道当前计数。</p>
+<h2 id="tokens">将主题覆盖限定在组件内<a class="permalink" href="#tokens" aria-label="链接 · 将主题覆盖限定在组件内">#</a></h2>
+<p>启用默认包含的 <code>theme-config</code>。先看<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/assets/reload-theme.toml">示例主题</a>。组件补丁只覆盖指定的令牌。构建视图时按组件的准确名称解析主题。</p>
+<figure><figcaption>toml<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-key">mode</span> = <span class="tok-string">&quot;dark&quot;</span>
+
+<span class="tok-key">[components.counter]</span>
+<span class="tok-key">border</span> = <span class="tok-string">&quot;#6983b7&quot;</span></code></pre></figure>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> config = <span class="tok-type">ThemeConfig</span>::<span class="tok-call">from_toml</span>(<span class="tok-string">r##&quot;
+mode = &quot;dark&quot;
+[components.counter]
+border = &quot;#6983b7&quot;
+&quot;##</span>).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> theme = config.<span class="tok-call">component_theme_checked</span>(<span class="tok-type">SystemColorScheme</span>::<span class="tok-type">Dark</span>, <span class="tok-string">&quot;counter&quot;</span>).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(theme.border, <span class="tok-type">Color</span>::<span class="tok-call">rgb</span>(<span class="tok-number">105</span>, <span class="tok-number">131</span>, <span class="tok-number">183</span>));
+
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> messages = <span class="tok-type">Localizer</span>::<span class="tok-call">new</span>();
+    messages.<span class="tok-call">add_catalog</span>(<span class="tok-type">Catalog</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;en&quot;</span>)).<span class="tok-call">unwrap</span>().<span class="tok-call">set</span>(<span class="tok-string">&quot;title&quot;</span>, <span class="tok-string">&quot;Count&quot;</span>);
+    messages.<span class="tok-call">set_locale</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;zh-CN&quot;</span>).<span class="tok-call">unwrap</span>());
+    messages.<span class="tok-call">set_fallback</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;en&quot;</span>).<span class="tok-call">unwrap</span>());
+    <span class="tok-call">assert_eq!</span>(messages.<span class="tok-call">get</span>(<span class="tok-string">&quot;title&quot;</span>, &amp;[]).<span class="tok-call">as_deref</span>(), <span class="tok-type">Some</span>(<span class="tok-string">&quot;Count&quot;</span>));
+}</code></pre></figure>
+<p><code>ThemeConfig::from_toml</code> 会校验配置。交互编辑可用 <code>ThemePatch::apply_checked</code>，失败时保留上一份调色板。更改基础调色板前先检查诊断中的角色组合和模式。参阅<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-theme/src/config.rs">主题配置</a>。</p>
+<h2 id="fallback">处理缺失翻译<a class="permalink" href="#fallback" aria-label="链接 · 处理缺失翻译">#</a></h2>
+<p>关闭默认项后 <code>Catalog</code>、<code>Locale</code> 与 <code>Localizer</code> 仍可用。查找先尝试当前语言及其父级，再尝试配置的回退链。<code>get_plural</code> 使用提供消息的目录对应的复数规则。有多个目录时请显式指定语言。消息缺失会返回 <code>None</code>，应提供可读的兜底标签。</p>
+<aside class="alert tip"><strong>提示</strong><p>在窄窗口中切换语言，检查换行、裁剪与方向。核心元素树可以把 <code>localizer.direction()</code> 传给根元素的 <code>direction</code> 构建方法。试试<a href="../cookbook/language-switching.html">运行时切换配方</a>。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/advanced/theme-i18n.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../advanced/controlled-document.html" rel="prev"><small>← 上一篇</small>十万行受控文档</a><a href="../advanced/devtools.html" rel="next"><small>下一篇 →</small>增量透视与排障</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#tokens" data-level="2">将主题覆盖限定在组件内</a><a href="#fallback" data-level="2">处理缺失翻译</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

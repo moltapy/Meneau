@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动态切换语言 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html" aria-current="true">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/cookbook/language-switching.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details open><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html" aria-current="page">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#switch" data-level="2">绑定当前语言</a><a href="#check" data-level="2">验证标签与回退</a><a href="#shared" data-level="2">跨窗口共享偏好</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>实战</b></div>
+<article>
+<h1>动态切换语言</h1>
+<p>无需打开新窗口，就能在英文和简体中文之间切换按钮文案，并保留切换次数。语言设置放在模型中，翻译后的标签在视图中生成。</p>
+<h2 id="switch">绑定当前语言<a class="permalink" href="#switch" aria-label="链接 · 绑定当前语言">#</a></h2>
+<p>使用桌面默认 Feature。<code>Catalog</code>、<code>Locale</code> 和 <code>Localizer</code> 都在 <code>meneau::prelude</code>。消息只登记一次，绑定一个改变语言并通知当前视图的操作。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Language</span> {
+    messages: <span class="tok-type">Localizer</span>,
+    switches: <span class="tok-type">u32</span>,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Language</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> label = <span class="tok-keyword">self</span>.messages.<span class="tok-call">get</span>(<span class="tok-string">&quot;switch&quot;</span>, &amp;[]).<span class="tok-call">unwrap_or_else</span>(|| <span class="tok-string">&quot;Language&quot;</span>.<span class="tok-call">into</span>());
+        <span class="tok-call">button</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;{} ({})&quot;</span>, label, <span class="tok-keyword">self</span>.switches), ui.<span class="tok-call">theme</span>())
+            .<span class="tok-call">on_activate</span>(ui.<span class="tok-call">action</span>(|model, tx| {
+                <span class="tok-keyword">let</span> current = model.messages.<span class="tok-call">locale</span>().<span class="tok-call">map</span>(<span class="tok-type">Locale</span>::language);
+                <span class="tok-keyword">let</span> next = <span class="tok-keyword">if</span> current == <span class="tok-type">Some</span>(<span class="tok-string">&quot;en&quot;</span>) { <span class="tok-string">&quot;zh-CN&quot;</span> } <span class="tok-keyword">else</span> { <span class="tok-string">&quot;en&quot;</span> };
+                model.messages.<span class="tok-call">set_locale</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(next).<span class="tok-call">unwrap</span>());
+                model.switches += <span class="tok-number">1</span>;
+                tx.<span class="tok-call">notify</span>();
+            }))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> messages = <span class="tok-type">Localizer</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">for</span> (tag, label) <span class="tok-keyword">in</span> [(<span class="tok-string">&quot;en&quot;</span>, <span class="tok-string">&quot;Switch language&quot;</span>), (<span class="tok-string">&quot;zh-CN&quot;</span>, <span class="tok-string">&quot;切换语言&quot;</span>)] {
+        <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> catalog = <span class="tok-type">Catalog</span>::<span class="tok-call">new</span>(tag);
+        catalog.<span class="tok-call">set</span>(<span class="tok-string">&quot;switch&quot;</span>, label);
+        messages.<span class="tok-call">add_catalog</span>(catalog).<span class="tok-call">unwrap</span>();
+    }
+    messages.<span class="tok-call">set_locale</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;en&quot;</span>).<span class="tok-call">unwrap</span>());
+    messages.<span class="tok-call">set_fallback</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;en&quot;</span>).<span class="tok-call">unwrap</span>());
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>().<span class="tok-call">run_view</span>(<span class="tok-keyword">move</span> |_, app| {
+        app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Language</span> { messages, switches: <span class="tok-number">0</span> })
+    })
+}</code></pre></figure>
+<h2 id="check">验证标签与回退<a class="permalink" href="#check" aria-label="链接 · 验证标签与回退">#</a></h2>
+<ol>
+<li>运行 <code>cargo run</code>。起初显示 <code>Switch language (0)</code>，连续点击后依次显示 <code>切换语言 (1)</code> 和 <code>Switch language (2)</code>。</li>
+<li>对中文目录跳过 <code>catalog.set</code> 并重新启动。第一次点击后应保留英文文案，计数增加。</li>
+<li>恢复消息。用包含中文字形的字体测试，再检查窄窗口中是否出现裁剪。</li>
+</ol>
+<h2 id="shared">跨窗口共享偏好<a class="permalink" href="#shared" aria-label="链接 · 跨窗口共享偏好">#</a></h2>
+<p>多个根视图可以共享语言信号，在每个解析消息的视图中读取它。偏好变化时使用 <code>tx.set</code>，构建时选择匹配目录。参阅<a href="../guide/windows-tasks.html">跨窗口共享状态</a>与<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-i18n/src/localizer.rs">回退解析</a>。</p>
+<aside class="alert warning"><strong>注意</strong><p>启动时缓存译文会导致切换后文案过期。请保留稳定的键，重新生成派生字符串，并显式处理缺失消息。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/cookbook/language-switching.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../cookbook/ide-layout.html" rel="prev"><small>← 上一篇</small>搭建 IDE 分栏</a><a href="../cookbook/paint-only.html" rel="next"><small>下一篇 →</small>排查 Paint-Only 回退</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#switch" data-level="2">绑定当前语言</a><a href="#check" data-level="2">验证标签与回退</a><a href="#shared" data-level="2">跨窗口共享偏好</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

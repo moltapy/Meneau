@@ -1,0 +1,92 @@
+name: Bug report
+description: Something in Meneau behaves differently from what it promises.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. The more precise the
+        report, the faster it can be fixed.
+  - type: dropdown
+    id: crate
+    attributes:
+      label: Crate
+      options:
+        - meneau (facade)
+        - meneau-core
+        - meneau-config
+        - meneau-i18n
+        - meneau-render
+        - meneau-text
+        - meneau-theme
+        - meneau-ui
+        - meneau-window
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The released version, or the commit hash you built from.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: rust
+    attributes:
+      label: Rust version and target (rustc -Vv)
+    validations:
+      required: true
+  - type: input
+    id: features
+    attributes:
+      label: Cargo features and default feature settings
+      placeholder: "default-features = false, features = [software]"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest program that shows the problem.
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: gpu
+    attributes:
+      label: Graphics adapter
+      description: Only for rendering problems. The adapter and its driver.
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Panic output or logs
+      render: shell
+    validations:
+      required: false

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text and Editing · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html" aria-current="true">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/components/text.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details open><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html" aria-current="page">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#text" data-level="2">text · TextElement</a><a href="#rich-text" data-level="2">rich_text · RichText · RichSpan</a><a href="#markdown" data-level="2">markdown · Markdown</a><a href="#text-field" data-level="2">text_field · TextFieldModel</a><a href="#text-area" data-level="2">text_area · TextAreaModel</a><a href="#controlled-text-area" data-level="2">ControlledTextArea</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Components</b></div>
+<article>
+<h1>Text and Editing</h1>
+<p>Choose the text owner first. Use a label when the value already exists, a model when the user edits a local buffer, and a projection when another subsystem owns the document. All six builders belong to the runtime and are re-exported through <code>meneau::prelude</code> when their features are active.</p>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Need</th><th scope="col">Builder</th><th scope="col">State to keep</th></tr></thead><tbody><tr><td>A label or badge</td><td><code>text</code></td><td>Source value</td></tr><tr><td>Inline styles or formatted help</td><td><code>rich_text</code>, <code>markdown</code></td><td>Source and optional selection model</td></tr><tr><td>Search or notes</td><td><code>text_field</code>, <code>text_area</code></td><td>One entity per buffer</td></tr><tr><td>Shared file</td><td><code>ControlledTextArea</code></td><td>Snapshot, revision and per-view identity</td></tr></tbody></table></div>
+<aside class="alert warning"><strong>Warning</strong><p>The editing builders require <code>ui-editing</code>, included by default. When disabling defaults, enable it explicitly. The examples construct nodes without a desktop host. To display them, return the node from <a href="../guide/views.html">a view</a>.</p></aside>
+<h2 id="text">text · TextElement<a class="permalink" href="#text" aria-label="Link · text · TextElement">#</a></h2>
+<p>For a file path in a narrow sidebar, constrain the parent width, then set the font size and color on the label. <code>truncate()</code> switches wrapping off. A label with unlimited space has no reason to truncate.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> path: <span class="tok-type">TextElement</span> = <span class="tok-call">text</span>(<span class="tok-string">&quot;src/workspace/commands/search.rs&quot;</span>)
+        .<span class="tok-call">size</span>(<span class="tok-call">px</span>(<span class="tok-number">14.0</span>)).<span class="tok-call">color</span>(<span class="tok-type">Color</span>::<span class="tok-type">BLACK</span>).<span class="tok-call">truncate</span>();
+    <span class="tok-keyword">let</span> _row = <span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">150.0</span>)).<span class="tok-call">bg</span>(<span class="tok-type">Color</span>::<span class="tok-type">WHITE</span>).<span class="tok-call">child</span>(path).<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element.rs">element.rs</a></p>
+<h2 id="rich-text">rich_text · RichText · RichSpan<a class="permalink" href="#rich-text" aria-label="Link · rich_text · RichText · RichSpan">#</a></h2>
+<p>To emphasize one word without splitting a sentence into flex children, append spans in reading order. Spaces belong to the strings. Check <code>plain_text()</code> to catch lost spaces before styling or adding link handlers.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> status: <span class="tok-type">RichText</span> = <span class="tok-call">rich_text</span>()
+        .<span class="tok-call">span</span>(<span class="tok-type">RichSpan</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Build &quot;</span>).<span class="tok-call">bold</span>())
+        .<span class="tok-call">span</span>(<span class="tok-type">RichSpan</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;succeeded&quot;</span>).<span class="tok-call">italic</span>());
+    <span class="tok-call">assert_eq!</span>(status.<span class="tok-call">plain_text</span>(), <span class="tok-string">&quot;Build succeeded&quot;</span>);
+    <span class="tok-keyword">let</span> _node = status.<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/rich_text.rs">rich_text.rs</a></p>
+<h2 id="markdown">markdown · Markdown<a class="permalink" href="#markdown" aria-label="Link · markdown · Markdown">#</a></h2>
+<p>For help panels with headings, lists and fenced code, pass the source directly. The renderer supports a CommonMark subset. Handle links explicitly, for example by matching a known destination before routing to a settings screen. Never pass arbitrary text straight to a system launcher.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> help: <span class="tok-type">Markdown</span> = <span class="tok-call">markdown</span>(<span class="tok-string">&quot;# Setup\n\nOpen [settings](#settings).&quot;</span>)
+        .<span class="tok-call">on_link</span>(|url, _, _| {
+            <span class="tok-keyword">if</span> url == <span class="tok-string">&quot;#settings&quot;</span> {
+                <span class="tok-call">println!</span>(<span class="tok-string">&quot;Show settings&quot;</span>);
+            }
+        });
+    <span class="tok-keyword">let</span> _node = help.<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/markdown.rs">markdown.rs</a></p>
+<h2 id="text-field">text_field · TextFieldModel<a class="permalink" href="#text-field" aria-label="Link · text_field · TextFieldModel">#</a></h2>
+<p>Create the entity once during setup. A view can rebuild the field from the same handle without losing focus identity. Use <code>on_change</code> for live filtering and <code>on_submit</code> for an explicit Enter action. Route focus using the model’s <code>focus_id()</code>.</p>
+<p class="feature">Features · <code>ui-editing</code></p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> query = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">TextFieldModel</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;&quot;</span>, cx));
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> window = <span class="tok-type">WindowContext</span>::<span class="tok-call">new</span>(<span class="tok-type">Size</span>::<span class="tok-call">new</span>(<span class="tok-number">640.0</span>, <span class="tok-number">480.0</span>), <span class="tok-number">1.0</span>);
+    window.<span class="tok-call">focus</span>(query.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">focus_id</span>());
+    <span class="tok-keyword">let</span> _input = <span class="tok-call">text_field</span>(&amp;query)
+        .<span class="tok-call">placeholder</span>(<span class="tok-string">&quot;Search files&quot;</span>)
+        .<span class="tok-call">on_submit</span>(|value, _, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Find {value}&quot;</span>))
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>During IME composition let the field handle input. Replacing the buffer on every key press interferes with composition and resets horizontal scroll.</p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_field.rs">text_field.rs</a></p>
+<h2 id="text-area">text_area · TextAreaModel<a class="permalink" href="#text-area" aria-label="Link · text_area · TextAreaModel">#</a></h2>
+<p>For a local multiline buffer, read the selection from the entity and attach <code>on_change</code> to process edits. For finer observation, distinguish <code>TextAreaEvent::Changed</code> from <code>SelectionChanged</code> and <code>PreeditChanged</code>. Moving the caret or composing text should not trigger a file save.</p>
+<p class="feature">Features · <code>ui-editing</code></p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> notes = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">TextAreaModel</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;a\nb&quot;</span>, cx));
+    <span class="tok-keyword">let</span> model = notes.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">text</span>(), <span class="tok-string">&quot;a\nb&quot;</span>);
+    <span class="tok-call">println!</span>(<span class="tok-string">&quot;{:?}&quot;</span>, model.<span class="tok-call">selection</span>());
+    <span class="tok-keyword">let</span> _editor = <span class="tok-call">text_area</span>(&amp;notes).<span class="tok-call">code_mode</span>(<span class="tok-keyword">true</span>)
+        .<span class="tok-call">on_change</span>(|value, _, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;{} bytes&quot;</span>, value.<span class="tok-call">len</span>()))
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Calling <code>set_text</code> resets scroll and cancels preedit. Reserve it for intentional replacement such as opening a new file.</p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area.rs">text_area.rs</a></p>
+<h2 id="controlled-text-area">ControlledTextArea<a class="permalink" href="#controlled-text-area" aria-label="Link · ControlledTextArea">#</a></h2>
+<p>For a buffer shared by multiple editors, project a logical line range from a <code>TextSnapshot</code>. This single-line snapshot contains one three-byte character followed by ASCII. The caret at byte 3 sits just after that character. A position at byte 1 would split it.</p>
+<p class="feature">Features · <code>ui-editing</code></p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> std::ops::<span class="tok-type">Range</span>;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Line</span>;
+
+<span class="tok-keyword">impl</span> <span class="tok-type">TextSnapshot</span> <span class="tok-keyword">for</span> <span class="tok-type">Line</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">document_key</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">DocumentKey</span> { <span class="tok-type">DocumentKey</span>(<span class="tok-number">1</span>) }
+    <span class="tok-keyword">fn</span> <span class="tok-call">revision</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">u64</span> { <span class="tok-number">1</span> }
+    <span class="tok-keyword">fn</span> <span class="tok-call">line_count</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">usize</span> { <span class="tok-number">1</span> }
+    <span class="tok-keyword">fn</span> <span class="tok-call">read_lines</span>(&amp;<span class="tok-keyword">self</span>, lines: <span class="tok-type">Range</span>&lt;<span class="tok-type">usize</span>&gt;) -&gt; <span class="tok-type">Option</span>&lt;(<span class="tok-type">usize</span>, <span class="tok-type">String</span>)&gt; {
+        (lines == (<span class="tok-number">0</span>..<span class="tok-number">1</span>)).<span class="tok-call">then</span>(|| (<span class="tok-number">0</span>, <span class="tok-string">&quot;文A&quot;</span>.<span class="tok-call">to_owned</span>()))
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> spec = <span class="tok-type">ProjectionSpec</span> {
+        view: <span class="tok-type">ViewKey</span>(<span class="tok-number">4</span>),
+        lines: <span class="tok-number">0</span>..<span class="tok-number">1</span>,
+        selection: <span class="tok-type">TextSelection</span>::<span class="tok-call">caret</span>(<span class="tok-number">3</span>),
+    };
+    <span class="tok-keyword">let</span> editor = <span class="tok-type">ControlledTextArea</span>::<span class="tok-call">new</span>(&amp;<span class="tok-type">Line</span>, spec, &amp;<span class="tok-keyword">mut</span> app).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(editor.<span class="tok-call">model</span>().<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">revision</span>(), <span class="tok-number">1</span>);
+    <span class="tok-keyword">let</span> _node = editor.<span class="tok-call">element</span>().<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>This mounts the initial projection only. Before accepting input, handle <code>EditRequested</code> in the document owner and resolve each ticket. Follow the <a href="../advanced/controlled-document.html">controlled document protocol</a> for conflicts and updates across views.</p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs">projection.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs">controlled.rs</a></p>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/components/text.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../components/basic.html" rel="prev"><small>← Previous</small>Basic Controls</a><a href="../components/containers.html" rel="next"><small>Next →</small>Containers and Virtualization</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#text" data-level="2">text · TextElement</a><a href="#rich-text" data-level="2">rich_text · RichText · RichSpan</a><a href="#markdown" data-level="2">markdown · Markdown</a><a href="#text-field" data-level="2">text_field · TextFieldModel</a><a href="#text-area" data-level="2">text_area · TextAreaModel</a><a href="#controlled-text-area" data-level="2">ControlledTextArea</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

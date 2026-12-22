@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文本与编辑 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html" aria-current="true">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/components/text.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details open><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html" aria-current="page">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#text" data-level="2">text · TextElement</a><a href="#rich-text" data-level="2">rich_text · RichText · RichSpan</a><a href="#markdown" data-level="2">markdown · Markdown</a><a href="#text-field" data-level="2">text_field · TextFieldModel</a><a href="#text-area" data-level="2">text_area · TextAreaModel</a><a href="#controlled-text-area" data-level="2">ControlledTextArea</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>控件</b></div>
+<article>
+<h1>文本与编辑</h1>
+<p>先决定谁管理文本。已有值直接用标签，用户编辑本地缓冲区时用模型，其他子系统持有文档时用投影。下面六种构建方式都属于运行时，启用对应特性后可通过 <code>meneau::prelude</code> 导入。</p>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">需求</th><th scope="col">构建入口</th><th scope="col">需要保留的状态</th></tr></thead><tbody><tr><td>标签或徽标</td><td><code>text</code></td><td>原始值</td></tr><tr><td>行内样式或帮助文档</td><td><code>rich_text</code>、<code>markdown</code></td><td>内容和可选的选择模型</td></tr><tr><td>搜索或笔记</td><td><code>text_field</code>、<code>text_area</code></td><td>每个缓冲区一个实体</td></tr><tr><td>共享文件</td><td><code>ControlledTextArea</code></td><td>快照、修订号、各视图的独立身份</td></tr></tbody></table></div>
+<aside class="alert warning"><strong>注意</strong><p>编辑控件需要默认开启的 <code>ui-editing</code>。关闭默认特性后要显式启用。示例只构造节点，无需桌面宿主，实际显示时从<a href="../guide/views.html">视图</a>返回节点。</p></aside>
+<h2 id="text">text · TextElement<a class="permalink" href="#text" aria-label="链接 · text · TextElement">#</a></h2>
+<p>侧栏中的路径标签应先限制父容器宽度，再设置字号和颜色。<code>truncate()</code> 会关闭换行。若可用宽度没有上限，就不会触发截断。</p>
+<p class="feature">依赖 · 无需默认特性。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> path: <span class="tok-type">TextElement</span> = <span class="tok-call">text</span>(<span class="tok-string">&quot;src/workspace/commands/search.rs&quot;</span>)
+        .<span class="tok-call">size</span>(<span class="tok-call">px</span>(<span class="tok-number">14.0</span>)).<span class="tok-call">color</span>(<span class="tok-type">Color</span>::<span class="tok-type">BLACK</span>).<span class="tok-call">truncate</span>();
+    <span class="tok-keyword">let</span> _row = <span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">150.0</span>)).<span class="tok-call">bg</span>(<span class="tok-type">Color</span>::<span class="tok-type">WHITE</span>).<span class="tok-call">child</span>(path).<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element.rs">element.rs</a></p>
+<h2 id="rich-text">rich_text · RichText · RichSpan<a class="permalink" href="#rich-text" aria-label="链接 · rich_text · RichText · RichSpan">#</a></h2>
+<p>只强调句子中的一个词时，按阅读顺序添加片段，整句仍是同一段富文本。空格需要写入字符串。用 <code>plain_text()</code> 检查拼接结果，再添加样式或链接回调。</p>
+<p class="feature">依赖 · 无需默认特性。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> status: <span class="tok-type">RichText</span> = <span class="tok-call">rich_text</span>()
+        .<span class="tok-call">span</span>(<span class="tok-type">RichSpan</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Build &quot;</span>).<span class="tok-call">bold</span>())
+        .<span class="tok-call">span</span>(<span class="tok-type">RichSpan</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;succeeded&quot;</span>).<span class="tok-call">italic</span>());
+    <span class="tok-call">assert_eq!</span>(status.<span class="tok-call">plain_text</span>(), <span class="tok-string">&quot;Build succeeded&quot;</span>);
+    <span class="tok-keyword">let</span> _node = status.<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/rich_text.rs">rich_text.rs</a></p>
+<h2 id="markdown">markdown · Markdown<a class="permalink" href="#markdown" aria-label="链接 · markdown · Markdown">#</a></h2>
+<p>帮助面板包含标题、列表和围栏代码时可直接传入源文本。渲染器支持 CommonMark 子集。显式处理链接，例如先匹配已知目标再进入设置页，切勿把任意文本直接传给系统启动器。</p>
+<p class="feature">依赖 · 无需默认特性。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> help: <span class="tok-type">Markdown</span> = <span class="tok-call">markdown</span>(<span class="tok-string">&quot;# Setup\n\nOpen [settings](#settings).&quot;</span>)
+        .<span class="tok-call">on_link</span>(|url, _, _| {
+            <span class="tok-keyword">if</span> url == <span class="tok-string">&quot;#settings&quot;</span> {
+                <span class="tok-call">println!</span>(<span class="tok-string">&quot;Show settings&quot;</span>);
+            }
+        });
+    <span class="tok-keyword">let</span> _node = help.<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/markdown.rs">markdown.rs</a></p>
+<h2 id="text-field">text_field · TextFieldModel<a class="permalink" href="#text-field" aria-label="链接 · text_field · TextFieldModel">#</a></h2>
+<p>初始化时只创建一次实体。视图使用同一个句柄重建输入框，焦点身份就能保持稳定。实时筛选用 <code>on_change</code>，回车提交用 <code>on_submit</code>。需要主动聚焦时读取模型的 <code>focus_id()</code>。</p>
+<p class="feature">依赖 · <code>ui-editing</code>。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> query = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">TextFieldModel</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;&quot;</span>, cx));
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> window = <span class="tok-type">WindowContext</span>::<span class="tok-call">new</span>(<span class="tok-type">Size</span>::<span class="tok-call">new</span>(<span class="tok-number">640.0</span>, <span class="tok-number">480.0</span>), <span class="tok-number">1.0</span>);
+    window.<span class="tok-call">focus</span>(query.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">focus_id</span>());
+    <span class="tok-keyword">let</span> _input = <span class="tok-call">text_field</span>(&amp;query)
+        .<span class="tok-call">placeholder</span>(<span class="tok-string">&quot;Search files&quot;</span>)
+        .<span class="tok-call">on_submit</span>(|value, _, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Find {value}&quot;</span>))
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>输入法组字期间把输入交给控件。逐键替换缓冲区会干扰组字并重置水平滚动。</p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_field.rs">text_field.rs</a></p>
+<h2 id="text-area">text_area · TextAreaModel<a class="permalink" href="#text-area" aria-label="链接 · text_area · TextAreaModel">#</a></h2>
+<p>本地多行缓冲区从实体读取选区，通过 <code>on_change</code> 处理修改。更细粒度的监听需要区分 <code>TextAreaEvent::Changed</code>、<code>SelectionChanged</code> 和 <code>PreeditChanged</code>。移动光标或输入法组字不应触发保存。</p>
+<p class="feature">依赖 · <code>ui-editing</code>。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> notes = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">TextAreaModel</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;a\nb&quot;</span>, cx));
+    <span class="tok-keyword">let</span> model = notes.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">text</span>(), <span class="tok-string">&quot;a\nb&quot;</span>);
+    <span class="tok-call">println!</span>(<span class="tok-string">&quot;{:?}&quot;</span>, model.<span class="tok-call">selection</span>());
+    <span class="tok-keyword">let</span> _editor = <span class="tok-call">text_area</span>(&amp;notes).<span class="tok-call">code_mode</span>(<span class="tok-keyword">true</span>)
+        .<span class="tok-call">on_change</span>(|value, _, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;{} bytes&quot;</span>, value.<span class="tok-call">len</span>()))
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p><code>set_text</code> 会重置滚动并取消预编辑，适合打开新文件等明确的整段替换操作。</p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area.rs">text_area.rs</a></p>
+<h2 id="controlled-text-area">ControlledTextArea<a class="permalink" href="#controlled-text-area" aria-label="链接 · ControlledTextArea">#</a></h2>
+<p>多个编辑器共享一个缓冲区时，从 <code>TextSnapshot</code> 投影一段逻辑行。这个单行快照由一个三字节汉字和一个 ASCII 字符组成。光标位于第 3 字节偏移，即汉字后方。偏移 1 会切开这个字符。</p>
+<p class="feature">依赖 · <code>ui-editing</code>。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> std::ops::<span class="tok-type">Range</span>;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Line</span>;
+
+<span class="tok-keyword">impl</span> <span class="tok-type">TextSnapshot</span> <span class="tok-keyword">for</span> <span class="tok-type">Line</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">document_key</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">DocumentKey</span> { <span class="tok-type">DocumentKey</span>(<span class="tok-number">1</span>) }
+    <span class="tok-keyword">fn</span> <span class="tok-call">revision</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">u64</span> { <span class="tok-number">1</span> }
+    <span class="tok-keyword">fn</span> <span class="tok-call">line_count</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">usize</span> { <span class="tok-number">1</span> }
+    <span class="tok-keyword">fn</span> <span class="tok-call">read_lines</span>(&amp;<span class="tok-keyword">self</span>, lines: <span class="tok-type">Range</span>&lt;<span class="tok-type">usize</span>&gt;) -&gt; <span class="tok-type">Option</span>&lt;(<span class="tok-type">usize</span>, <span class="tok-type">String</span>)&gt; {
+        (lines == (<span class="tok-number">0</span>..<span class="tok-number">1</span>)).<span class="tok-call">then</span>(|| (<span class="tok-number">0</span>, <span class="tok-string">&quot;文A&quot;</span>.<span class="tok-call">to_owned</span>()))
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> spec = <span class="tok-type">ProjectionSpec</span> {
+        view: <span class="tok-type">ViewKey</span>(<span class="tok-number">4</span>),
+        lines: <span class="tok-number">0</span>..<span class="tok-number">1</span>,
+        selection: <span class="tok-type">TextSelection</span>::<span class="tok-call">caret</span>(<span class="tok-number">3</span>),
+    };
+    <span class="tok-keyword">let</span> editor = <span class="tok-type">ControlledTextArea</span>::<span class="tok-call">new</span>(&amp;<span class="tok-type">Line</span>, spec, &amp;<span class="tok-keyword">mut</span> app).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(editor.<span class="tok-call">model</span>().<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">revision</span>(), <span class="tok-number">1</span>);
+    <span class="tok-keyword">let</span> _node = editor.<span class="tok-call">element</span>().<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>示例只挂载初始投影。接收输入前，先由文档所有者处理 <code>EditRequested</code> 并回应每张票据。冲突与跨视图同步见<a href="../advanced/controlled-document.html">受控文档协议</a>。</p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs">projection.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs">controlled.rs</a></p>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/components/text.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../components/basic.html" rel="prev"><small>← 上一篇</small>基础交互控件</a><a href="../components/containers.html" rel="next"><small>下一篇 →</small>容器与虚拟化</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#text" data-level="2">text · TextElement</a><a href="#rich-text" data-level="2">rich_text · RichText · RichSpan</a><a href="#markdown" data-level="2">markdown · Markdown</a><a href="#text-field" data-level="2">text_field · TextFieldModel</a><a href="#text-area" data-level="2">text_area · TextAreaModel</a><a href="#controlled-text-area" data-level="2">ControlledTextArea</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搭建 IDE 分栏 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html" aria-current="true">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/cookbook/ide-layout.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details open><summary>实战</summary><a href="../cookbook/ide-layout.html" aria-current="page">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#shell" data-level="2">一次性构建工作区模型</a><a href="#check" data-level="2">检查状态是否独立</a><a href="#extend" data-level="2">增加一个编辑器组</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>实战</b></div>
+<article>
+<h1>搭建 IDE 分栏</h1>
+<p>搭建一个工作区，包含可滚动的资源管理器、可拖动分隔线和两个文档标签。切换文件时保留导航状态。使用桌面默认 Feature 与 <code>meneau::prelude</code> 即可。</p>
+<h2 id="shell">一次性构建工作区模型<a class="permalink" href="#shell" aria-label="链接 · 一次性构建工作区模型">#</a></h2>
+<p>把下面的程序放进<a href="../guide/getting-started.html">入门项目</a>。外层分栏控件管理工具区和文档区的分界。停靠区负责编辑器标签栏并选择活动内容。资源管理器拥有自己的垂直滚动位置。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> meneau::runtime::<span class="tok-type">IntoUiElement</span>;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Workspace</span> {
+    split: <span class="tok-type">Entity</span>&lt;<span class="tok-type">SplitterModel</span>&gt;,
+    files: <span class="tok-type">Entity</span>&lt;<span class="tok-type">ScrollViewModel</span>&gt;,
+    editor: <span class="tok-type">Entity</span>&lt;<span class="tok-type">DockModel</span>&gt;,
+    focus: <span class="tok-type">FocusId</span>,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Workspace</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> t = ui.<span class="tok-call">theme</span>();
+        <span class="tok-keyword">let</span> files = <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">flex_col</span>().<span class="tok-call">p</span>(<span class="tok-number">8</span>.)
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Explorer&quot;</span>).<span class="tok-call">bold</span>().<span class="tok-call">color</span>(t.text))
+            .<span class="tok-call">child</span>(<span class="tok-call">scroll_view</span>(&amp;<span class="tok-keyword">self</span>.files).<span class="tok-call">flex_1</span>().<span class="tok-call">children</span>(
+                (<span class="tok-number">1</span>..=<span class="tok-number">80</span>).<span class="tok-call">map</span>(|n| <span class="tok-call">div</span>().<span class="tok-call">h</span>(<span class="tok-number">28</span>.)
+                    .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;note-{n}.md&quot;</span>)).<span class="tok-call">color</span>(t.muted)))
+            ));
+        <span class="tok-keyword">let</span> editor = <span class="tok-call">dock</span>(<span class="tok-keyword">self</span>.editor.<span class="tok-call">clone</span>(), <span class="tok-keyword">move</span> |_, _, title, _, _| {
+            <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">p</span>(<span class="tok-number">16</span>.)
+                .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;Editing {title}&quot;</span>)).<span class="tok-call">color</span>(t.text))
+                .<span class="tok-call">into_any_element</span>()
+        });
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">bg</span>(t.background)
+            .<span class="tok-call">track_focus</span>(<span class="tok-keyword">self</span>.focus).<span class="tok-call">key_context</span>(<span class="tok-string">&quot;workspace&quot;</span>)
+            .<span class="tok-call">child</span>(<span class="tok-call">splitter</span>(&amp;<span class="tok-keyword">self</span>.split, files, editor)
+                .<span class="tok-call">min_sizes</span>(<span class="tok-number">120</span>., <span class="tok-number">240</span>.).<span class="tok-call">size_full</span>())
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>().<span class="tok-call">size</span>(<span class="tok-number">900</span>, <span class="tok-number">560</span>).<span class="tok-call">run_view</span>(|window, app| {
+        <span class="tok-keyword">let</span> focus = <span class="tok-type">FocusId</span>::<span class="tok-call">new</span>();
+        window.<span class="tok-call">focus</span>(focus);
+        <span class="tok-keyword">let</span> split = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">SplitterModel</span>::<span class="tok-call">new</span>(<span class="tok-number">0.25</span>, cx));
+        <span class="tok-keyword">let</span> files = app.<span class="tok-call">new_entity</span>(<span class="tok-type">ScrollViewModel</span>::new);
+        <span class="tok-keyword">let</span> root = <span class="tok-type">DockNode</span>::<span class="tok-call">pane</span>(<span class="tok-type">DockPaneId</span>::<span class="tok-call">new</span>(<span class="tok-number">1</span>), [<span class="tok-string">&quot;note-1.md&quot;</span>, <span class="tok-string">&quot;note-2.md&quot;</span>]);
+        <span class="tok-keyword">let</span> editor = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">DockModel</span>::<span class="tok-call">new</span>(root, cx));
+        app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Workspace</span> { split, files, editor, focus })
+    })
+}</code></pre></figure>
+<h2 id="check">检查状态是否独立<a class="permalink" href="#check" aria-label="链接 · 检查状态是否独立">#</a></h2>
+<ol>
+<li>把文件列表滚动到中间。列表行只是标签，切换文档请用右侧标签栏。</li>
+<li>拖动分隔条加宽资源管理器，检查两侧是否都能保留可用空间。</li>
+<li>选择第二个标签，标题应变为 <code>Editing note-2.md</code>，资源管理器保持原滚动位置。可以继续向 <code>workspace</code> <a href="../guide/input.html">按键上下文</a>添加快捷键。</li>
+</ol>
+<h2 id="extend">增加一个编辑器组<a class="permalink" href="#extend" aria-label="链接 · 增加一个编辑器组">#</a></h2>
+<p>将单个叶子换成 <code>DockNode::split</code> 和两个使用不同 <code>DockPaneId</code> 的叶子。每个叶子内部管理自己的 <code>TabBarModel</code>。若应用需要自定义关闭行为，请对照 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/pane_shell.rs">pane_shell.rs</a> 中显式组合的 <code>tab_bar</code> 与 <code>scroll_view</code>。</p>
+<aside class="alert warning"><strong>注意</strong><p>重新排列时保持面板 ID 稳定。相邻标签关闭后索引可能变化。按文档身份保存实际内容，让停靠区决定可见性。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/cookbook/ide-layout.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../api/rustdoc.html" rel="prev"><small>← 上一篇</small>Rust API 参考</a><a href="../cookbook/language-switching.html" rel="next"><small>下一篇 →</small>动态切换语言</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#shell" data-level="2">一次性构建工作区模型</a><a href="#check" data-level="2">检查状态是否独立</a><a href="#extend" data-level="2">增加一个编辑器组</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,39 @@
+[package]
+name = "meneau-ui"
+description = "Reactive views, scoped tasks, controlled editors and widgets for Meneau"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/meneau-ui"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[features]
+devtools = ["diagnostics"]
+default = []
+# The text editing widgets: the single line field and the multiline area.
+editing = ["meneau-text/editing"]
+testing = ["semantic-driver", "diagnostics"]
+automation = ["semantic-driver"]
+semantic-driver = []
+diagnostics = []
+
+[dependencies]
+meneau-core.workspace = true
+meneau-text.workspace = true
+meneau-theme.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+# Integration tests exercise editing and headless snapshots even in isolation.
+meneau-ui = { path = ".", features = ["editing", "testing"] }
+
+[package.metadata.docs.rs]
+all-features = true

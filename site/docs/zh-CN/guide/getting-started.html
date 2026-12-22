@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快速开始与 Feature 选择 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html" aria-current="true">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/guide/getting-started.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details open><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html" aria-current="page">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#install" data-level="2">创建同级项目</a><a href="#hello" data-level="2">打开第一个窗口</a><a href="#features" data-level="2">按目标选择 Feature</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>指南</b></div>
+<article>
+<h1>快速开始与 Feature 选择</h1>
+<p>使用 0.3.0 候选版的本地仓库。需要支持 Edition 2024 的 Rust 1.89 或更新版本。第一个窗口需要可用的桌面会话和 GPU 后端。只有 CI 环境时，从<a href="../advanced/testing.html">无窗口测试</a>开始。</p>
+<h2 id="install">创建同级项目<a class="permalink" href="#install" aria-label="链接 · 创建同级项目">#</a></h2>
+<p>进入存放 <code>Meneau</code> 仓库的上级目录，新建一个二进制 crate。把它放在框架工作区外，让 Cargo 独立解析你选择的 Feature。</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code>cargo new --edition 2024 notes
+cd notes</code></pre></figure>
+<p>用下列内容替换 <code>notes/Cargo.toml</code> 中的空依赖节。Cargo 相对此清单文件解析路径。</p>
+<figure><figcaption>toml<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-key">[dependencies]</span>
+<span class="tok-key">meneau</span> = { <span class="tok-key">path</span> = <span class="tok-string">&quot;../Meneau/crates/meneau&quot;</span> }</code></pre></figure>
+<h2 id="hello">打开第一个窗口<a class="permalink" href="#hello" aria-label="链接 · 打开第一个窗口">#</a></h2>
+<p>把 <code>src/main.rs</code> 替换为 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/hello.rs">hello.rs</a>。默认开启的 <code>window</code> 让 <code>meneau::prelude</code> 导出 <code>Application</code>。宿主为根模型创建实体，再向视图请求节点。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Hello</span>;
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Hello</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, _: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">div</span>()
+            .<span class="tok-call">size_full</span>()
+            .<span class="tok-call">flex_col</span>()
+            .<span class="tok-call">items_center</span>()
+            .<span class="tok-call">justify_center</span>()
+            .<span class="tok-call">p</span>(<span class="tok-number">24.0</span>)
+            .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Hello, Meneau!&quot;</span>))
+            .<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
+    <span class="tok-type">Application</span>::<span class="tok-call">new</span>()
+        .<span class="tok-call">title</span>(<span class="tok-string">&quot;Meneau&quot;</span>)
+        .<span class="tok-call">size</span>(<span class="tok-number">480</span>, <span class="tok-number">240</span>)
+        .<span class="tok-call">run_view</span>(|_, app| app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Hello</span>))
+}</code></pre></figure>
+<p>在 <code>notes</code> 中运行 <code>cargo run</code>，看到居中的问候语后调整窗口大小。根节点填充新空间，子节点保持居中。试着移除 <code>size_full()</code>，观察居中为什么需要剩余空间。</p>
+<h2 id="features">按目标选择 Feature<a class="permalink" href="#features" aria-label="链接 · 按目标选择 Feature">#</a></h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Feature</th><th scope="col">默认</th><th scope="col">能力</th></tr></thead><tbody><tr><td><code>theme-config</code></td><td>是</td><td>解析 TOML 主题</td></tr><tr><td><code>ui-editing</code></td><td>是</td><td>编辑控件与受控投影</td></tr><tr><td><code>render</code></td><td>是</td><td>GPU 渲染器</td></tr><tr><td><code>window</code></td><td>是</td><td>原生宿主，启用 <code>render</code></td></tr><tr><td><code>software</code></td><td>否</td><td>CPU 渲染器</td></tr><tr><td><code>ui-testing</code></td><td>否</td><td>测试会话，启用 <code>software</code></td></tr><tr><td><code>devtools</code></td><td>否</td><td>增量透视</td></tr><tr><td><code>automation</code></td><td>否</td><td>本地自动化，启用 <code>software</code></td></tr><tr><td><code>asset-reload</code></td><td>否</td><td>热重载，启用 <code>theme-config</code></td></tr></tbody></table></div>
+<p>独立的 CPU 测试程序可以改用下列依赖和<a href="../advanced/testing.html">测试示例</a>。升级时请对照<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/Cargo.toml">门面清单</a>。</p>
+<figure><figcaption>toml<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-key">[dependencies]</span>
+<span class="tok-key">meneau</span> = { <span class="tok-key">path</span> = <span class="tok-string">&quot;../Meneau/crates/meneau&quot;</span>, <span class="tok-key">default-features</span> = <span class="tok-keyword">false</span>, <span class="tok-key">features</span> = [<span class="tok-string">&quot;ui-testing&quot;</span>] }</code></pre></figure>
+<aside class="alert warning"><strong>注意</strong><p>只添加 <code>software</code> 会保留默认项。关闭默认项后若找不到 <code>Application</code>，请给桌面程序恢复 <code>window</code>。用 <code>cargo tree -e features</code> 查看实际解析结果。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/guide/getting-started.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../guide/why-meneau.html" rel="prev"><small>← 上一篇</small>为什么选 Meneau</a><a href="../guide/views.html" rel="next"><small>下一篇 →</small>视图与组件组合</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#install" data-level="2">创建同级项目</a><a href="#hello" data-level="2">打开第一个窗口</a><a href="#features" data-level="2">按目标选择 Feature</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

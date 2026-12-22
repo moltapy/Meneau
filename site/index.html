@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meneau 0.3.0 candidate · Rust desktop UI for document apps</title>
+  <meta name="description" content="Keep your document and undo history in the app. Meneau projects visible text, tracks changes from Signal to PaintSlotId and gives you a FrameReport to verify the work." />
+  <link rel="canonical" href="https://moltapy.github.io/Meneau/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://moltapy.github.io/Meneau/" />
+  <meta property="og:title" content="Meneau 0.3.0 candidate · Rust desktop UI for document apps" />
+  <meta property="og:description" content="Keep your document and undo history in the app. Meneau projects visible text, tracks changes from Signal to PaintSlotId and gives you a FrameReport to verify the work." />
+  <meta property="og:image" content="https://moltapy.github.io/Meneau/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://moltapy.github.io/Meneau/assets/og-card.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Meneau Home" data-aria="aria0">
+        <img src="assets/logo.svg" width="30" height="30" alt="" />
+        <span class="brand-name">Meneau</span>
+        <span class="version-pill">0.3.0 candidate</span>
+      </a>
+
+      <nav id="primary" class="nav-links" aria-label="Primary" data-aria="aria1">
+        <a href="#demos" data-i18n="nav.demos">Demos</a>
+        <a href="#code" data-i18n="nav.examples">Examples</a>
+        <a href="#architecture" data-i18n="nav.architecture">Architecture</a>
+        <a href="#benchmarks" data-i18n="nav.bench">Benchmarks</a>
+        <a href="#platforms" data-i18n="nav.platforms">Platforms</a>
+        <a id="docs-top" href="docs/index.html" data-i18n="nav.docs">Docs</a>
+        <a href="https://github.com/moltapy/Meneau" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="header-controls">
+        <button id="menu-toggle" class="control-btn" aria-controls="primary" aria-expanded="false" data-i18n="menu">Menu</button>
+        <button id="lang-toggle" class="control-btn" type="button" aria-label="Switch language" data-aria="aria2">中文</button>
+        <button id="theme-toggle" class="control-btn" type="button" aria-label="Cycle theme (Dark, Light, High Contrast)" data-aria="aria3">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section id="top" class="hero">
+      <div class="mullion-backdrop" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="dot"></span>
+            <span data-i18n="hero.eyebrow">Unreleased candidate · Rust 1.89+ · MIT OR Apache-2.0</span>
+          </div>
+          <h1>
+            <span data-i18n="hero.title1">Rust desktop UI</span>
+            <span class="gradient-text" data-i18n="hero.title2">for document apps</span>
+          </h1>
+          <p class="hero-lead" data-i18n="hero.lead">Keep your document and undo history in the app. Meneau projects visible text, tracks changes from <code>Signal</code> to <code>PaintSlotId</code> and gives you a <code>FrameReport</code> to verify the work.</p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" id="docs-start" href="docs/en/guide/getting-started.html" data-i18n="hero.ctaStart">Get Started</a>
+            <a class="btn btn-secondary" href="#demos" data-i18n="hero.ctaDocs">Inspect the demos</a>
+            <a class="btn btn-ghost" href="https://github.com/moltapy/Meneau" target="_blank" rel="noopener" data-i18n="hero.ctaRepo">View on GitHub</a>
+          </div>
+
+          <div class="install-box" role="region" aria-label="Cargo dependency snippet" data-aria="aria4">
+            <code id="install">[dependencies]
+meneau = { path = "../Meneau/crates/meneau" }</code>
+            <button id="copy-install" class="copy-btn" aria-live="polite" type="button" data-i18n="common.copy">Copy</button>
+          </div>
+        </div>
+
+        <aside class="hero-panel" aria-label="CPU gallery" data-aria="aria5">
+          <div class="panel-header">
+            <span class="panel-title" data-i18n="gallery">Notebook · CPU rendering</span>
+            <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-render/examples/gallery.rs" data-i18n="source">Source</a>
+          </div>
+          <a href="assets/dark.png"><img width="1152" height="600" src="assets/dark.png" alt="Dark notebook with switches, progress and an editor" data-alt="darkAlt"></a>
+          <a href="assets/light.png"><img width="1152" height="600" src="assets/light.png" alt="Light notebook with switches, progress and an editor" data-alt="lightAlt"></a>
+        </aside>
+      </div>
+    </section>
+
+    <section id="demos" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="demo.title">Inspect a frame, an edit and a test failure</h2>
+          <p data-i18n="demo.about">Run the examples from the workspace root. Open a capture at full resolution to inspect the actual output.</p>
+        </div>
+        <article class="demo">
+          <div>
+            <h3 data-i18n="inspector.title">10,000 nodes · F12 Inspector</h3>
+            <p data-i18n="inspector.body">Press <code>F10</code> to change a color through a <code>Memo</code>. With <code>F12</code> open, pin a frame with Enter and compare the next one with →. Check damage, scene copies and layout passes. <code>F11</code> changes width and triggers <code>LayoutChanged</code>.</p>
+            <code>cargo run --locked --offline -p meneau --features devtools --example incremental_inspector -- --nodes 10000</code>
+          </div>
+          <a href="assets/inspector-10k.png"><img src="assets/inspector-10k.png" loading="lazy" alt="Inspector overlay with a highlighted paint slot and 30 frames of history" data-alt="inspector.alt"></a>
+        </article>
+        <article class="demo">
+          <div>
+            <h3 data-i18n="document.title">100,000 lines · Two views</h3>
+            <p data-i18n="document.body">Scroll each pane independently. The app owns CRLF storage, revisions and undo. <code>ControlledTextArea</code> submits an <code>EditRequest</code> for Chinese IME input. Run with <code>--verify-json</code> to check stale edits and projected reads.</p>
+            <code>cargo run --locked --offline -p meneau --example controlled_document</code>
+          </div>
+          <a href="assets/controlled-document-100k.png"><img src="assets/controlled-document-100k.png" loading="lazy" alt="Two document projections after Chinese input and formatting" data-alt="document.alt"></a>
+        </article>
+        <article class="demo">
+          <div>
+            <h3 data-i18n="automation.title">Semantic automation · HTML diff</h3>
+            <p data-i18n="automation.body">The opt-in <code>automation</code> bridge drives <code>TestSession</code> over private stdio. Locate the editor, commit 中文, click Increment, then assert text and frame counters. The PNG uses deterministic glyph masks. Separate snapshot tests isolate pixel and semantic changes.</p>
+            <code>python scripts/gallery.py --smoke</code>
+          </div>
+          <a href="assets/automation.png"><img src="assets/automation.png" loading="lazy" alt="TestSession raster after IME and button activation" data-alt="automation.alt"></a>
+        </article>
+        <div data-results>
+          <div class="diff-strip">
+            <figure><img src="assets/diff-baseline.png" alt=""><figcaption data-i18n="diff.baseline">Baseline</figcaption></figure>
+            <figure><img src="assets/diff-actual.png" alt=""><figcaption data-i18n="diff.actual">Actual</figcaption></figure>
+            <figure><img src="assets/diff-heatmap.png" alt=""><figcaption data-i18n="diff.heatmap">Pixel heatmap</figcaption></figure>
+          </div>
+          <p>
+            <a href="assets/reports/pixel-only.html" data-i18n="diff.pixel">Pixel-only report</a> ·
+            <a href="assets/reports/semantic-only.html" data-i18n="diff.semantic">Semantic-only report</a> ·
+            <a href="assets/demo-evidence.json" data-i18n="diff.evidence">Capture metadata</a>
+          </p>
+        </div>
+      </div>
+    </section>
+    <section id="benchmarks" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="bench.title">Reproduce local benchmarks</h2>
+          <p data-i18n="bench.body">Run the Criterion layout suite and the interactive <code>frame_gate</code> probe from the workspace root to measure your own host.</p>
+          <p><a href="https://github.com/moltapy/Meneau/blob/main/docs/verification.md" data-i18n="bench.protocol">Verification commands and interpretation</a></p>
+          <code>cargo bench -p meneau-core --bench layout</code>
+          <code>cargo run --release -p meneau-window --example frame_gate -- --gate --json</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Code Showcase -->
+    <section id="code" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="code.title">From a window to a pixel test</h2>
+          <p data-i18n="code.subtitle">Describe the window with a read-only View. Use actions to update its model and check the rendered pixels with the CPU backend.</p>
+        </div>
+
+        <div class="code-shell">
+          <div class="code-tabs" role="tablist" aria-label="Code examples" data-aria="aria6">
+            <button class="tab-btn active" role="tab" aria-selected="true" id="tab-hello" aria-controls="example-panel" tabindex="0" data-tab="hello" data-i18n="code.tabHello">Hello Window</button>
+            <button class="tab-btn" role="tab" aria-selected="false" id="tab-signal" aria-controls="example-panel" tabindex="-1" data-tab="signal" data-i18n="code.tabSignal">Counter Action</button>
+            <button class="tab-btn" role="tab" aria-selected="false" id="tab-async" aria-controls="example-panel" tabindex="-1" data-tab="async" data-i18n="code.tabAsync">Background Task</button>
+            <button class="tab-btn" role="tab" aria-selected="false" id="tab-headless" aria-controls="example-panel" tabindex="-1" data-tab="headless" data-i18n="code.tabHeadless">Headless CPU Test</button>
+          </div>
+          <div id="example-panel" role="tabpanel" aria-labelledby="tab-hello" tabindex="0">
+          <div class="code-toolbar">
+            <span id="code-caption" class="code-caption">Minimal desktop window with Application + View</span>
+            <button id="copy-code" class="copy-btn" aria-live="polite" type="button" data-i18n="common.copy">Copy</button>
+          </div>
+          <div id="cpu-command" hidden><code>cargo run -p meneau-render --no-default-features --features software --example render_cpu</code></div>
+          <pre class="code-pre"><code id="code-output">use meneau::prelude::*;
+
+struct Hello;
+
+impl View for Hello {
+    fn view(&amp;self, _: &amp;Ui&lt;Self&gt;) -&gt; Node {
+        div()
+            .size_full()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .p(24.0)
+            .child(text("Hello, Meneau!"))
+            .into_node()
+    }
+}
+
+fn main() -&gt; Result&lt;(), meneau::window::WindowError&gt; {
+    Application::new()
+        .title("Meneau")
+        .size(480, 240)
+        .run_view(|_, app| app.new_entity(|_| Hello))
+}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Capabilities -->
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="features.title">Inside the framework</h2>
+          <p data-i18n="features.subtitle">How views, layout and rendering work together.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <div class="card-tag" data-i18n="tag0">01 · REACTIVITY</div>
+            <h3 data-i18n="feat.1.title">Hybrid Entity + Signal Arena</h3>
+            <p data-i18n="feat.1.desc">Store view state in <code>Entity&lt;T&gt;</code>. Bind a <code>Signal&lt;T&gt;</code> or read-only <code>Memo&lt;T&gt;</code> to a paint slot. Use <code>WeakEntity</code> for back references.</p>
+          </article>
+          <article class="bento-card">
+            <div class="card-tag" data-i18n="tag1">02 · RENDERING</div>
+            <h3 data-i18n="feat.2.title">wgpu GPU + Deterministic CPU</h3>
+            <p data-i18n="feat.2.desc">Golden tests compare selected GPU frames to CPU references within 1 LSB per RGB channel, including light and dark scenes at four scales.</p>
+          </article>
+          <article class="bento-card">
+            <div class="card-tag" data-i18n="tag2">03 · LAYOUT &amp; TEXT</div>
+            <h3 data-i18n="feat.3.title">Retained Taffy + In-Scene Text</h3>
+            <p data-i18n="feat.3.desc">Flexbox and Grid layout, <code>cosmic-text</code> shaping, <code>swash</code> rasterization and revision checks in <code>ControlledTextArea</code>.</p>
+          </article>
+          <article class="bento-card">
+            <div class="card-tag" data-i18n="tag3">04 · ACCESSIBILITY</div>
+            <h3 data-i18n="feat.4.title">Built-In AccessKit &amp; WCAG Themes</h3>
+            <p data-i18n="feat.4.desc">Inspect incremental AccessKit updates and check theme colors with contrast tests and <code>ColorVision</code> simulation.</p>
+          </article>
+          <article class="bento-card">
+            <div class="card-tag" data-i18n="tag4">05 · GLOBALIZATION</div>
+            <h3 data-i18n="feat.5.title">Language and direction</h3>
+            <p data-i18n="feat.5.desc">Selected CLDR integer cardinal families share rules across regions. Core supports RTL mirroring. Some runtime paths still default to LTR.</p>
+          </article>
+          <article class="bento-card">
+            <div class="card-tag" data-i18n="tag5">06 · ENGINEERING</div>
+            <h3 data-i18n="feat.6.title">Audited Safety &amp; Contract Gates</h3>
+            <p data-i18n="feat.6.desc">The panic guard audits library calls to <code>.unwrap()</code>, <code>.expect()</code>, <code>assert!()</code> and <code>panic!()</code>. Only the window crate permits audited unsafe blocks.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 9-Crate Architecture Explorer -->
+    <section id="architecture" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="arch.title">Five layers, nine crates</h2>
+          <p data-i18n="arch.subtitle">Select a crate to see its dependencies, features and path configuration. The headless runtime keeps GPU and window dependencies out of <code>meneau-ui</code>.</p>
+        </div>
+
+        <div class="arch-layout">
+          <div class="crate-stack" role="group" aria-label="Workspace crates" data-aria="aria7">
+            <div class="crate-tier">
+              <button class="crate-node active" data-crate="meneau" aria-pressed="true">
+                <strong>meneau</strong>
+                <span data-i18n="tier0">Facade · Application · WindowHost</span>
+              </button>
+            </div>
+            <div class="crate-tier crate-tier-2">
+              <button class="crate-node" data-crate="meneau-ui" aria-pressed="false">
+                <strong>meneau-ui</strong>
+                <span data-i18n="tier1">Runtime · Widgets · Keymaps</span>
+              </button>
+              <button class="crate-node" data-crate="meneau-window" aria-pressed="false">
+                <strong>meneau-window</strong>
+                <span data-i18n="tier2">winit · wgpu Surface · AccessKit</span>
+              </button>
+            </div>
+            <div class="crate-tier crate-tier-4">
+              <button class="crate-node" data-crate="meneau-render" aria-pressed="false">
+                <strong>meneau-render</strong>
+                <span data-i18n="tier3">wgpu + CPU</span>
+              </button>
+              <button class="crate-node" data-crate="meneau-theme" aria-pressed="false">
+                <strong>meneau-theme</strong>
+                <span data-i18n="tier4">WCAG Tokens</span>
+              </button>
+              <button class="crate-node" data-crate="meneau-text" aria-pressed="false">
+                <strong>meneau-text</strong>
+                <span data-i18n="tier5">Shaping · Wrap</span>
+              </button>
+              <button class="crate-node" data-crate="meneau-i18n" aria-pressed="false">
+                <strong>meneau-i18n</strong>
+                <span data-i18n="tier6">CLDR · Locales</span>
+              </button>
+            </div>
+            <div class="crate-tier">
+              <button class="crate-node" data-crate="meneau-core" aria-pressed="false">
+                <strong>meneau-core</strong>
+                <span data-i18n="tier7">Taffy Layout · Scene · A11y</span>
+              </button>
+            </div>
+            <div class="crate-tier">
+              <button class="crate-node" data-crate="meneau-config" aria-pressed="false">
+                <strong>meneau-config</strong>
+                <span data-i18n="tier8">Defaults · Paths · TOML</span>
+              </button>
+            </div>
+          </div>
+
+          <aside class="crate-inspector" aria-live="polite">
+            <div class="inspector-top">
+              <h3 id="crate-name">meneau</h3>
+              <span id="crate-safety" class="safety-pill">forbid(unsafe_code)</span>
+            </div>
+            <p id="crate-desc">Top-level facade crate providing the prelude, unified Application &amp; WindowHost, native system_locale(), and single-document TOML Config.</p>
+            <dl class="inspector-meta">
+              <div>
+                <dt data-i18n="arch.defaults">Default features</dt>
+                <dd id="crate-defaults">theme-config, ui-editing, render, window</dd>
+              </div>
+              <div>
+                <dt data-i18n="arch.optin">Opt-in features</dt>
+                <dd id="crate-optin">devtools, ui-testing, automation, asset-reload, software</dd>
+              </div>
+              <div>
+                <dt data-i18n="arch.deps">Workspace dependencies (? optional)</dt>
+                <dd id="crate-deps">meneau-config, meneau-core, meneau-i18n, meneau-render?, meneau-text, meneau-theme, meneau-ui, meneau-window?</dd>
+              </div>
+              <div>
+                <dt data-i18n="arch.external">External dependencies (all targets)</dt>
+                <dd id="crate-external">getrandom?, png?, serde?, serde_json?, thiserror, toml, tracing?</dd>
+              </div>
+            </dl>
+            <div class="inspector-snippet">
+              <code id="crate-snippet">meneau = { path = "../Meneau/crates/meneau" }</code>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Platform verification -->
+    <section id="platforms" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="platforms.title">Desktop verification</h2>
+          <p data-i18n="platforms.subtitle">Windows x64 DX12 readback on an RTX 5080 is VERIFIED-HARDWARE and CPU rendering is VERIFIED-SOFTWARE. Interactive desktop checks (Native Smoke, DWM resize, tray, screen reader, device removal, IME and cadence) remain pending. macOS, Linux X11, Linux Wayland and Windows/Linux ARM64 remain experimental.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compare-table platform-table">
+            <thead>
+              <tr>
+                <th data-i18n="platforms.cap">Capability</th>
+                <th>Windows</th>
+                <th>macOS</th>
+                <th>Linux</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="platforms.gpu">Window &amp; GPU</td>
+                <td><span class="badge-info">winit + wgpu (DX12 / Vulkan)</span></td>
+                <td><span class="badge-info">winit + wgpu (Metal)</span></td>
+                <td><span class="badge-info">winit + wgpu (Vulkan / GL)</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="platforms.clip">Clipboard (Text / RGBA / Files)</td>
+                <td><span class="badge-info">Win32</span></td>
+                <td><span class="badge-info">NSPasteboard</span></td>
+                <td><span class="badge-info">arboard</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="platforms.dialog">File Dialogs</td>
+                <td><span class="badge-info" data-i18n="status0">Native</span></td>
+                <td><span class="badge-info" data-i18n="status0">Native</span></td>
+                <td><span class="badge-info" data-i18n="status7">XDG Desktop Portal</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="platforms.reveal">Reveal File</td>
+                <td><span class="badge-info" data-i18n="status1">Explorer request</span></td>
+                <td><span class="badge-info" data-i18n="status2">Finder request</span></td>
+                <td><span class="badge-warn" data-i18n="status3">Open parent directory</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="platforms.tray">System Tray</td>
+                <td><span class="badge-info" data-i18n="status4">Native icon and menu</span></td>
+                <td><span class="badge-warn" data-i18n="status5">Unsupported</span></td>
+                <td><span class="badge-warn" data-i18n="status5">Unsupported</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="platforms.locale">System Locale</td>
+                <td><span class="badge-info">Win32</span></td>
+                <td><span class="badge-info">NSLocale</span></td>
+                <td><span class="badge-info" data-i18n="status6">POSIX environment</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><a href="https://github.com/moltapy/Meneau/blob/main/docs/verification.md" data-i18n="reports">Test evidence and hardware checklist</a> · <a href="https://github.com/moltapy/Meneau/blob/main/Cargo.toml" data-i18n="manifest">Version manifest</a></p>
+        <p data-i18n="release">0.3.0 unreleased candidate · Public release NO-GO. Platform verification and publication checks remain open.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.svg" width="24" height="24" alt="" />
+        <span><strong>Meneau</strong> · <span data-i18n="footer.tag">Dual-licensed MIT OR Apache-2.0</span></span>
+      </div>
+      <div class="footer-links">
+        <a id="docs-footer" href="docs/index.html" data-i18n="footer.docs">Documentation</a>
+        <a href="https://github.com/moltapy/Meneau/blob/main/GOVERNANCE.md" target="_blank" rel="noopener" data-i18n="footer.gov">Governance</a>
+        <a href="https://github.com/moltapy/Meneau/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" data-i18n="footer.contrib">Contributing</a>
+        <a href="https://github.com/moltapy/Meneau/blob/main/SECURITY.md" target="_blank" rel="noopener" data-i18n="footer.sec">Security</a>
+        <a href="https://github.com/moltapy/Meneau/discussions" target="_blank" rel="noopener" data-i18n="footer.disc">Discussions</a>
+      </div>
+    </div>
+  </footer>
+
+  <script defer src="app.js"></script>
+</body>
+</html>

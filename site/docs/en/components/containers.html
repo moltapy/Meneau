@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Containers and Virtualization · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html" aria-current="true">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/components/containers.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details open><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html" aria-current="page">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#div" data-level="2">div</a><a href="#scroll-view" data-level="2">scroll_view · ScrollViewModel</a><a href="#splitter" data-level="2">splitter · SplitterModel</a><a href="#dock" data-level="2">dock · DockModel · DockNode</a><a href="#variable-height-virtual-list" data-level="2">VariableHeightVirtualList</a><a href="#tree" data-level="2">tree · TreeModel · TreeItem</a><a href="#data-grid" data-level="2">data_grid · DataGridModel · DataGridColumn · DataGridRow</a><a href="#inspector" data-level="2">inspector · Inspector · InspectorRow</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Components</b></div>
+<article>
+<h1>Containers and Virtualization</h1>
+<p>A viewport decides <strong>where</strong> content appears. A virtual list decides <strong>which</strong> rows to build. Keep these decisions separate so a long list can change its materialized range without changing the scrollbar’s total extent.</p>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Layout decision</th><th scope="col">Start with</th><th scope="col">Persistent state</th></tr></thead><tbody><tr><td>Arrange reactive children</td><td><code>div</code></td><td>Parent model</td></tr><tr><td>Resize two panes</td><td><code>splitter</code></td><td>Ratio in <code>SplitterModel</code></td></tr><tr><td>Rearrange tab groups</td><td><code>dock</code></td><td><code>DockModel</code> and pane IDs</td></tr><tr><td>Clip a small collection</td><td><code>scroll_view</code></td><td>Offset in <code>ScrollViewModel</code></td></tr><tr><td>Display thousands of rows</td><td><code>VariableHeightVirtualList</code></td><td>Heights, offsets, and stable row IDs</td></tr><tr><td>Inspect structured properties</td><td><code>inspector</code></td><td>Label/value rows from your model</td></tr></tbody></table></div>
+<aside class="alert note"><strong>Note</strong><p>The examples run without a window. In a <a href="../guide/views.html">view</a>, create model entities once during setup and reuse them at each build.</p></aside>
+<h2 id="div">div<a class="permalink" href="#div" aria-label="Link · div">#</a></h2>
+<p>Runtime flex containers accept text, controls and nested containers. Apply <code>flex_1()</code> to the child that should absorb remaining space. Set a usable width on the parent or give it a bounded ancestor.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> _bar = <span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">420.0</span>)).<span class="tok-call">flex_row</span>().<span class="tok-call">gap</span>(<span class="tok-call">px</span>(<span class="tok-number">8.0</span>))
+        .<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Path&quot;</span>))
+        .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">flex_1</span>().<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;src/lib.rs&quot;</span>).<span class="tok-call">truncate</span>()))
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
+<h2 id="scroll-view">scroll_view · ScrollViewModel<a class="permalink" href="#scroll-view" aria-label="Link · scroll_view · ScrollViewModel">#</a></h2>
+<p>Give the runtime viewport a finite height and let its content exceed it. The model stores both current and target offsets. During smooth scrolling, use <code>offset_y()</code> for what is visible now. Before layout the model cannot know the final scroll limit.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> scroll = app.<span class="tok-call">new_entity</span>(<span class="tok-type">ScrollViewModel</span>::new);
+    <span class="tok-keyword">let</span> _panel = <span class="tok-call">scroll_view</span>(&amp;scroll).<span class="tok-call">h</span>(<span class="tok-call">px</span>(<span class="tok-number">100.0</span>))
+        .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">h</span>(<span class="tok-call">px</span>(<span class="tok-number">480.0</span>)).<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;Log&quot;</span>)))
+        .<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(scroll.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">offset_y</span>(), <span class="tok-number">0.0</span>);
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/scroll_view.rs">scroll_view.rs</a></p>
+<h2 id="splitter">splitter · SplitterModel<a class="permalink" href="#splitter" aria-label="Link · splitter · SplitterModel">#</a></h2>
+<p>Use one runtime model for one draggable divider. The ratio describes the first pane. By default the panes sit left to right. Call <code>vertical()</code> for top and bottom. Minimum sizes constrain dragging, so ensure both can fit in the available space.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> ratio = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">SplitterModel</span>::<span class="tok-call">new</span>(<span class="tok-number">0.25</span>, cx));
+    <span class="tok-keyword">let</span> _workspace = <span class="tok-call">splitter</span>(&amp;ratio, <span class="tok-call">text</span>(<span class="tok-string">&quot;Files&quot;</span>), <span class="tok-call">text</span>(<span class="tok-string">&quot;Editor&quot;</span>))
+        .<span class="tok-call">min_sizes</span>(<span class="tok-call">px</span>(<span class="tok-number">120.0</span>), <span class="tok-call">px</span>(<span class="tok-number">300.0</span>)).<span class="tok-call">size_full</span>().<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(ratio.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">ratio</span>(), <span class="tok-number">0.25</span>);
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/splitter.rs">splitter.rs</a></p>
+<h2 id="dock">dock · DockModel · DockNode<a class="permalink" href="#dock" aria-label="Link · dock · DockModel · DockNode">#</a></h2>
+<p>A runtime dock combines split branches and tabbed leaves. Assign each leaf a unique <code>DockPaneId</code>. The content callback receives the pane ID, tab index and title, so it can look up the current editor. Titles can collide and indices move when tabs close. Keep your document identity separate.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> meneau::runtime::<span class="tok-type">AnyElement</span>;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> tree = <span class="tok-type">DockNode</span>::<span class="tok-call">split</span>(<span class="tok-type">SplitDirection</span>::<span class="tok-type">Horizontal</span>, <span class="tok-number">0.3</span>,
+        <span class="tok-type">DockNode</span>::<span class="tok-call">pane</span>(<span class="tok-type">DockPaneId</span>::<span class="tok-call">new</span>(<span class="tok-number">1</span>), [<span class="tok-string">&quot;Files&quot;</span>]),
+        <span class="tok-type">DockNode</span>::<span class="tok-call">pane</span>(<span class="tok-type">DockPaneId</span>::<span class="tok-call">new</span>(<span class="tok-number">2</span>), [<span class="tok-string">&quot;main.rs&quot;</span>, <span class="tok-string">&quot;lib.rs&quot;</span>]));
+    <span class="tok-keyword">let</span> model = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">DockModel</span>::<span class="tok-call">new</span>(tree, cx));
+    <span class="tok-keyword">let</span> _dock = <span class="tok-call">dock</span>(model, |pane, _, title, _, _| {
+        <span class="tok-type">AnyElement</span>::<span class="tok-call">new</span>(<span class="tok-call">text</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;{} / {title}&quot;</span>, pane.<span class="tok-call">get</span>())))
+    }).<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/dock.rs">dock.rs</a></p>
+<h2 id="variable-height-virtual-list">VariableHeightVirtualList<a class="permalink" href="#variable-height-virtual-list" aria-label="Link · VariableHeightVirtualList">#</a></h2>
+<p>For large lists or chat messages, start with a positive estimate and report measured heights as rows appear. This runtime model compensates the scroll offset when a row above the anchor grows. <code>build</code> passes viewport-relative positions to your closure.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> rows = <span class="tok-type">VariableHeightVirtualList</span>::<span class="tok-call">new</span>(<span class="tok-number">5000</span>, <span class="tok-number">20.0</span>);
+    rows.<span class="tok-call">set_viewport</span>(<span class="tok-number">360.0</span>, <span class="tok-number">200.0</span>, <span class="tok-number">1</span>);
+    rows.<span class="tok-call">jump_to</span>(<span class="tok-number">100</span>);
+    rows.<span class="tok-call">measure</span>(<span class="tok-number">40</span>, <span class="tok-number">60.0</span>);
+    <span class="tok-call">assert_eq!</span>(rows.<span class="tok-call">scroll_offset</span>(), <span class="tok-number">2040.0</span>);
+    <span class="tok-keyword">let</span> visible = rows.<span class="tok-call">build</span>(|index, top| (index, top));
+    <span class="tok-call">assert!</span>(visible.<span class="tok-call">contains</span>(&amp;(<span class="tok-number">100</span>, <span class="tok-number">0.0</span>)));
+}</code></pre></figure>
+<p>A zero-height viewport yields an empty range. Update the width and font generation when wrapping changes to invalidate old measurements.</p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/virtual_list.rs">virtual_list.rs</a></p>
+<h2 id="tree">tree · TreeModel · TreeItem<a class="permalink" href="#tree" aria-label="Link · tree · TreeModel · TreeItem">#</a></h2>
+<p>Store flat depth-annotated <code>TreeItem</code> entries in <code>Entity&lt;TreeModel&gt;</code> and render them with <code>tree</code>. Collapsed branches hide their descendants automatically. Keyboard navigation handles <code>ArrowUp</code>/<code>ArrowDown</code>, <code>ArrowRight</code> (expand or descend), <code>ArrowLeft</code> (collapse or ascend), <code>Home</code>, <code>End</code>, and <code>Enter</code>.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> items = vec![
+        <span class="tok-type">TreeItem</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;src&quot;</span>, <span class="tok-string">&quot;src&quot;</span>).<span class="tok-call">expandable</span>(<span class="tok-keyword">true</span>).<span class="tok-call">expanded</span>(<span class="tok-keyword">true</span>),
+        <span class="tok-type">TreeItem</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;lib&quot;</span>, <span class="tok-string">&quot;lib.rs&quot;</span>).<span class="tok-call">depth</span>(<span class="tok-number">1</span>),
+    ];
+    <span class="tok-keyword">let</span> model = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">TreeModel</span>::<span class="tok-call">new</span>(items, cx));
+    model.<span class="tok-call">update</span>(&amp;<span class="tok-keyword">mut</span> app, |m, cx| {
+        m.<span class="tok-call">select</span>(<span class="tok-number">1</span>, cx);
+    });
+    <span class="tok-keyword">let</span> _files = <span class="tok-call">tree</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Files&quot;</span>).<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">selected_id</span>().<span class="tok-call">map</span>(<span class="tok-type">SharedString</span>::as_str), <span class="tok-type">Some</span>(<span class="tok-string">&quot;lib&quot;</span>));
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/tree.rs">tree.rs</a></p>
+<h2 id="data-grid">data_grid · DataGridModel · DataGridColumn · DataGridRow<a class="permalink" href="#data-grid" aria-label="Link · data_grid · DataGridModel · DataGridColumn · DataGridRow">#</a></h2>
+<p>Store column metadata and rows in <code>Entity&lt;DataGridModel&gt;</code> and pass it to <code>data_grid</code>. Clicking a sortable header or calling <code>toggle_sort</code> reorders <code>visible_row_indices()</code> without mutating original row positions, while preserving <code>Grid</code>, <code>Row</code>, <code>ColumnHeader</code>, and <code>GridCell</code> accessibility roles.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> columns = vec![
+        <span class="tok-type">DataGridColumn</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;File&quot;</span>).<span class="tok-call">width</span>(<span class="tok-number">180.0</span>),
+        <span class="tok-type">DataGridColumn</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Lines&quot;</span>).<span class="tok-call">width</span>(<span class="tok-number">80.0</span>),
+    ];
+    <span class="tok-keyword">let</span> rows = vec![
+        <span class="tok-type">DataGridRow</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;main&quot;</span>, vec![<span class="tok-string">&quot;main.rs&quot;</span>.<span class="tok-call">into</span>(), <span class="tok-string">&quot;42&quot;</span>.<span class="tok-call">into</span>()]),
+        <span class="tok-type">DataGridRow</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;lib&quot;</span>, vec![<span class="tok-string">&quot;lib.rs&quot;</span>.<span class="tok-call">into</span>(), <span class="tok-string">&quot;120&quot;</span>.<span class="tok-call">into</span>()]),
+    ];
+    <span class="tok-keyword">let</span> model = app.<span class="tok-call">new_entity</span>(|cx| <span class="tok-type">DataGridModel</span>::<span class="tok-call">new</span>(columns, rows, cx));
+    model.<span class="tok-call">update</span>(&amp;<span class="tok-keyword">mut</span> app, |m, cx| {
+        m.<span class="tok-call">toggle_sort</span>(<span class="tok-number">0</span>, cx);
+    });
+    <span class="tok-keyword">let</span> _table = <span class="tok-call">data_grid</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Source files&quot;</span>).<span class="tok-call">into_node</span>();
+    <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">visible_row_indices</span>(), vec![<span class="tok-number">1</span>, <span class="tok-number">0</span>]);
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/data_grid.rs">data_grid.rs</a></p>
+<h2 id="inspector">inspector · Inspector · InspectorRow<a class="permalink" href="#inspector" aria-label="Link · inspector · Inspector · InspectorRow">#</a></h2>
+<p>Use <code>inspector</code> for a two-column key/value property sheet with optional section headings. Set <code>label_width</code> to align values across sections and append entries incrementally with <code>section</code>, <code>row</code>, or <code>rows</code>.</p>
+<p class="feature">Features · no default features</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> _panel = <span class="tok-call">inspector</span>()
+        .<span class="tok-call">title</span>(<span class="tok-string">&quot;Selection&quot;</span>)
+        .<span class="tok-call">label_width</span>(<span class="tok-number">110.0</span>)
+        .<span class="tok-call">section</span>(<span class="tok-string">&quot;Geometry&quot;</span>)
+        .<span class="tok-call">row</span>(<span class="tok-string">&quot;Width&quot;</span>, <span class="tok-string">&quot;320 px&quot;</span>)
+        .<span class="tok-call">row</span>(<span class="tok-string">&quot;Height&quot;</span>, <span class="tok-string">&quot;180 px&quot;</span>)
+        .<span class="tok-call">rows</span>([<span class="tok-type">InspectorRow</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Scale&quot;</span>, <span class="tok-string">&quot;1.0x&quot;</span>)])
+        .<span class="tok-call">into_node</span>();
+}</code></pre></figure>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/inspector.rs">inspector.rs</a></p>
+<p>Combine the runtime controls in the <a href="../cookbook/ide-layout.html">IDE layout recipe</a>.</p>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/components/containers.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../components/text.html" rel="prev"><small>← Previous</small>Text and Editing</a><a href="../components/navigation.html" rel="next"><small>Next →</small>Navigation and Overlays</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#div" data-level="2">div</a><a href="#scroll-view" data-level="2">scroll_view · ScrollViewModel</a><a href="#splitter" data-level="2">splitter · SplitterModel</a><a href="#dock" data-level="2">dock · DockModel · DockNode</a><a href="#variable-height-virtual-list" data-level="2">VariableHeightVirtualList</a><a href="#tree" data-level="2">tree · TreeModel · TreeItem</a><a href="#data-grid" data-level="2">data_grid · DataGridModel · DataGridColumn · DataGridRow</a><a href="#inspector" data-level="2">inspector · Inspector · InspectorRow</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# The workspace is formatted with the 2024 edition's style.
+#
+# cargo fmt already reads the edition from Cargo.toml; stating it here keeps
+# the formatting stable when a file is formatted outside the workspace.
+edition = "2024"
+style_edition = "2024"

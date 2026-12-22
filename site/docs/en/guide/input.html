@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input and Commands · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html" aria-current="true">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/guide/input.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details open><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html" aria-current="page">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#focus" data-level="2">Follow the focused path</a><a href="#router" data-level="2">Route Ctrl+S with a condition</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Guide</b></div>
+<article>
+<h1>Input and Commands</h1>
+<p>A shortcut needs three decisions. Who has focus? Is the command available here? Who executes it? Keep the answer to the last question in one registry so menus and keyboard bindings invoke the same behavior.</p>
+<h2 id="focus">Follow the focused path<a class="permalink" href="#focus" aria-label="Link · Follow the focused path">#</a></h2>
+<p>Allocate a stable <code>FocusId::new()</code> in the model, associate it with <code>div().track_focus(id).key_context(&quot;editor&quot;)</code> and use <code>window.focus(id)</code> when opening the editor. Capture runs from ancestors toward the target. Bubbling runs back toward ancestors. Use <code>on_key_down_capture</code> for a shortcut that must run before the field handles the key.</p>
+<p>Call <code>tx.request_focus(id)</code> when opening a modal. The window checks a new target after the next layout reconciles the focus scopes. A disabled or blocked target fails immediately. If a requested target never mounts, <code>window.take_last_action_error()</code> reports <code>InvalidFocusOwner</code>. Use <code>modal(...).restore_focus(id)</code> to update the return destination while the modal is open.</p>
+<p><code>on_activate</code> accepts the primary button, keyboard activation and accessibility clicks. Use <code>on_click</code> to inspect other buttons. The stop helpers work on either side of a listener. Use <code>tx.prevent_default()</code> for focus transfer on press, pending keyboard defaults or scrolling in an ancestor. Text, IME, file drops and resolved commands have no subsequent default and return <code>InvalidPhase</code>. Use <code>tx.stop_propagation()</code> to stop bubbling.</p>
+<p>Bind custom accessibility actions with <code>div().on_accessibility_action(editable, ui.action_with(...))</code>. The callback receives the model, an <code>&amp;A11yActionKind</code> and the transaction. Enable <code>editable</code> for text replacement with <code>SetValue</code>. Successful dispatch counts as handled.</p>
+<h2 id="router">Route Ctrl+S with a condition<a class="permalink" href="#router" aria-label="Link · Route Ctrl+S with a condition">#</a></h2>
+<p>This unit-sized example needs no default features. Import routing types from <code>meneau::ui</code> and key types from the prelude. Supply context and condition data separately. Here the context stack is empty and the caller explicitly enables the <code>editor</code> condition.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> meneau::ui::{<span class="tok-type">Command</span>, <span class="tok-type">CommandId</span>, <span class="tok-type">CommandRegistry</span>, <span class="tok-type">CommandRouter</span>};
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> commands = <span class="tok-type">CommandRegistry</span>::<span class="tok-call">new</span>();
+    commands.<span class="tok-call">register</span>(<span class="tok-type">Command</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;file.save&quot;</span>, <span class="tok-string">&quot;Save&quot;</span>, |count: &amp;<span class="tok-keyword">mut</span> <span class="tok-type">u32</span>| {
+        *count += <span class="tok-number">1</span>;
+    })).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> chord = <span class="tok-type">KeyChord</span>::<span class="tok-call">new</span>(<span class="tok-type">InputKey</span>::<span class="tok-type">Character</span>(<span class="tok-string">&#x27;s&#x27;</span>), <span class="tok-type">Modifiers</span>::<span class="tok-type">CONTROL</span>);
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> keys = <span class="tok-type">Keymap</span>::<span class="tok-call">new</span>();
+    keys.<span class="tok-call">bind_when</span>(chord, <span class="tok-type">WhenExpr</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;editor &amp;&amp; !readonly&quot;</span>).<span class="tok-call">unwrap</span>(),
+        <span class="tok-type">CommandId</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;file.save&quot;</span>));
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> router = <span class="tok-type">CommandRouter</span>::<span class="tok-call">new</span>(commands, keys);
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> count = <span class="tok-number">0</span>;
+    <span class="tok-keyword">for</span> conditions <span class="tok-keyword">in</span> [<span class="tok-type">KeyConditions</span>::<span class="tok-call">new</span>([<span class="tok-string">&quot;editor&quot;</span>, <span class="tok-string">&quot;readonly&quot;</span>]),
+                       <span class="tok-type">KeyConditions</span>::<span class="tok-call">new</span>([<span class="tok-string">&quot;editor&quot;</span>])] {
+        <span class="tok-keyword">let</span> _ = router.<span class="tok-call">handle_chord_with_conditions</span>(
+            &amp;<span class="tok-keyword">mut</span> count, &amp;<span class="tok-type">KeyContextStack</span>::<span class="tok-call">new</span>(), &amp;conditions, chord);
+    }
+    <span class="tok-call">assert_eq!</span>(count, <span class="tok-number">1</span>);
+}</code></pre></figure>
+<p>The first chord is ignored. For multi-key sequences pass <code>tx.now()</code> to <code>handle_chord_with_conditions_at</code> so timeouts follow the app clock. Check <code>is_handled()</code> before suppressing a pending default with <code>tx.prevent_default()</code>. Notify readers if state changed.</p>
+<aside class="alert warning"><strong>Warning</strong><p>While the text field is composing, leave Enter and arrows to the IME. See the guard and typed event binding in <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/command_palette.rs">command_palette.rs</a>, which uses the default desktop and editing features.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/guide/input.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../guide/layout.html" rel="prev"><small>← Previous</small>Layout and Styling</a><a href="../guide/windows-tasks.html" rel="next"><small>Next →</small>Windows and Tasks</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#focus" data-level="2">Follow the focused path</a><a href="#router" data-level="2">Route Ctrl+S with a condition</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

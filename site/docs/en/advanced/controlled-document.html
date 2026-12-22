@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controlled Documents · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html" aria-current="true">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/advanced/controlled-document.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details open><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html" aria-current="page">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#protocol" data-level="2">Follow a proposal through the owner</a><a href="#projection" data-level="2">Keep raw offsets across CRLF</a><a href="#atomic" data-level="2">Acknowledge and install atomically</a><a href="#conflict" data-level="2">Handle races and composition</a><a href="#large-file" data-level="2">Reproduce the two-view case</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Advanced</b></div>
+<article>
+<h1>Controlled Documents</h1>
+<p>Let the application own the document. The widget displays a bounded projection and proposes edits. This matters when two views share 100,000 lines but disagree on the visible page, caret and IME state. Enable <code>ui-editing</code> for all the editing types in <code>meneau::prelude</code>.</p>
+<h2 id="protocol">Follow a proposal through the owner<a class="permalink" href="#protocol" aria-label="Link · Follow a proposal through the owner">#</a></h2>
+<p>One <code>DocumentKey</code> identifies the store. Allocate a different <code>ViewKey</code> for each mount, including a reused tab. Subscribe to <code>TextAreaEvent::EditRequested</code> on the model and retain the subscription. Return the original single-use <code>EditTicket</code> to the originating area.</p>
+<figure><figcaption>text<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code>Document + revision + undo/redo
+            |
+TextSnapshot + ProjectionSpec
+            |
+ControlledTextArea::new
+            | input / IME commit
+PendingEdit { request: EditRequest, ticket: EditTicket }
+            |
+   validate + apply at owner
+         /           \
+    accepted        rejected
+        |               |
+resolve_and_update   resolve(Rejected)
+        |
+update other views
+        |
+resync if revisions were coalesced</code></pre></figure>
+<h2 id="projection">Keep raw offsets across CRLF<a class="permalink" href="#projection" aria-label="Link · Keep raw offsets across CRLF">#</a></h2>
+<p><code>ProjectionSpec::lines</code> is a zero-based half-open range. <code>TextSnapshot::read_lines</code> returns the absolute UTF-8 start byte and contiguous raw lines with internal separators, omitting the separator after the last requested row. Count a final empty line. Both selection endpoints are absolute raw UTF-8 byte offsets.</p>
+<p>For <code>a</code> followed by CRLF and <code>中</code>, the second line starts at byte 3 and ends at byte 6. In the normalized full projection, local UTF-16 position 2 maps to raw byte 3. Use <code>utf16_to_document</code> for this conversion. Reject ranges inside a scalar or CRLF pair. Keep the selection inside the published projection and on valid grapheme boundaries.</p>
+<h2 id="atomic">Acknowledge and install atomically<a class="permalink" href="#atomic" aria-label="Link · Acknowledge and install atomically">#</a></h2>
+<p>Try a single-line owner with defaults disabled and only <code>ui-editing</code>. This independent example accepts a known replacement, checks the live revision, publishes a new snapshot and verifies the displayed text. A real owner should branch on each intent and enforce writability and liveness before committing.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> std::{cell::<span class="tok-type">RefCell</span>, ops::<span class="tok-type">Range</span>, rc::<span class="tok-type">Rc</span>};
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Line</span>(<span class="tok-type">u64</span>, <span class="tok-type">String</span>);
+
+<span class="tok-keyword">impl</span> <span class="tok-type">TextSnapshot</span> <span class="tok-keyword">for</span> <span class="tok-type">Line</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">document_key</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">DocumentKey</span> { <span class="tok-type">DocumentKey</span>(<span class="tok-number">1</span>) }
+    <span class="tok-keyword">fn</span> <span class="tok-call">revision</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">u64</span> { <span class="tok-keyword">self</span>.<span class="tok-number">0</span> }
+    <span class="tok-keyword">fn</span> <span class="tok-call">line_count</span>(&amp;<span class="tok-keyword">self</span>) -&gt; <span class="tok-type">usize</span> { <span class="tok-number">1</span> }
+    <span class="tok-keyword">fn</span> <span class="tok-call">read_lines</span>(&amp;<span class="tok-keyword">self</span>, lines: <span class="tok-type">Range</span>&lt;<span class="tok-type">usize</span>&gt;) -&gt; <span class="tok-type">Option</span>&lt;(<span class="tok-type">usize</span>, <span class="tok-type">String</span>)&gt; {
+        (lines == (<span class="tok-number">0</span>..<span class="tok-number">1</span>)).<span class="tok-call">then</span>(|| (<span class="tok-number">0</span>, <span class="tok-keyword">self</span>.<span class="tok-number">1</span>.<span class="tok-call">clone</span>()))
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> app = <span class="tok-type">AppContext</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> doc = <span class="tok-type">Line</span>(<span class="tok-number">7</span>, <span class="tok-string">&quot;abc&quot;</span>.<span class="tok-call">into</span>());
+    <span class="tok-keyword">let</span> spec = <span class="tok-type">ProjectionSpec</span> {
+        view: <span class="tok-type">ViewKey</span>(<span class="tok-number">2</span>), lines: <span class="tok-number">0</span>..<span class="tok-number">1</span>, selection: <span class="tok-type">TextSelection</span>::<span class="tok-call">caret</span>(<span class="tok-number">3</span>),
+    };
+    <span class="tok-keyword">let</span> area = <span class="tok-type">ControlledTextArea</span>::<span class="tok-call">new</span>(&amp;doc, spec.<span class="tok-call">clone</span>(), &amp;<span class="tok-keyword">mut</span> app).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> inbox = <span class="tok-type">Rc</span>::<span class="tok-call">new</span>(<span class="tok-type">RefCell</span>::<span class="tok-call">new</span>(<span class="tok-type">None</span>));
+    <span class="tok-keyword">let</span> sink = inbox.<span class="tok-call">clone</span>();
+    <span class="tok-keyword">let</span> _sub = app.<span class="tok-call">subscribe</span>(area.<span class="tok-call">model</span>(), <span class="tok-keyword">move</span> |event: &amp;<span class="tok-type">TextAreaEvent</span>, _| {
+        <span class="tok-keyword">if</span> <span class="tok-keyword">let</span> <span class="tok-type">TextAreaEvent</span>::<span class="tok-type">EditRequested</span>(edit) = event {
+            *sink.<span class="tok-call">borrow_mut</span>() = <span class="tok-type">Some</span>(edit.<span class="tok-call">clone</span>());
+        }
+    }).<span class="tok-call">unwrap</span>();
+
+    area.<span class="tok-call">replace</span>(<span class="tok-number">2</span>..<span class="tok-number">3</span>, <span class="tok-string">&quot;d&quot;</span>, &amp;<span class="tok-keyword">mut</span> app).<span class="tok-call">unwrap</span>();
+    app.<span class="tok-call">flush_effects</span>();
+    <span class="tok-keyword">let</span> edit = inbox.<span class="tok-call">borrow_mut</span>().<span class="tok-call">take</span>().<span class="tok-call">unwrap</span>();
+    edit.request.<span class="tok-call">validate</span>(doc.<span class="tok-call">document_key</span>(), spec.view, doc.<span class="tok-number">0</span>, &amp;doc.<span class="tok-number">1</span>).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> <span class="tok-type">EditIntent</span>::<span class="tok-type">ReplaceRange</span> { range, text } = edit.request.intent <span class="tok-keyword">else</span> {
+        <span class="tok-call">panic!</span>(<span class="tok-string">&quot;expected replacement&quot;</span>)
+    };
+    doc.<span class="tok-number">1</span>.<span class="tok-call">replace_range</span>(range, text.<span class="tok-call">as_str</span>());
+    doc.<span class="tok-number">0</span> += <span class="tok-number">1</span>;
+    area.<span class="tok-call">resolve_and_update</span>(edit.ticket, &amp;doc, spec, &amp;<span class="tok-keyword">mut</span> app).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(area.<span class="tok-call">model</span>().<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">text</span>(), <span class="tok-string">&quot;abd&quot;</span>);
+}</code></pre></figure>
+<p>If projection validation fails, fix the projection and retry publication with the same pending ticket. Avoid applying the patch twice. For a refused operation, call <code>resolve</code> with <code>EditOutcome::Rejected</code> and the reason. Never apply a stale range to a newer revision.</p>
+<h2 id="conflict">Handle races and composition<a class="permalink" href="#conflict" aria-label="Link · Handle races and composition">#</a></h2>
+<ol>
+<li>A separate <code>resolve</code> with <code>EditOutcome::Applied</code> blocks new proposals until <code>update</code> publishes the promised revision and selection. Prefer <code>resolve_and_update</code> when the snapshot is ready.</li>
+<li>Rebase the other view’s selection and call <code>update</code>. If the owner skipped an acknowledged revision, <code>resync</code> can supersede its selection only with a newer revision. Identity and monotonicity checks still apply.</li>
+<li>Keep IME preedit transient. An empty preedit can precede the final commit. If the underlying revision changed, handle rejection and refresh the projection. Commit text once, through the same validation as a keyboard edit.</li>
+</ol>
+<h2 id="large-file">Reproduce the two-view case<a class="permalink" href="#large-file" aria-label="Link · Reproduce the two-view case">#</a></h2>
+<p>Run this at the workspace root. The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/controlled_document.rs">100,000-line example</a> pages 256 lines at a time, stores inverse patches for undo and redo and uses separate resolution and publication. Compare the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/tests/controlled_document.rs">protocol checks</a> for repeated or out-of-order replies.</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code>cargo run --locked -p meneau --example controlled_document -- --verify-json</code></pre></figure>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/advanced/controlled-document.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../advanced/extensions.html" rel="prev"><small>← Previous</small>Custom Graphics</a><a href="../advanced/theme-i18n.html" rel="next"><small>Next →</small>Themes and Localization</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#protocol" data-level="2">Follow a proposal through the owner</a><a href="#projection" data-level="2">Keep raw offsets across CRLF</a><a href="#atomic" data-level="2">Acknowledge and install atomically</a><a href="#conflict" data-level="2">Handle races and composition</a><a href="#large-file" data-level="2">Reproduce the two-view case</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

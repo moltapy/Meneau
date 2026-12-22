@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无窗口测试与 HTML Diff · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html" aria-current="true">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/advanced/testing.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details open><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html" aria-current="page">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#software" data-level="2">采样 CPU 帧</a><a href="#session" data-level="2">在 TestSession 中控制时间</a><a href="#diff" data-level="2">区分图像与语义变化</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>进阶</b></div>
+<article>
+<h1>无窗口测试与 HTML Diff</h1>
+<p>选能覆盖目标行为的最小测试边界。验证一个颜色时，绘制核心场景并采样像素。验证带操作、定时器或无障碍信息的视图时，挂载测试会话并比较已提交帧。</p>
+<h2 id="software">采样 CPU 帧<a class="permalink" href="#software" aria-label="链接 · 采样 CPU 帧">#</a></h2>
+<p>关闭默认项，开启 <code>software</code>，从 <code>meneau::render</code> 导入 <code>CpuRenderer</code>。<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-render/src/software/mod.rs">软件后端</a>每次绘制完整帧，直接根据 <code>Scene</code> 返回未预乘的像素。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::{prelude::*, render::<span class="tok-type">CpuRenderer</span>};
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> scene = <span class="tok-type">Scene</span>::<span class="tok-call">new</span>();
+    scene.<span class="tok-call">push</span>(<span class="tok-type">SceneCommand</span>::<span class="tok-type">FillRect</span> {
+        rect: <span class="tok-type">Rect</span>::<span class="tok-call">new</span>(<span class="tok-number">0</span>., <span class="tok-number">0</span>., <span class="tok-number">8</span>., <span class="tok-number">8</span>.),
+        color: <span class="tok-type">Color</span>::<span class="tok-type">BLACK</span>,
+        radius: [<span class="tok-number">0</span>.; <span class="tok-number">2</span>],
+    });
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> renderer = <span class="tok-type">CpuRenderer</span>::<span class="tok-call">new</span>(<span class="tok-number">8</span>, <span class="tok-number">8</span>).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> image = renderer.<span class="tok-call">render</span>(&amp;scene, &amp;<span class="tok-keyword">mut</span> <span class="tok-type">CosmicTextEngine</span>::<span class="tok-call">new</span>()).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(image.<span class="tok-call">pixel</span>(<span class="tok-number">4</span>, <span class="tok-number">4</span>), <span class="tok-type">Some</span>([<span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">0</span>, <span class="tok-number">255</span>]));
+}</code></pre></figure>
+<h2 id="session">在 TestSession 中控制时间<a class="permalink" href="#session" aria-label="链接 · 在 TestSession 中控制时间">#</a></h2>
+<p>本程序只需开启 <code>ui-testing</code>。<code>TestSession::new</code> 创建虚拟时钟，<code>mount</code> 提交初始帧。需要用共享存储构造根实体时改用 <code>open_view</code>。这里要验证的约束是时间前进后静态面板保持原样。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::{prelude::*, testing::<span class="tok-type">TestSession</span>};
+<span class="tok-keyword">use</span> std::time::<span class="tok-type">Duration</span>;
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Panel</span>;
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Panel</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, _: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">bg</span>(<span class="tok-type">Color</span>::<span class="tok-type">BLACK</span>).<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), <span class="tok-type">Box</span>&lt;<span class="tok-keyword">dyn</span> std::error::<span class="tok-type">Error</span>&gt;&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> session = <span class="tok-type">TestSession</span>::<span class="tok-call">new</span>()?;
+    <span class="tok-keyword">let</span> id = session.<span class="tok-call">mount</span>(<span class="tok-type">Panel</span>)?;
+    session.<span class="tok-call">assert_frame_report</span>(id, |frame| frame.views_rebuilt &gt; <span class="tok-number">0</span>)?;
+    <span class="tok-keyword">let</span> before = session.<span class="tok-call">snapshot</span>(id)?;
+    session.<span class="tok-call">advance</span>(<span class="tok-type">Duration</span>::<span class="tok-call">from_secs</span>(<span class="tok-number">1</span>));
+    session.<span class="tok-call">pump</span>(id)?;
+    session.<span class="tok-call">run_until_idle</span>(<span class="tok-number">16</span>)?;
+    session.<span class="tok-call">assert_snapshot</span>(id, <span class="tok-string">&quot;still-panel&quot;</span>, &amp;before)?;
+    <span class="tok-call">assert_eq!</span>(session.<span class="tok-call">screenshot_png</span>(id)?.<span class="tok-call">as_slice</span>(), before.<span class="tok-call">png</span>());
+    <span class="tok-type">Ok</span>(())
+}</code></pre></figure>
+<p><code>advance</code> 推进时钟，无需休眠。<code>pump</code> 请求呈现。<code>run_until_idle</code> 在步数上限内执行就绪任务，不会推进时间或完成后台工作。通过 <code>pending_background</code> 和 <code>complete_background(index)</code> 显式选择完成顺序，复现响应晚到。</p>
+<h2 id="diff">区分图像与语义变化<a class="permalink" href="#diff" aria-label="链接 · 区分图像与语义变化">#</a></h2>
+<p><code>snapshot</code> 读取最近一次呈现。<code>assert_visual_snapshot</code> 检查像素、尺寸和字体身份。<code>assert_semantic_snapshot</code> 单独检查语义。<code>assert_snapshot</code> 同时检查两者。比较失败后默认在 <code>target/meneau-reports</code> 下查找报告。</p>
+<p>对照<a href="../../../assets/reports/pixel-only.html">仅像素差异报告</a>和<a href="../../../assets/reports/semantic-only.html">仅语义差异报告</a>。即使截图不变，按钮的无障碍名称也可能已经改变。测试<a href="../cookbook/paint-only.html">增量工作量</a>时，请在下次呈现前调用 <code>assert_frame_report</code>。</p>
+<aside class="alert warning"><strong>注意</strong><p>默认字形掩码便于重复比较。验证排版时通过 <code>TestOptions::fonts</code> 提供固定字体字节。平台输入法和 GPU 呈现仍需单独验证。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/advanced/testing.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../advanced/devtools.html" rel="prev"><small>← 上一篇</small>增量透视与排障</a><a href="../advanced/automation.html" rel="next"><small>下一篇 →</small>自动化协议</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#software" data-level="2">采样 CPU 帧</a><a href="#session" data-level="2">在 TestSession 中控制时间</a><a href="#diff" data-level="2">区分图像与语义变化</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,36 @@
+[package]
+name = "meneau-text"
+description = "Text shaping, glyph layout and line geometry for Meneau editors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/meneau-text"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[features]
+default = []
+# The editing state: selection, composition, undo history, and text diffs.
+editing = []
+
+[dependencies]
+tracing.workspace = true
+cosmic-text.workspace = true
+fontdb.workspace = true
+meneau-config.workspace = true
+meneau-core.workspace = true
+swash.workspace = true
+thiserror.workspace = true
+unicode-script.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+parking_lot.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

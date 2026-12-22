@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes and Localization · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html" aria-current="true">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/advanced/theme-i18n.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details open><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html" aria-current="page">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#tokens" data-level="2">Scope a theme override to a component</a><a href="#fallback" data-level="2">Resolve a missing translation</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Advanced</b></div>
+<article>
+<h1>Themes and Localization</h1>
+<p>Use stable names for both color roles and message keys. The counter asks for a border and a title. A theme decides the color and a catalog decides the words. Neither needs to know the current count.</p>
+<h2 id="tokens">Scope a theme override to a component<a class="permalink" href="#tokens" aria-label="Link · Scope a theme override to a component">#</a></h2>
+<p>Enable <code>theme-config</code>, included by default. Start with the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/assets/reload-theme.toml">sample theme</a>. A component patch overrides only named tokens. Resolve the component by its exact name when building the view.</p>
+<figure><figcaption>toml<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-key">mode</span> = <span class="tok-string">&quot;dark&quot;</span>
+
+<span class="tok-key">[components.counter]</span>
+<span class="tok-key">border</span> = <span class="tok-string">&quot;#6983b7&quot;</span></code></pre></figure>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> config = <span class="tok-type">ThemeConfig</span>::<span class="tok-call">from_toml</span>(<span class="tok-string">r##&quot;
+mode = &quot;dark&quot;
+[components.counter]
+border = &quot;#6983b7&quot;
+&quot;##</span>).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> theme = config.<span class="tok-call">component_theme_checked</span>(<span class="tok-type">SystemColorScheme</span>::<span class="tok-type">Dark</span>, <span class="tok-string">&quot;counter&quot;</span>).<span class="tok-call">unwrap</span>();
+    <span class="tok-call">assert_eq!</span>(theme.border, <span class="tok-type">Color</span>::<span class="tok-call">rgb</span>(<span class="tok-number">105</span>, <span class="tok-number">131</span>, <span class="tok-number">183</span>));
+
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> messages = <span class="tok-type">Localizer</span>::<span class="tok-call">new</span>();
+    messages.<span class="tok-call">add_catalog</span>(<span class="tok-type">Catalog</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;en&quot;</span>)).<span class="tok-call">unwrap</span>().<span class="tok-call">set</span>(<span class="tok-string">&quot;title&quot;</span>, <span class="tok-string">&quot;Count&quot;</span>);
+    messages.<span class="tok-call">set_locale</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;zh-CN&quot;</span>).<span class="tok-call">unwrap</span>());
+    messages.<span class="tok-call">set_fallback</span>(<span class="tok-type">Locale</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;en&quot;</span>).<span class="tok-call">unwrap</span>());
+    <span class="tok-call">assert_eq!</span>(messages.<span class="tok-call">get</span>(<span class="tok-string">&quot;title&quot;</span>, &amp;[]).<span class="tok-call">as_deref</span>(), <span class="tok-type">Some</span>(<span class="tok-string">&quot;Count&quot;</span>));
+}</code></pre></figure>
+<p><code>ThemeConfig::from_toml</code> validates the configuration. For interactive edits use <code>ThemePatch::apply_checked</code> and retain the previous palette if validation fails. Check the role pair and mode in the diagnostic before changing the base palette. See <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-theme/src/config.rs">theme configuration</a>.</p>
+<h2 id="fallback">Resolve a missing translation<a class="permalink" href="#fallback" aria-label="Link · Resolve a missing translation">#</a></h2>
+<p><code>Catalog</code>, <code>Locale</code> and <code>Localizer</code> also work without defaults. Lookups try the active locale and its parents, then the configured fallback chain. <code>get_plural</code> uses the plural rule of the catalog supplying the message. With multiple catalogs, explicitly select a language. A missing message yields <code>None</code>, so provide a readable final label.</p>
+<aside class="alert tip"><strong>Tip</strong><p>Switch locales in a narrow window. Check wrapping, clipping and direction. For a core element tree, pass <code>localizer.direction()</code> to the root’s <code>direction</code> builder. Try the <a href="../cookbook/language-switching.html">live switch recipe</a>.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/advanced/theme-i18n.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../advanced/controlled-document.html" rel="prev"><small>← Previous</small>Controlled Documents</a><a href="../advanced/devtools.html" rel="next"><small>Next →</small>Incremental Inspector</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#tokens" data-level="2">Scope a theme override to a component</a><a href="#fallback" data-level="2">Resolve a missing translation</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

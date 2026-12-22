@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资产与 WGSL 热重载 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html" aria-current="true">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/advanced/asset-reload.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details open><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html" aria-current="page">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#watch" data-level="2">观察稳定的文件内容</a><a href="#apply" data-level="2">逐个发布资源</a><a href="#recovery" data-level="2">设备变化后恢复</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>进阶</b></div>
+<article>
+<h1>资产与 WGSL 热重载</h1>
+<p>把每次文件变化当作候选版本。校验通过前继续显示最近的有效版本。计数、选区和撤销历史保存在模型中，避免更新主题时替换业务状态。</p>
+<h2 id="watch">观察稳定的文件内容<a class="permalink" href="#watch" aria-label="链接 · 观察稳定的文件内容">#</a></h2>
+<p>在桌面默认 Feature 上添加 <code>asset-reload</code>。把<a href="theme-i18n.html">主题样例</a>保存为工作目录下的 <code>theme.toml</code>。这个同步探针采集两次相同内容，应用候选版本并打印已安装的修订或诊断。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::assets::{<span class="tok-type">AssetKind</span>, <span class="tok-type">AssetRegistry</span>, <span class="tok-type">AssetWatcher</span>, <span class="tok-type">ReloadOutcome</span>};
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), <span class="tok-type">Box</span>&lt;<span class="tok-keyword">dyn</span> std::error::<span class="tok-type">Error</span>&gt;&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> files = <span class="tok-type">AssetWatcher</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">let</span> id = files.<span class="tok-call">watch</span>(<span class="tok-type">AssetKind</span>::<span class="tok-type">Theme</span>, <span class="tok-string">&quot;theme.toml&quot;</span>);
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> registry = <span class="tok-type">AssetRegistry</span>::<span class="tok-call">new</span>();
+    <span class="tok-keyword">for</span> _ <span class="tok-keyword">in</span> <span class="tok-number">0</span>..<span class="tok-number">2</span> {
+        <span class="tok-keyword">for</span> change <span class="tok-keyword">in</span> files.<span class="tok-call">poll_now</span>()? {
+            <span class="tok-keyword">match</span> registry.<span class="tok-call">apply</span>(change) {
+                <span class="tok-type">ReloadOutcome</span>::<span class="tok-type">Applied</span> { revision, .. } =&gt; <span class="tok-call">println!</span>(<span class="tok-string">&quot;{revision:?}&quot;</span>),
+                <span class="tok-type">ReloadOutcome</span>::<span class="tok-type">Rejected</span> { .. } =&gt; <span class="tok-call">eprintln!</span>(<span class="tok-string">&quot;{:?}&quot;</span>, registry.<span class="tok-call">diagnostic</span>(id)),
+                _ =&gt; {}
+            }
+        }
+    }
+    <span class="tok-type">Ok</span>(())
+}</code></pre></figure>
+<h2 id="apply">逐个发布资源<a class="permalink" href="#apply" aria-label="链接 · 逐个发布资源">#</a></h2>
+<p>持续更新时保留 <code>AssetWatcher::start</code> 返回的句柄，在界面线程调用 <code>drain</code>。收到 <code>ReloadOutcome::Applied</code> 后，按 ID 取出资源并更新对应的应用全局值或信号。<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/asset_reload.rs">桌面示例</a>演示了全部四种输入。</p>
+<figure><figcaption>bash<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code>cargo run --locked -p meneau --example asset_reload --features asset-reload</code></pre></figure>
+<ul>
+<li><code>Theme</code> 安装前校验对比度。成功后解析组件覆盖。</li>
+<li><code>Keymap</code> 需要用 <code>register_action</code> 登记已知操作。显示快捷键提示前先排除前缀冲突。</li>
+<li><code>Catalog</code> 校验语言标签与消息。读取已安装的本地化对象来更新翻译标签。</li>
+<li><code>Wgsl</code> 需要 GPU 后端。模块通过解析后仍可能在创建管线时失败。检查诊断并保留旧着色器。</li>
+</ul>
+<h2 id="recovery">设备变化后恢复<a class="permalink" href="#recovery" aria-label="链接 · 设备变化后恢复">#</a></h2>
+<p>将 <code>on_shader_device</code> 事件转交 <code>AssetRegistry::set_device</code>。暂停时注册表保留源码，但渲染可能失败。恢复时先重建已安装的着色器，保持修订不变，再重试待处理候选。逐个记录返回的诊断。只有新安装成功才推进修订。</p>
+<aside class="alert warning"><strong>注意</strong><p>一次成功交换只覆盖一项注册。不同文件可以处于不同修订。先保存有效内容，再试错误 TOML，修正后确认计数仍在。另见 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/assets/registry.rs">registry.rs</a>。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/advanced/asset-reload.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../advanced/automation.html" rel="prev"><small>← 上一篇</small>自动化协议</a><a href="../api/crates.html" rel="next"><small>下一篇 →</small>九个 crate 分层地图</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#watch" data-level="2">观察稳定的文件内容</a><a href="#apply" data-level="2">逐个发布资源</a><a href="#recovery" data-level="2">设备变化后恢复</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>

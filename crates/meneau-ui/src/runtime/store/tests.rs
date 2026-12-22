@@ -1,0 +1,339 @@
+//! Unit tests for the generational entity/signal store.
+
+use super::*;
+use std::cell::Cell;
+use std::rc::Rc;
+
+struct Counter {
+    value: i32,
+}
+
+struct CounterChanged(i32);
+impl EventEmitter<CounterChanged> for Counter {}
+
+struct Mirror {
+    observed: i32,
+    emitted: i32,
+}
+
+#[test]
+fn g08_foreign_handles_are_inert_even_at_identical_coordinates() {
+    let (mut a, mut b) = (AppContext::new(), AppContext::new());
+    let x = a.new_entity(|_| Counter { value: 1 });
+    let y = b.new_entity(|_| Counter { value: 2 });
+    let s = a.signal(10);
+    let t = b.signal(20);
+    let memo = a.memo(|_| 5);
+    let local = b.memo(|_| 6);
+    assert_eq!((x.id.index, x.id.generation), (y.id.index, y.id.generation));
+    assert_ne!(x, y);
+    assert_ne!(s.id.raw_key(), t.id.raw_key());
+    assert_ne!(a.app_id().0, 0);
+    b.clear_frame_dirty();
+    assert!(x.read(&b).is_none());
+    assert!(x.update(&mut b, |_, _| panic!()).is_none());
+    assert!(x.downgrade().upgrade(&b).is_none());
+    assert!(x.downgrade().upgrade(&a).is_some());
+    assert!(s.downgrade().upgrade(&b).is_none());
+    assert!(s.downgrade().upgrade(&a).is_some());
+    let (_, reads) = b.track_reads(|cx| {
+        assert_eq!(s.get(cx), None);
+        assert_eq!(s.peek(cx), None);
+        assert_eq!(memo.get(cx), None);
+    });
+    assert!(reads.is_empty());
+    assert!(!s.set(3, &mut b));
+    assert!(!s.update(&mut b, |_| panic!()));
+    assert!(b.subscribe(&x, |_: &CounterChanged, _| panic!()).is_none());
+    y.update(&mut b, |_, cx| {
+        assert!(cx.observe(&x, |_, _, _| panic!()).is_none());
+        assert!(
+            cx.subscribe(&x, |_, _, _: &CounterChanged, _| panic!())
+                .is_none()
+        );
+    });
+    b.register_view_signal_deps(x.id(), HashSet::from([t.id()]));
+    b.register_view_signal_deps(y.id(), HashSet::from([s.id()]));
+    assert!(b.graph.consumers.is_empty() && b.graph.sources.is_empty());
+    assert!(!b.needs_redraw());
+    assert_eq!(y.read(&b).unwrap().value, 2);
+    assert_eq!(t.get(&b), Some(20));
+    assert_eq!(local.get(&b), Some(6));
+    assert_eq!(b.live_subscription_count(), 0);
+    let old = y.id();
+    let weak = y.downgrade();
+    drop(y);
+    b.flush_effects();
+    let z = b.new_entity(|_| Counter { value: 3 });
+    assert_eq!(old.index, z.id.index);
+    assert_ne!(old.generation, z.id.generation);
+    assert!(weak.upgrade(&b).is_none());
+    assert!(b.read_slot::<Counter>(old).is_none());
+    drop((x, s, t, memo, local, z));
+    a.flush_effects();
+    b.flush_effects();
+    assert_eq!((a.live_slot_count(), b.live_slot_count()), (0, 0));
+}
+
+#[test]
+fn g08_unwind_restores_leases_and_nested_reads() {
+    let mut app = AppContext::new();
+    let e = app.new_entity(|_| 1);
+    let s = app.signal(2);
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        app.track_reads_mut(|cx| {
+            e.update(cx, |_, cx| {
+                cx.track_reads(|cx| {
+                    s.get(cx);
+                    panic!("nested")
+                })
+            })
+        });
+    }));
+    assert!(result.is_err());
+    assert!(app.tracked_reads.borrow().is_empty());
+    assert_eq!(app.lease_depth.get(), 0);
+    assert_eq!(e.update(&mut app, |x, _| *x + 1), Some(2));
+    drop((e, s));
+    app.flush_effects();
+    assert_eq!(app.live_slot_count(), 0);
+}
+
+#[test]
+fn g08_drop_releases_listener_captures_and_cascades_in_one_flush() {
+    let mut app = AppContext::new();
+    let source = app.new_entity(|_| Counter { value: 0 });
+    let child = app.signal(42);
+    let memo = app.memo(move |cx| child.get(cx).unwrap_or_default());
+    let output = memo.signal().id();
+    let sub = app
+        .subscribe(&source, move |_: &CounterChanged, cx| {
+            memo.get(cx);
+        })
+        .unwrap();
+    assert_eq!(sub.source(), source.id());
+    let second = app.subscribe(&source, |_: &CounterChanged, _| {}).unwrap();
+    assert!(sub != second);
+    drop(second);
+    assert_eq!(app.live_slot_count(), 3);
+    drop(sub);
+    app.flush_effects();
+    assert!(!app.is_live(output));
+    assert_eq!(app.live_subscription_count(), 0);
+    assert_eq!(app.live_slot_count(), 1);
+    std::thread::spawn(move || drop(source)).join().unwrap();
+    app.flush_effects();
+    assert_eq!(app.live_slot_count(), 0);
+}
+
+#[test]
+fn strong_entity_gc_and_cross_entity_update() {
+    let mut cx = AppContext::new();
+    let a = cx.new_entity(|_| Counter { value: 1 });
+    let b = cx.new_entity(|_| Counter { value: 10 });
+    let weak_b = b.downgrade();
+
+    // Cross-entity update inside `a.update` works with zero borrow conflicts.
+    a.update(&mut cx, |a_state, cx| {
+        let b_val = b.read(cx).map(|s| s.value).unwrap_or(0);
+        a_state.value += b_val;
+        b.update(cx.app(), |b_state, _| b_state.value = 99);
+    });
+    assert_eq!(a.read(&cx).map(|s| s.value), Some(11));
+    assert_eq!(b.read(&cx).map(|s| s.value), Some(99));
+
+    drop(b);
+    cx.collect_garbage();
+    assert!(weak_b.upgrade(&cx).is_none());
+    assert_eq!(cx.live_slot_count(), 1);
+}
+
+#[test]
+fn observe_and_subscribe_deliver_notifications_and_events() {
+    let mut cx = AppContext::new();
+    let counter = cx.new_entity(|_| Counter { value: 0 });
+    let mirror = cx.new_entity(|cx| {
+        cx.observe(&counter, |m: &mut Mirror, c, _| {
+            m.observed += 1;
+            let _ = c;
+        })
+        .unwrap()
+        .detach();
+        cx.subscribe(&counter, |m: &mut Mirror, _c, ev: &CounterChanged, _| {
+            m.emitted = ev.0;
+        })
+        .unwrap()
+        .detach();
+        Mirror {
+            observed: 0,
+            emitted: 0,
+        }
+    });
+
+    counter.update(&mut cx, |c, cx| {
+        c.value = 42;
+        cx.notify();
+        cx.emit(CounterChanged(42));
+    });
+
+    assert_eq!(
+        mirror.read(&cx).map(|m| (m.observed, m.emitted)),
+        Some((1, 42))
+    );
+}
+
+#[test]
+fn collected_view_is_not_redirtied_by_signals_it_read() {
+    let mut cx = AppContext::new();
+    let signal = cx.signal(1_i32);
+    let view = cx.new_entity(|_| Counter { value: 0 });
+    let view_id = view.id();
+    cx.register_view_signal_deps(view_id, HashSet::from([signal.id()]));
+
+    drop(view);
+    cx.collect_garbage();
+    cx.clear_frame_dirty();
+
+    assert!(signal.set(2, &mut cx));
+    assert!(
+        !cx.dirty_views().contains(&view_id),
+        "a collected view must not be dirtied by a signal it used to read"
+    );
+}
+
+#[test]
+fn re_registering_view_dependencies_unlinks_stale_signals() {
+    let mut cx = AppContext::new();
+    let used = cx.signal(1_i32);
+    let dropped = cx.signal(2_i32);
+    let view = cx.new_entity(|_| Counter { value: 0 });
+    let view_id = view.id();
+
+    cx.register_view_signal_deps(view_id, HashSet::from([used.id(), dropped.id()]));
+    cx.register_view_signal_deps(view_id, HashSet::from([used.id()]));
+    cx.clear_frame_dirty();
+
+    assert!(dropped.set(3, &mut cx));
+    assert!(
+        !cx.dirty_views().contains(&view_id),
+        "the view stopped reading this signal, so it must not be dirtied"
+    );
+
+    assert!(used.set(4, &mut cx));
+    assert!(
+        cx.dirty_views().contains(&view_id),
+        "a signal the view still reads must dirty it"
+    );
+}
+
+#[test]
+fn memo_stops_recomputing_a_dependency_it_no_longer_reads() {
+    let mut cx = AppContext::new();
+    let flag = cx.signal(true);
+    let left = cx.signal(1_i32);
+    let right = cx.signal(100_i32);
+    let runs = Rc::new(Cell::new(0usize));
+
+    let (flag_in, left_in, right_in, runs_in) =
+        (flag.clone(), left.clone(), right.clone(), Rc::clone(&runs));
+    let memo = cx.memo(move |cx| {
+        runs_in.set(runs_in.get() + 1);
+        if flag_in.get(cx).unwrap_or(false) {
+            left_in.get(cx).unwrap_or(0)
+        } else {
+            right_in.get(cx).unwrap_or(0)
+        }
+    });
+
+    assert_eq!(runs.get(), 1);
+    assert_eq!(memo.get(&cx), Some(1));
+
+    // Switch branches: the memo now reads only `right`.
+    assert!(flag.set(false, &mut cx));
+    assert_eq!(memo.get(&cx), Some(100));
+    let after_switch = runs.get();
+
+    assert!(left.set(2, &mut cx));
+    assert_eq!(
+        runs.get(),
+        after_switch,
+        "a memo must not recompute for a dependency its last evaluation dropped"
+    );
+
+    assert!(right.set(101, &mut cx));
+    assert_eq!(runs.get(), after_switch + 1);
+    assert_eq!(memo.get(&cx), Some(101));
+}
+
+struct Watcher {
+    hits: usize,
+    chain: usize,
+}
+
+#[test]
+fn observer_notifying_its_source_reentrantly_is_delivered_later() {
+    let mut cx = AppContext::new();
+    let source = cx.new_entity(|_| Counter { value: 0 });
+    let watcher = cx.new_entity(|ecx| {
+        ecx.observe(
+            &source,
+            move |state: &mut Watcher,
+                  src: Entity<Counter>,
+                  cx: &mut EntityContext<'_, Watcher>| {
+                state.hits += 1;
+                if state.chain > 0 {
+                    state.chain -= 1;
+                    src.update(cx.app(), |_counter, cx| cx.notify());
+                }
+            },
+        )
+        .unwrap()
+        .detach();
+        Watcher { hits: 0, chain: 1 }
+    });
+    source.update(&mut cx, |_counter, cx| cx.notify());
+    assert_eq!(
+        watcher.read(&cx).map(|w| w.hits),
+        Some(2),
+        "a notify issued from inside an observer must be delivered after the round"
+    );
+    assert_eq!(watcher.read(&cx).map(|w| w.chain), Some(0));
+}
+
+#[test]
+fn g18_frame_swap_preserves_mid_frame_changes() {
+    let mut app = AppContext::new();
+    let first = app.signal(0u32);
+    let second = app.signal(0u32);
+    first.set(1, &mut app);
+    app.clear_frame_dirty();
+    second.set(2, &mut app);
+    assert_eq!(app.frame_signals, HashSet::from([first.id()]));
+    assert_eq!(app.dirty_signals, HashSet::from([second.id()]));
+    assert!(app.needs_redraw());
+    app.clear_frame_dirty();
+    assert_eq!(app.frame_signals, HashSet::from([second.id()]));
+    assert!(!app.needs_redraw());
+}
+#[test]
+fn signal_short_circuits_equal_writes_and_drives_memo() {
+    let mut cx = AppContext::new();
+    let count = cx.signal(2_i32);
+    let c_for_memo = count.clone();
+    let doubled = cx.memo(move |cx| c_for_memo.get(cx).unwrap_or(0) * 2);
+
+    assert_eq!(doubled.get(&cx), Some(4));
+    cx.clear_frame_dirty();
+
+    // Writing the exact same value must NOT dirty anything.
+    assert!(!count.set(2, &mut cx));
+    assert!(!cx.needs_redraw());
+    assert!(cx.dirty_signals().is_empty());
+
+    // Writing a new value updates the memo automatically.
+    assert!(count.set(5, &mut cx));
+    assert_eq!(doubled.get(&cx), Some(10));
+    assert!(cx.needs_redraw());
+    assert!(cx.dirty_signals().contains(&count.id()));
+    assert!(cx.dirty_signals().contains(&doubled.signal().id()));
+}

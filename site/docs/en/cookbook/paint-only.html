@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnosing Paint-Only Fallbacks · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html" aria-current="true">Cookbook</a></nav>
+<button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../zh-CN/cookbook/paint-only.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+<button id="theme-toggle" aria-label="Change theme"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="Documentation"><a href="../index.html">Documentation</a><details><summary>Guide</summary><a href="../guide/why-meneau.html">Why Meneau</a><a href="../guide/getting-started.html">Getting Started</a><a href="../guide/views.html">Views and Composition</a><a href="../guide/reactivity.html">Reactivity and Transactions</a><a href="../guide/layout.html">Layout and Styling</a><a href="../guide/input.html">Input and Commands</a><a href="../guide/windows-tasks.html">Windows and Tasks</a></details>
+<details><summary>Components</summary><a href="../components/basic.html">Basic Controls</a><a href="../components/text.html">Text and Editing</a><a href="../components/containers.html">Containers and Virtualization</a><a href="../components/navigation.html">Navigation and Overlays</a></details>
+<details><summary>Advanced</summary><a href="../advanced/extensions.html">Custom Graphics</a><a href="../advanced/controlled-document.html">Controlled Documents</a><a href="../advanced/theme-i18n.html">Themes and Localization</a><a href="../advanced/devtools.html">Incremental Inspector</a><a href="../advanced/testing.html">Headless Testing</a><a href="../advanced/automation.html">Automation Protocol</a><a href="../advanced/asset-reload.html">Asset Reload</a></details>
+<details><summary>API</summary><a href="../api/crates.html">Crate Map</a><a href="../api/prelude.html">Prelude Reference</a><a href="../api/rustdoc.html">Rust API Reference</a></details>
+<details open><summary>Cookbook</summary><a href="../cookbook/ide-layout.html">IDE Layout</a><a href="../cookbook/language-switching.html">Switching Languages</a><a href="../cookbook/paint-only.html" aria-current="page">Diagnosing Paint-Only Fallbacks</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>On this page</summary><a href="#experiment" data-level="2">Compare a binding with a structural read</a><a href="#read" data-level="2">Read the reports side by side</a><a href="#triage" data-level="2">Investigate a fallback</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>Cookbook</b></div>
+<article>
+<h1>Diagnosing Paint-Only Fallbacks</h1>
+<p>Two panels look identical. One updates a paint slot. The other rebuilds a view. Use a single color change and two isolated windows to see how the place where you read a signal affects the frame.</p>
+<h2 id="experiment">Compare a binding with a structural read<a class="permalink" href="#experiment" aria-label="Link · Compare a binding with a structural read">#</a></h2>
+<p>Disable defaults and enable <code>ui-testing</code>. Import <code>TestSession</code> from <code>meneau::testing</code>. Both windows share a signal. In the first window the background property owns the binding. In the second, <code>ui.get</code> records a dependency during the view build.</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::{prelude::*, testing::<span class="tok-type">TestSession</span>};
+
+<span class="tok-keyword">struct</span> <span class="tok-type">Swatch</span> {
+    tint: <span class="tok-type">Signal</span>&lt;<span class="tok-type">Color</span>&gt;,
+    direct: <span class="tok-type">bool</span>,
+}
+
+<span class="tok-keyword">impl</span> <span class="tok-type">View</span> <span class="tok-keyword">for</span> <span class="tok-type">Swatch</span> {
+    <span class="tok-keyword">fn</span> <span class="tok-call">view</span>(&amp;<span class="tok-keyword">self</span>, ui: &amp;<span class="tok-type">Ui</span>&lt;<span class="tok-type">Self</span>&gt;) -&gt; <span class="tok-type">Node</span> {
+        <span class="tok-keyword">let</span> tile = <span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-number">20</span>.).<span class="tok-call">h</span>(<span class="tok-number">12</span>.);
+        <span class="tok-keyword">let</span> tile = <span class="tok-keyword">if</span> <span class="tok-keyword">self</span>.direct {
+            tile.<span class="tok-call">bg</span>(<span class="tok-keyword">self</span>.tint.<span class="tok-call">clone</span>())
+        } <span class="tok-keyword">else</span> {
+            tile.<span class="tok-call">bg</span>(ui.<span class="tok-call">get</span>(&amp;<span class="tok-keyword">self</span>.tint).<span class="tok-call">unwrap</span>())
+        };
+        <span class="tok-call">div</span>().<span class="tok-call">size_full</span>().<span class="tok-call">child</span>(tile).<span class="tok-call">into_node</span>()
+    }
+}
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), <span class="tok-type">Box</span>&lt;<span class="tok-keyword">dyn</span> std::error::<span class="tok-type">Error</span>&gt;&gt; {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> session = <span class="tok-type">TestSession</span>::<span class="tok-call">new</span>()?;
+    <span class="tok-keyword">let</span> tint = session.<span class="tok-call">update</span>(|app| app.<span class="tok-call">signal</span>(<span class="tok-type">Color</span>::<span class="tok-type">BLACK</span>));
+    <span class="tok-keyword">let</span> a = session.<span class="tok-call">mount</span>(<span class="tok-type">Swatch</span> { tint: tint.<span class="tok-call">clone</span>(), direct: <span class="tok-keyword">true</span> })?;
+    <span class="tok-keyword">let</span> b = session.<span class="tok-call">mount</span>(<span class="tok-type">Swatch</span> { tint: tint.<span class="tok-call">clone</span>(), direct: <span class="tok-keyword">false</span> })?;
+    session.<span class="tok-call">update</span>(|app| tint.<span class="tok-call">set</span>(<span class="tok-type">Color</span>::<span class="tok-type">WHITE</span>, app));
+    <span class="tok-keyword">let</span> paint = session.<span class="tok-call">pump</span>(a)?;
+    <span class="tok-keyword">let</span> rebuild = session.<span class="tok-call">pump</span>(b)?;
+    <span class="tok-call">println!</span>(<span class="tok-string">&quot;direct {paint:?}&quot;</span>);
+    <span class="tok-call">println!</span>(<span class="tok-string">&quot;read   {rebuild:?}&quot;</span>);
+    <span class="tok-call">assert_eq!</span>(paint.paint_slots_changed, <span class="tok-number">1</span>);
+    <span class="tok-call">assert_eq!</span>(paint.views_rebuilt, <span class="tok-number">0</span>);
+    <span class="tok-call">assert!</span>(rebuild.views_rebuilt &gt; <span class="tok-number">0</span>);
+    <span class="tok-type">Ok</span>(())
+}</code></pre></figure>
+<h2 id="read">Read the reports side by side<a class="permalink" href="#read" aria-label="Link · Read the reports side by side">#</a></h2>
+<ol>
+<li>Run the binary once. Ignore initial mount work. Each <code>pump</code> reports the frame following the same black-to-white change.</li>
+<li>In the direct report, check <code>paint_slots_changed</code> and <code>views_rebuilt</code>. Then compare <code>nodes_laid_out</code> and <code>layout_passes</code>. The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/tests/test_session.rs">session regression test</a> covers the direct case.</li>
+<li>Inspect <code>fallback</code> on the structural path. A rebuild can reuse layout. Measure shaping and scene copies independently before attributing the cost to layout.</li>
+</ol>
+<p>In a local 0.3.0 run of this program, the structural read triggered two layout calls but no recomputed nodes. This is why the two layout counters are worth reading together.</p>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Binding</th><th scope="col">Views rebuilt</th><th scope="col">Layout passes</th><th scope="col">Nodes laid out</th><th scope="col">Changed paint slots</th><th scope="col">Fallback</th></tr></thead><tbody><tr><td>Direct</td><td>0</td><td>0</td><td>0</td><td>1</td><td><code>None</code></td></tr><tr><td>Structural read</td><td>1</td><td>2</td><td>0</td><td>0</td><td><code>StructureChanged</code></td></tr></tbody></table></div>
+<h2 id="triage">Investigate a fallback<a class="permalink" href="#triage" aria-label="Link · Investigate a fallback">#</a></h2>
+<p>For <code>LayoutChanged</code>, check width and height signals. For <code>EnvironmentChanged</code>, hold viewport, scale and theme constant. For <code>StructureChanged</code>, look for an extra structural read or a model notification. Inspect the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-core/src/frame_report.rs">fallback definitions</a> and reproduce the change with <a href="../advanced/devtools.html">F12 history</a>.</p>
+<aside class="alert warning"><strong>Warning</strong><p>Keep a structural read if the value also controls visibility, text or accessibility. Optimizing away the dependency can leave those outputs stale. The assertions above apply to this fixed scene only.</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/cookbook/paint-only.md">View Markdown on GitHub ↗</a>
+<nav class="pager" aria-label="More pages"><a href="../cookbook/language-switching.html" rel="prev"><small>← Previous</small>Switching Languages</a></nav>
+</main>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#experiment" data-level="2">Compare a binding with a structural read</a><a href="#read" data-level="2">Read the reports side by side</a><a href="#triage" data-level="2">Investigate a fallback</a></nav>
+</div>
+<dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
+<dialog id="search" aria-label="Search docs">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="Search docs" aria-label="Search docs" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="Close">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="Search docs"></div>
+<footer>↑ ↓ Navigate　↵ Open　Esc Close</footer>
+</dialog>
+</body>
+</html>

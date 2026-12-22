@@ -1,0 +1,416 @@
+{
+  "assets": [
+    {
+      "asset_path": "site/assets/inspector-10k.png",
+      "command": [
+        "cargo",
+        "run",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--features",
+        "devtools",
+        "--example",
+        "incremental_inspector",
+        "--",
+        "--nodes",
+        "10000",
+        "--capture",
+        "target/site-capture/inspector"
+      ],
+      "feature_set": [
+        "default",
+        "devtools"
+      ],
+      "height": 680,
+      "renderer": "CpuRenderer",
+      "runtime_metrics": {
+        "command_diff_count": 1,
+        "damage": "Partial([Rect { x: 751.0, y: 301.0, width: 312.0, height: 99.0 }])",
+        "fallback": "LayoutChanged",
+        "fallback_frame": 22,
+        "frame_report": {
+          "fallback": null,
+          "full_scene_clones": 0,
+          "layout_passes": 0,
+          "nodes_laid_out": 0,
+          "paint_slots_changed": 1,
+          "scene_bytes_copied": 0,
+          "text_lines_shaped": 0,
+          "views_rebuilt": 0
+        },
+        "history_len": 30,
+        "layout_nodes": 10000,
+        "selected_frames": [
+          31,
+          32
+        ],
+        "semantic_diff_count": 0,
+        "trace": {
+          "memos": [
+            "Memo 18446744073709551619"
+          ],
+          "paint_slot": [
+            4,
+            9896,
+            1
+          ],
+          "source": "Signal 18446744073709551617"
+        }
+      },
+      "sha256": "d100a01cb10b4d959714787bf6e39906463195aee2d43becbe4080544628fa72",
+      "source_example": "incremental_inspector",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 1152
+    },
+    {
+      "asset_path": "site/assets/controlled-document-100k.png",
+      "command": [
+        "cargo",
+        "run",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--example",
+        "controlled_document",
+        "--",
+        "--capture",
+        "target/site-capture/document"
+      ],
+      "feature_set": [
+        "default"
+      ],
+      "height": 640,
+      "renderer": "CpuRenderer",
+      "runtime_metrics": {
+        "crlf": true,
+        "formatted": true,
+        "ime": true,
+        "initial_lines_read": 512,
+        "lines": 100000,
+        "lines_read": 2561,
+        "revision": 5,
+        "stale_rejected": true,
+        "undo_redo": true,
+        "views": 2
+      },
+      "sha256": "1092795ccff4dec9b2207af74828ba1c098965adc6798c4bf4ce8ca82b657e5f",
+      "source_example": "controlled_document",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 1080
+    },
+    {
+      "asset_path": "site/assets/automation.png",
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--no-default-features",
+        "--features",
+        "automation,ui-testing,ui-editing",
+        "--example",
+        "automation_fixture"
+      ],
+      "feature_set": [
+        "automation",
+        "ui-testing",
+        "ui-editing"
+      ],
+      "height": 480,
+      "renderer": "TestSession/CpuRenderer",
+      "runtime_metrics": {
+        "bound_by_default": false,
+        "frame_report": {
+          "damage": {
+            "kind": "full"
+          },
+          "fallback": "InteractionChanged",
+          "full_scene_clones": 0,
+          "layout_passes": 2,
+          "nodes_laid_out": 0,
+          "paint_slots_changed": 0,
+          "scene_bytes_copied": 0,
+          "text_lines_shaped": 0,
+          "views_rebuilt": 1
+        },
+        "methods": [
+          "query_semantic_tree",
+          "find",
+          "type_ime",
+          "click",
+          "assert_text",
+          "assert_text",
+          "assert_frame_report",
+          "screenshot_png"
+        ],
+        "nodes": 13,
+        "transport": "--stdio"
+      },
+      "sha256": "1b9bdef2b757c8e2198f38e7ef102108b9dadaef806953c231d351240bb08546",
+      "source_example": "automation_fixture",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 640
+    },
+    {
+      "asset_path": "site/assets/reports/pixel-only.html",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--no-default-features",
+        "--features",
+        "ui-testing",
+        "--test",
+        "html_report",
+        "--",
+        "--test-threads=1",
+        "--show-output"
+      ],
+      "feature_set": [
+        "ui-testing"
+      ],
+      "height": 28,
+      "renderer": "TestSession/CpuRenderer",
+      "runtime_metrics": {
+        "changed_pixels": 1232,
+        "semantic_changes": 0
+      },
+      "sha256": "6801fde1ad9ae21726ff70beb38c4d6d1c462d36eea0a32f4d8eab23ddedac1e",
+      "source_example": "html_report",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 44
+    },
+    {
+      "asset_path": "site/assets/reports/semantic-only.html",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--no-default-features",
+        "--features",
+        "ui-testing",
+        "--test",
+        "html_report",
+        "--",
+        "--test-threads=1",
+        "--show-output"
+      ],
+      "feature_set": [
+        "ui-testing"
+      ],
+      "height": 28,
+      "renderer": "TestSession/CpuRenderer",
+      "runtime_metrics": {
+        "changed_pixels": 0,
+        "semantic_changes": 1
+      },
+      "sha256": "61ce96bf94578d9068d467865d14a2f1d1de5829d290e569bb228a91ff59fa3d",
+      "source_example": "html_report",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 44
+    },
+    {
+      "asset_path": "site/assets/diff-baseline.png",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--no-default-features",
+        "--features",
+        "ui-testing",
+        "--test",
+        "html_report",
+        "--",
+        "--test-threads=1",
+        "--show-output"
+      ],
+      "feature_set": [
+        "ui-testing"
+      ],
+      "height": 28,
+      "renderer": "TestSession/CpuRenderer",
+      "runtime_metrics": {
+        "changed_pixels": 1232,
+        "semantic_changes": 0
+      },
+      "sha256": "c9d541784bd3984b14f424451690af25f2a7427144e9732e14bd18808260b4b4",
+      "source_example": "html_report",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 44
+    },
+    {
+      "asset_path": "site/assets/diff-actual.png",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--no-default-features",
+        "--features",
+        "ui-testing",
+        "--test",
+        "html_report",
+        "--",
+        "--test-threads=1",
+        "--show-output"
+      ],
+      "feature_set": [
+        "ui-testing"
+      ],
+      "height": 28,
+      "renderer": "TestSession/CpuRenderer",
+      "runtime_metrics": {
+        "changed_pixels": 1232,
+        "semantic_changes": 0
+      },
+      "sha256": "e8784e4fb0732c08a39c2c495ee211cfda52e75d7050e6f26593eeccd1149fa7",
+      "source_example": "html_report",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 44
+    },
+    {
+      "asset_path": "site/assets/diff-heatmap.png",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau",
+        "--no-default-features",
+        "--features",
+        "ui-testing",
+        "--test",
+        "html_report",
+        "--",
+        "--test-threads=1",
+        "--show-output"
+      ],
+      "feature_set": [
+        "ui-testing"
+      ],
+      "height": 28,
+      "renderer": "TestSession/CpuRenderer",
+      "runtime_metrics": {
+        "changed_pixels": 1232,
+        "semantic_changes": 0
+      },
+      "sha256": "688beb4f318f21e3915039dcd21f8144ef1354d2ece87df40f33500f52cfb31e",
+      "source_example": "html_report",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 44
+    },
+    {
+      "asset_path": "site/assets/light.png",
+      "command": [
+        "cargo",
+        "run",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau-render",
+        "--no-default-features",
+        "--features",
+        "software",
+        "--example",
+        "gallery",
+        "--",
+        "target/site-capture/notebook"
+      ],
+      "feature_set": [
+        "software"
+      ],
+      "height": 600,
+      "renderer": "CpuRenderer",
+      "runtime_metrics": {
+        "theme": "light"
+      },
+      "sha256": "a8ecec0ba4bcf605ecd7ae27bafaa20be5e1b3fa9181c7d5db79e73759e65a63",
+      "source_example": "gallery",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 1152
+    },
+    {
+      "asset_path": "site/assets/dark.png",
+      "command": [
+        "cargo",
+        "run",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau-render",
+        "--no-default-features",
+        "--features",
+        "software",
+        "--example",
+        "gallery",
+        "--",
+        "target/site-capture/notebook"
+      ],
+      "feature_set": [
+        "software"
+      ],
+      "height": 600,
+      "renderer": "CpuRenderer",
+      "runtime_metrics": {
+        "theme": "dark"
+      },
+      "sha256": "430d4de3489c40fe5fc37245709b43a008e8015542d94a92dc4ede1fa1409142",
+      "source_example": "gallery",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 1152
+    },
+    {
+      "asset_path": "site/assets/og-card.png",
+      "command": [
+        "cargo",
+        "run",
+        "--locked",
+        "--offline",
+        "-p",
+        "meneau-render",
+        "--no-default-features",
+        "--features",
+        "software",
+        "--example",
+        "gallery",
+        "--",
+        "target/site-capture/notebook"
+      ],
+      "feature_set": [
+        "software"
+      ],
+      "height": 630,
+      "renderer": "Pillow",
+      "runtime_metrics": {
+        "inputs": [
+          "a8ecec0ba4bcf605ecd7ae27bafaa20be5e1b3fa9181c7d5db79e73759e65a63",
+          "430d4de3489c40fe5fc37245709b43a008e8015542d94a92dc4ede1fa1409142"
+        ]
+      },
+      "sha256": "dfaf77ed2e9162a85d935c5ef4a3349d8dbbaf367bd7e2bdc416ac04452e4ab3",
+      "source_example": "gallery",
+      "source_fingerprint": "ba2b3a15d21b8d95a5f0486b6e9714704ee475f4c5ba8d3062454c85906b5aa9",
+      "width": 1200
+    }
+  ],
+  "production_fingerprint": "5c1a7120b1d1dd9bb854b2e156969cf93bb8c1f09aee7163812e41195099c9c1",
+  "schema_version": 1,
+  "smoke": false
+}

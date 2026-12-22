@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<title>Meneau snapshot comparison</title>
+<style>
+body{max-width:1440px;margin:auto;padding:3%;background:#101521;color:#e7edf6;font:16px/1.6 system-ui,sans-serif}
+h1,h2,h3,p{margin:0 0 12px}h2{font-size:1.2rem;color:#94deda;margin-top:24px}p{color:#c2d0e4;overflow-wrap:anywhere}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+article,pre{padding:16px;background:#1a2233;border:1px solid #303d56;border-radius:10px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:44vh;overflow:auto}
+img{display:block;width:100%;height:auto;background:repeating-conic-gradient(#373e51 0 25%,#242b39 0 50%) 0 0/20px 20px;image-rendering:pixelated}
+</style>
+<body>
+<header><h2>Meneau / Frame comparison</h2><h1>pixel-only</h1><p>Run 63540-1 | Window 3 | Frame 1 -&gt; 1 | Viewport Size { width: 44.0, height: 28.0 } | DPI scale 1 -&gt; 1 | Fonts fixed-mask-v1 -&gt; fixed-mask-v1</p></header>
+<p>1232 changed pixels (100.0000%), maximum channel error 255, dimensions 44x28 -&gt; 44x28, 0 semantic changes</p>
+<section>
+<article><h3>Baseline</h3><img alt="Baseline" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAcCAYAAAAa/l2sAAAAOUlEQVR4nO3OQQkAIBRAMRH7V1ZLvMOHLcHO/dYgew0jXBOuCdeEa8I14ZpwTbgmXBOuCdeEa8K1B4i7BDcSX2meAAAAAElFTkSuQmCC"></article>
+<article><h3>Actual</h3><img alt="Actual" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAcCAYAAAAa/l2sAAAAOklEQVR4nO3OQQkAMQAEseU4/5ZbFfMoJArybzt7yLfHCNeEa8I14ZpwTbgmXBOuCdeEa8I14Zpw7QKxYwE6JoU8MgAAAABJRU5ErkJggg=="></article>
+<article><h3>Pixel diff heatmap</h3><img alt="Changed pixels" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAcCAYAAAAa/l2sAAAAO0lEQVR4nO3OQQkAIBRAsY8Yxv4FNcU7CFuC7TvnzkfWfEa4JlwTrgnXhGvCNeGacE24JlwTrgnXhGsPAEkCYaFwfS8AAAAASUVORK5CYII="></article>
+</section>
+<h2>SceneCommand diff</h2><pre>[
+    CommandChange {
+        index: 0,
+        before: Some(
+            Fill #ffffffff [6376ccc5],
+        ),
+        after: Some(
+            Fill #000000ff [f06a8ab8],
+        ),
+    },
+]</pre>
+<h2>A11yTree diff</h2><pre>[]</pre>
+<h2>FrameReport</h2><pre>Baseline FrameReport {
+    views_rebuilt: 1,
+    nodes_laid_out: 1,
+    layout_passes: 2,
+    text_lines_shaped: 0,
+    paint_slots_changed: 0,
+    scene_bytes_copied: 0,
+    full_scene_clones: 0,
+    damage: Full,
+    fallback: Some(
+        InitialMount,
+    ),
+}
+Actual FrameReport {
+    views_rebuilt: 1,
+    nodes_laid_out: 1,
+    layout_passes: 2,
+    text_lines_shaped: 0,
+    paint_slots_changed: 0,
+    scene_bytes_copied: 0,
+    full_scene_clones: 0,
+    damage: Full,
+    fallback: Some(
+        InitialMount,
+    ),
+}</pre>
+</body>
+</html>

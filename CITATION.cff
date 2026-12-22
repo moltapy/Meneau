@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use Meneau in published work, please cite it as below."
+title: "Meneau"
+abstract: >-
+  Meneau is a Rust desktop UI runtime for document-centric applications.
+  The 0.3.0 unreleased candidate combines incremental scene updates and
+  frame diagnostics with application-owned editing, CPU and GPU rendering,
+  deterministic tests and opt-in semantic automation.
+type: software
+version: 0.3.0
+license:
+  - MIT
+  - Apache-2.0
+repository-code: "https://github.com/moltapy/Meneau"
+keywords:
+  - gui
+  - ui
+  - layout
+  - rendering
+  - desktop
+  - accessibility
+authors:
+  - name: "The Meneau contributors"

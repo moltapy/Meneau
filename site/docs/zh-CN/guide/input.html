@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>输入、焦点与命令 · Meneau 0.3.0</title>
+<link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs.js"></script>
+<script defer src="../../assets/search-index.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header><div class="bar">
+<button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
+<a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
+<a class="version" href="../../index.html">0.3.0</a>
+<nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html" aria-current="true">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html">实战</a></nav>
+<button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
+<a id="lang-toggle" href="../../en/guide/input.html" hreflang="en" lang="en">EN</a>
+<button id="theme-toggle" aria-label="切换主题"></button>
+</div></header>
+<div class="layout">
+<div id="rail">
+<nav id="sidebar" aria-label="文档目录"><a href="../index.html">文档首页</a><details open><summary>指南</summary><a href="../guide/why-meneau.html">为什么选 Meneau</a><a href="../guide/getting-started.html">快速开始与 Feature 选择</a><a href="../guide/views.html">视图与组件组合</a><a href="../guide/reactivity.html">响应式与事务</a><a href="../guide/layout.html">布局与样式</a><a href="../guide/input.html" aria-current="page">输入、焦点与命令</a><a href="../guide/windows-tasks.html">多窗口与作用域异步</a></details>
+<details><summary>控件</summary><a href="../components/basic.html">基础交互控件</a><a href="../components/text.html">文本与编辑</a><a href="../components/containers.html">容器与虚拟化</a><a href="../components/navigation.html">导航与浮层</a></details>
+<details><summary>进阶</summary><a href="../advanced/extensions.html">三层自定义扩展</a><a href="../advanced/controlled-document.html">十万行受控文档</a><a href="../advanced/theme-i18n.html">主题与多语言</a><a href="../advanced/devtools.html">增量透视与排障</a><a href="../advanced/testing.html">无窗口测试与 HTML Diff</a><a href="../advanced/automation.html">自动化协议</a><a href="../advanced/asset-reload.html">资产与 WGSL 热重载</a></details>
+<details><summary>API</summary><a href="../api/crates.html">九个 crate 分层地图</a><a href="../api/prelude.html">Prelude 速查</a><a href="../api/rustdoc.html">Rust API 参考</a></details>
+<details><summary>实战</summary><a href="../cookbook/ide-layout.html">搭建 IDE 分栏</a><a href="../cookbook/language-switching.html">动态切换语言</a><a href="../cookbook/paint-only.html">排查 Paint-Only 回退</a></details>
+</nav>
+</div>
+<main id="main">
+<details id="compact-toc"><summary>本页目录</summary><a href="#focus" data-level="2">沿焦点路径分发</a><a href="#router" data-level="2">按条件路由 Ctrl+S</a></details>
+<div class="crumb"><a href="../index.html">Meneau</a> / <b>指南</b></div>
+<article>
+<h1>输入、焦点与命令</h1>
+<p>处理快捷键要做三个决定。焦点在哪里？此处能否使用这条命令？由谁执行？把最后一个决定放进统一的注册表，让菜单和键盘调用同一份行为。</p>
+<h2 id="focus">沿焦点路径分发<a class="permalink" href="#focus" aria-label="链接 · 沿焦点路径分发">#</a></h2>
+<p>在模型中分配稳定的 <code>FocusId::new()</code>，通过 <code>div().track_focus(id).key_context(&quot;editor&quot;)</code> 关联元素，打开编辑器时用 <code>window.focus(id)</code> 设置焦点。捕获从祖先走向目标，冒泡从目标回到祖先。必须先于输入框处理的快捷键可绑定到 <code>on_key_down_capture</code>。</p>
+<p>打开模态框时可调用 <code>tx.request_focus(id)</code>。窗口在下一帧布局完成、焦点作用域更新后检查新目标。已禁用或被模态框屏蔽的目标会立即返回错误。若目标没有挂载，可通过 <code>window.take_last_action_error()</code> 读取 <code>InvalidFocusOwner</code>。模态框打开期间可以用 <code>modal(...).restore_focus(id)</code> 更新关闭后的焦点去向。</p>
+<p><code>on_activate</code> 接受鼠标主键、键盘激活和无障碍点击。需要区分其他鼠标键时使用 <code>on_click</code>。停止冒泡的方法可在绑定监听器之前或之后调用。<code>tx.prevent_default()</code> 可阻止按下鼠标时的焦点转移、尚未执行的键盘默认行为或祖先控件的滚动。文本、IME、文件拖放和已解析的命令没有后续默认行为，调用此方法会返回 <code>InvalidPhase</code>。要阻止冒泡，请调用 <code>tx.stop_propagation()</code>。</p>
+<p>通过 <code>div().on_accessibility_action(editable, ui.action_with(...))</code> 绑定自定义无障碍动作。回调接收模型、<code>&amp;A11yActionKind</code> 和事务。若支持通过 <code>SetValue</code> 替换文本，请开启 <code>editable</code>。派发成功即视为已处理。</p>
+<h2 id="router">按条件路由 Ctrl+S<a class="permalink" href="#router" aria-label="链接 · 按条件路由 Ctrl+S">#</a></h2>
+<p>这个单元级示例无需默认 Feature。路由类型来自 <code>meneau::ui</code>，按键类型来自 prelude。上下文和条件数据分开传入。这里上下文栈为空，由调用者显式激活 <code>editor</code> 条件。</p>
+<figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
+<span class="tok-keyword">use</span> meneau::ui::{<span class="tok-type">Command</span>, <span class="tok-type">CommandId</span>, <span class="tok-type">CommandRegistry</span>, <span class="tok-type">CommandRouter</span>};
+
+<span class="tok-keyword">fn</span> <span class="tok-call">main</span>() {
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> commands = <span class="tok-type">CommandRegistry</span>::<span class="tok-call">new</span>();
+    commands.<span class="tok-call">register</span>(<span class="tok-type">Command</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;file.save&quot;</span>, <span class="tok-string">&quot;Save&quot;</span>, |count: &amp;<span class="tok-keyword">mut</span> <span class="tok-type">u32</span>| {
+        *count += <span class="tok-number">1</span>;
+    })).<span class="tok-call">unwrap</span>();
+    <span class="tok-keyword">let</span> chord = <span class="tok-type">KeyChord</span>::<span class="tok-call">new</span>(<span class="tok-type">InputKey</span>::<span class="tok-type">Character</span>(<span class="tok-string">&#x27;s&#x27;</span>), <span class="tok-type">Modifiers</span>::<span class="tok-type">CONTROL</span>);
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> keys = <span class="tok-type">Keymap</span>::<span class="tok-call">new</span>();
+    keys.<span class="tok-call">bind_when</span>(chord, <span class="tok-type">WhenExpr</span>::<span class="tok-call">parse</span>(<span class="tok-string">&quot;editor &amp;&amp; !readonly&quot;</span>).<span class="tok-call">unwrap</span>(),
+        <span class="tok-type">CommandId</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;file.save&quot;</span>));
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> router = <span class="tok-type">CommandRouter</span>::<span class="tok-call">new</span>(commands, keys);
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> count = <span class="tok-number">0</span>;
+    <span class="tok-keyword">for</span> conditions <span class="tok-keyword">in</span> [<span class="tok-type">KeyConditions</span>::<span class="tok-call">new</span>([<span class="tok-string">&quot;editor&quot;</span>, <span class="tok-string">&quot;readonly&quot;</span>]),
+                       <span class="tok-type">KeyConditions</span>::<span class="tok-call">new</span>([<span class="tok-string">&quot;editor&quot;</span>])] {
+        <span class="tok-keyword">let</span> _ = router.<span class="tok-call">handle_chord_with_conditions</span>(
+            &amp;<span class="tok-keyword">mut</span> count, &amp;<span class="tok-type">KeyContextStack</span>::<span class="tok-call">new</span>(), &amp;conditions, chord);
+    }
+    <span class="tok-call">assert_eq!</span>(count, <span class="tok-number">1</span>);
+}</code></pre></figure>
+<p>第一次按键被忽略。多键序列应把 <code>tx.now()</code> 传给 <code>handle_chord_with_conditions_at</code>，让超时跟随应用时钟。先检查 <code>is_handled()</code>，再用 <code>tx.prevent_default()</code> 阻止尚未执行的默认行为。状态改变后通知读者。</p>
+<aside class="alert warning"><strong>注意</strong><p>输入框处于组字阶段时，把回车和方向键留给输入法。使用默认桌面及编辑 Feature 的 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/command_palette.rs">command_palette.rs</a> 演示了检查和类型化事件绑定。</p></aside>
+</article>
+<a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/guide/input.md">在 GitHub 查看 Markdown 源文 ↗</a>
+<nav class="pager" aria-label="继续阅读"><a href="../guide/layout.html" rel="prev"><small>← 上一篇</small>布局与样式</a><a href="../guide/windows-tasks.html" rel="next"><small>下一篇 →</small>多窗口与作用域异步</a></nav>
+</main>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#focus" data-level="2">沿焦点路径分发</a><a href="#router" data-level="2">按条件路由 Ctrl+S</a></nav>
+</div>
+<dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
+<dialog id="search" aria-label="搜索文档">
+<div class="search-box">
+<input type="search" id="query" autocomplete="off" placeholder="搜索文档" aria-label="搜索文档" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list">
+<button id="search-close" aria-label="关闭">Esc</button>
+</div>
+<div id="results" role="listbox" aria-label="搜索文档"></div>
+<footer>↑ ↓ 选择　↵ 打开　Esc 关闭</footer>
+</dialog>
+</body>
+</html>
