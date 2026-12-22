@@ -1,6 +1,6 @@
 # `meneau-core`
 
-**0.3.0 unreleased candidate** · Rust 1.89+. The example assumes a sibling Meneau checkout. This crate has no optional features.
+**0.3.0** · Rust 1.89+. This crate has no optional features.
 
 Pure-Rust geometry, retained CSS Flexbox/Grid layout (`taffy`), display-list `Scene`, incremental scene patching, and semantic accessibility primitives for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -11,7 +11,7 @@ Pure-Rust geometry, retained CSS Flexbox/Grid layout (`taffy`), display-list `Sc
 
 ```toml
 [dependencies]
-meneau-core = { path = "../Meneau/crates/meneau-core" }
+meneau-core = "0.3.0"
 ```
 
 ```rust

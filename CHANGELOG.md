@@ -5,14 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.3.0 candidate (unreleased)
+## [0.3.0] - 2026-12-23
 
-- Use read-only `View` roots and explicit update transactions. Removed the legacy host, executor and widget families.
-- Added scoped tasks, bounded wake delivery and virtual clocks.
-- Added application-owned text projections and revision-checked edit tickets.
-- Added headless verification, semantic automation and declarative asset reload behind opt-in features.
-- Added tracked Signal and Memo dependencies, fragmented Scene patches, public `FrameReport` counters and an opt-in 30-frame F12 inspector.
-- Added candidate verification tooling for benchmark reproduction, DX12 readback, runtime captures and offline package inspection. Gate E DEFERRED and Gate F PENDING keep public release at NO-GO. See the [gate register](docs/verification/0.3.0-gate-signoff.md).
+- Use read-only `View` roots and explicit update transactions (`ui.action`). Removed the legacy host, executor, and v1 widget families.
+- Added scoped tasks, bounded wake delivery, and virtual clocks.
+- Added three-tier custom graphics and viewport extensions (`canvas`, `observe_bounds` / `layout_anchor`, and stateful `Surface`).
+- Added application-owned text projections (`TextSnapshot`) and revision-checked edit tickets (`EditRequest` / `EditOutcome`) verified at 100,000 lines across split views.
+- Added headless verification (`TestSession`, self-contained HTML diff reports), opt-in semantic automation (`automation`), and declarative asset reload (`asset-reload`) with rollback on invalid input.
+- Added tracked `Signal` and `Memo` dependencies, fragmented `Scene` patches, public `FrameReport` counters, and an opt-in 30-frame F12 incremental inspector (verified at 10,000 nodes).
+- Completed Gates A–G (`GO`) with physical hardware verification on Tier 1 targets (Windows x64 DX12 RTX 5080 and macOS arm64 Apple M1 Metal 4), CI cross-checks for Windows/Linux ARM64, and Tier 2 CI-verified / experimental status for Linux X11 and Linux Wayland. See the [gate register](docs/verification/0.3.0-gate-signoff.md) and [platform matrix](docs/verification/0.3.0-matrix.md).
 
 See [migration notes](docs/migration-0.3.md).
 

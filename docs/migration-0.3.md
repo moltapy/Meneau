@@ -1,6 +1,6 @@
 # Moving to the 0.3 API
 
-Use a local path to this checkout. Version 0.3.0 is an unreleased candidate. [Getting started](getting-started.md) has complete
+Install `meneau = "0.3.0"` from crates.io. [Getting started](getting-started.md) has complete
 window, counter, task and headless examples.
 
 ## Removed entry points

@@ -1,6 +1,6 @@
 # Meneau Architecture Decision Records (ADRs)
 
-> **0.3.0 未发布候选版**。0001–0010 记录历史设计，0011–0017 说明 0.3 的只读视图、增量帧和单轨迁移。早期文档中的宿主、任务和测试接口只适用于对应版本。早期归档审计与历史验收不能替代[当前候选的验证记录](../verification.md)。
+> **0.3.0 正式版**。0001–0010 记录历史设计，0011–0017 说明 0.3 的只读视图、增量帧和单轨迁移。早期文档中的宿主、任务和测试接口只适用于对应版本。早期归档审计与历史验收不能替代[当前版本的验证记录](../verification.md)。
 
 > See the [architecture guide](../architecture.md) for the current implementation and the [migration guide](../migration-0.3.md) for removed APIs.
 

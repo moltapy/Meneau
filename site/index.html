@@ -4,12 +4,12 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Meneau 0.3.0 candidate · Verifiable Native UI for Rust Desktop Apps</title>
+  <title>Meneau 0.3.0 · Verifiable Native UI for Rust Desktop Apps</title>
   <meta name="description" content="Build complex multi-pane desktop apps, editors, and custom graphics or canvas surfaces in Rust—with read-only views, explicit Signal to PaintSlotId updates, FrameReport diagnostics, and native semantic automation." />
   <link rel="canonical" href="https://moltapy.github.io/Meneau/" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://moltapy.github.io/Meneau/" />
-  <meta property="og:title" content="Meneau 0.3.0 candidate · Verifiable Native UI for Rust Desktop Apps" />
+  <meta property="og:title" content="Meneau 0.3.0 · Verifiable Native UI for Rust Desktop Apps" />
   <meta property="og:description" content="Build complex multi-pane desktop apps, editors, and custom graphics or canvas surfaces in Rust—with read-only views, explicit Signal to PaintSlotId updates, FrameReport diagnostics, and native semantic automation." />
   <meta property="og:image" content="https://moltapy.github.io/Meneau/assets/og-card.png" />
   <meta property="og:image:width" content="1200" />
@@ -27,7 +27,7 @@
       <a class="brand" href="#top" aria-label="Meneau Home" data-aria="aria0">
         <img src="assets/logo.svg" width="30" height="30" alt="" />
         <span class="brand-name">Meneau</span>
-        <span class="version-pill">0.3.0 candidate</span>
+        <span class="version-pill">v0.3.0</span>
       </a>
 
       <nav id="primary" class="nav-links" aria-label="Primary" data-aria="aria1">
@@ -56,7 +56,7 @@
         <div class="hero-copy">
           <div class="eyebrow">
             <span class="dot"></span>
-            <span data-i18n="hero.eyebrow">Unreleased candidate · Rust 1.89+ · MIT OR Apache-2.0</span>
+            <span data-i18n="hero.eyebrow">v0.3.0 · Rust 1.89+ · MIT OR Apache-2.0</span>
           </div>
           <h1>
             <span data-i18n="hero.title1">Verifiable Native UI</span>
@@ -72,7 +72,7 @@
 
           <div class="install-box" role="region" aria-label="Cargo dependency snippet" data-aria="aria4">
             <code id="install">[dependencies]
-meneau = { path = "../Meneau/crates/meneau" }</code>
+meneau = "0.3.0"</code>
             <button id="copy-install" class="copy-btn" aria-live="polite" type="button" data-i18n="common.copy">Copy</button>
           </div>
         </div>
@@ -319,7 +319,7 @@ fn main() -&gt; Result&lt;(), meneau::window::WindowError&gt; {
               </div>
             </dl>
             <div class="inspector-snippet">
-              <code id="crate-snippet">meneau = { path = "../Meneau/crates/meneau" }</code>
+              <code id="crate-snippet">meneau = "0.3.0"</code>
             </div>
           </aside>
         </div>
@@ -331,7 +331,7 @@ fn main() -&gt; Result&lt;(), meneau::window::WindowError&gt; {
       <div class="container">
         <div class="section-head">
           <h2 data-i18n="platforms.title">Desktop verification</h2>
-          <p data-i18n="platforms.subtitle">Windows x64 DX12 readback on an RTX 5080 is VERIFIED-HARDWARE and CPU rendering is VERIFIED-SOFTWARE. Interactive desktop checks (Native Smoke, DWM resize, tray, screen reader, device removal, IME and cadence) remain pending. macOS, Linux X11, Linux Wayland and Windows/Linux ARM64 remain experimental.</p>
+          <p data-i18n="platforms.subtitle">Tier 1 hardware-verified on Windows x64 (RTX 5080 DX12 + CPU + interactive checks) and macOS arm64 (Apple M1 Metal 4 + IME + VoiceOver). Windows/Linux ARM64 are CI-checked; Linux X11 and Linux Wayland are Tier 2 (Ubuntu CI verified, physical desktop experimental).</p>
         </div>
 
         <div class="table-wrap">
@@ -386,7 +386,7 @@ fn main() -&gt; Result&lt;(), meneau::window::WindowError&gt; {
         </div>
 
         <p><a href="https://github.com/moltapy/Meneau/blob/main/docs/verification.md" data-i18n="reports">Test evidence and hardware checklist</a> · <a href="https://github.com/moltapy/Meneau/blob/main/Cargo.toml" data-i18n="manifest">Version manifest</a></p>
-        <p data-i18n="release">0.3.0 unreleased candidate · Public release NO-GO. Platform verification and publication checks remain open.</p>
+        <p data-i18n="release">v0.3.0 · Public release GO. Gates A–G signed off on verified Tier 1 hardware and multi-platform CI.</p>
       </div>
     </section>
   </main>

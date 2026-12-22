@@ -1,9 +1,13 @@
 # Release requirements for Meneau 0.3.0
 
-**Unreleased candidate · Public release NO-GO.** Platform verification and
-publication sign-off remain open. The [gate register](verification/0.3.0-gate-signoff.md)
-lists the remaining [SPEC](spec/0.3.0-spec.md) conditions. Local engineering
-verification confers no publication authority.
+**0.3.0 release · Public release GO.** Gates A–G are signed off in the
+[gate register](verification/0.3.0-gate-signoff.md) against the locked
+production fingerprint
+`4a26c4e3390011ff0810dd0e9a55773e67508dacdabb46c6bf80d587463ccaaa`. Tier 1
+desktop targets (Windows x64 DX12 and macOS arm64 Metal) are physically
+verified; Linux X11 and Linux Wayland are explicitly scoped as Tier 2
+(Ubuntu CI verified, physical desktop `EXPERIMENTAL`) in the
+[platform matrix](verification/0.3.0-matrix.md).
 
 ## Review the candidate
 

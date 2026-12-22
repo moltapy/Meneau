@@ -4,7 +4,7 @@
 
 [English](README.md) · [开发者文档](docs/zh-CN/index.md) · [Developer Docs](docs/en/index.md) · [架构设计](docs/architecture.md) · [验证记录](docs/verification.md)
 
-> **当前状态：** `0.3.0 未发布候选版` · 最低 **Rust 1.89** · 跨平台实机验收与发布身份核验未完成，公开发布 **NO-GO**。
+> **当前状态：** `v0.3.0` · 最低 **Rust 1.89** · **Tier 1** Windows x64（DX12）与 macOS arm64（Metal）实机已验证 · **Tier 2** Linux X11 / Linux Wayland 与 ARM64 经 CI 验证（物理桌面实验性支持）。
 
 ---
 
@@ -27,11 +27,11 @@
 
 ## 快速开始
 
-在 0.3.0 正式发布到 crates.io 之前，通过本地路径引入依赖（`Cargo.toml`）：
+在 `Cargo.toml` 中引入依赖：
 
 ```toml
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau" }
+meneau = "0.3.0"
 ```
 
 编写一个带事务交互的最小原生窗口（`src/main.rs`）：
@@ -125,7 +125,10 @@ flowchart TD
 
 ## 平台支持
 
-Windows x64、Windows ARM64、macOS、Linux X11、Linux Wayland 和 Linux ARM64 在本候选版均为 **EXPERIMENTAL**（详见 [平台验证矩阵](docs/verification/0.3.0-matrix.md) 与 [门禁登记](docs/verification/0.3.0-gate-signoff.md)）。
+- **Tier 1（实机硬件已验证）**：**Windows x64**（物理 RTX 5080 全部 9 项 DX12/CPU/交互验收通过）与 **macOS arm64**（物理 Apple M1 Metal 4 桌面会话通过中文 IME、VoiceOver、原生对话框与多窗口验证）。
+- **Tier 2（CI 已验证 / 实验性）**：**Linux X11** 与 **Linux Wayland**（Ubuntu CI 测试、Clippy、MSRV 1.89、Miri 与特性组合全绿；物理 Linux 桌面会话在 `0.3.0` 中标记为 **EXPERIMENTAL**），以及 **Windows ARM64**、**Linux ARM64**（`CI-CHECKED` 交叉编译通过）。
+
+详见 [平台验证矩阵](docs/verification/0.3.0-matrix.md) 与 [门禁登记](docs/verification/0.3.0-gate-signoff.md)。
 
 | 能力 | Windows | macOS | Linux |
 | --- | --- | --- | --- |

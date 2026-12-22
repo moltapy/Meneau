@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) · [Developer Docs](docs/en/index.md) · [中文文档](docs/zh-CN/index.md) · [Architecture](docs/architecture.md) · [Verification](docs/verification.md)
 
-> **Status:** `0.3.0 unreleased candidate` · MSRV **Rust 1.89** · Public release **NO-GO** while cross-platform hardware verification and release identity checks remain open.
+> **Status:** `v0.3.0` · MSRV **Rust 1.89** · **Tier 1** hardware-verified on Windows x64 (DX12) & macOS arm64 (Metal) · **Tier 2** CI-verified / experimental on Linux X11, Linux Wayland & ARM64.
 
 ---
 
@@ -27,11 +27,11 @@ Desktop UI frameworks in Rust often force a trade-off between ergonomics, predic
 
 ## Quick Start
 
-Until 0.3.0 is published to crates.io, depend on a local checkout in `Cargo.toml`:
+Add `meneau` to `Cargo.toml`:
 
 ```toml
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau" }
+meneau = "0.3.0"
 ```
 
 A minimal native window with transactional state updates (`src/main.rs`):
@@ -125,7 +125,10 @@ flowchart TD
 
 ## Platform Support
 
-Windows x64, Windows ARM64, macOS, Linux X11, Linux Wayland and Linux ARM64 remain **EXPERIMENTAL** for this candidate (see [platform matrix](docs/verification/0.3.0-matrix.md) and [gate register](docs/verification/0.3.0-gate-signoff.md)).
+- **Tier 1 (Hardware-Verified):** **Windows x64** (all 9 DX12/CPU/interactive checks verified on physical RTX 5080) and **macOS arm64** (physical Apple M1 Metal 4 desktop session verified across IME, VoiceOver, dialogs, and multi-window lifecycle).
+- **Tier 2 (CI-Verified / Experimental):** **Linux X11** and **Linux Wayland** (Ubuntu CI green across tests, Clippy, MSRV 1.89, Miri, and feature matrix; physical Linux desktop sessions remain **EXPERIMENTAL** for `0.3.0`), plus **Windows ARM64** and **Linux ARM64** (`CI-CHECKED` cross-compilation).
+
+See the [platform matrix](docs/verification/0.3.0-matrix.md) and [gate register](docs/verification/0.3.0-gate-signoff.md) for exact evidence digests.
 
 | Capability | Windows | macOS | Linux |
 | --- | --- | --- | --- |

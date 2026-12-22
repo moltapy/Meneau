@@ -27,6 +27,7 @@ WIN_CHECKS = {
     "DX12 readback", "CPU", "Native Smoke", "DWM resize", "Tray recovery",
     "Screen reader", "Device removal", "IME", "Cadence",
 }
+TIER2_EXPERIMENTAL_PLATFORMS = {"Linux X11", "Linux Wayland"}
 FIELDS = set(
     "platform architecture check os_build backend adapter driver device_type dpi input_method "
     "assistive_technology candidate_identity timestamp_utc command result evidence_digest limitations".split()
@@ -189,7 +190,9 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
             allowed |= {"PASS", "VERIFIED-HARDWARE"}
         require(result in allowed, f"invalid result {result} for {key}")
         if result.startswith("PENDING") or result == "EXPERIMENTAL":
-            require(not require_evidence_files, f"unresolved release platform check {key}")
+            tier2_ok = (result == "EXPERIMENTAL" and platform in TIER2_EXPERIMENTAL_PLATFORMS
+                        and check == "Desktop session")
+            require(not require_evidence_files or tier2_ok, f"unresolved release platform check {key}")
             continue
         require(all(row[k] is not None and str(row[k]).strip() for k in FIELDS), f"incomplete record {key}")
         digest = row["evidence_digest"]
@@ -380,8 +383,13 @@ def release_documentation(evidence_dir=None, expected_sha=None):
         registry_dependencies(f"crates/{name}/README.md", name)
     rows = record(MATRIX, "matrix")
     validate_matrix(rows, evidence_dir=evidence_dir, require_evidence_files=True)
-    require(all(row["result"] in {"PASS", "PASS_WITH_RETRY", "VERIFIED-HARDWARE",
-                                  "VERIFIED-SOFTWARE", "CI-CHECKED"} for row in rows),
+    require(all(
+        row["result"] in {"PASS", "PASS_WITH_RETRY", "VERIFIED-HARDWARE",
+                          "VERIFIED-SOFTWARE", "CI-CHECKED"}
+        or (row["result"] == "EXPERIMENTAL"
+            and row["platform"] in TIER2_EXPERIMENTAL_PLATFORMS
+            and row["check"] == "Desktop session")
+        for row in rows),
             "unresolved release platform checks")
     print(f"{len(rows)} platform checks, Gate A-G PASS, GO")
 

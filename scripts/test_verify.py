@@ -284,6 +284,22 @@ class DocumentationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "evidence-dir"):
             verify.validate_matrix(rows, evidence_dir=None, require_evidence_files=True)
 
+    def test_tier2_linux_desktop_experimental_allowed_while_tier1_strict(self):
+        rows = completed_rows()
+        with tempfile.TemporaryDirectory() as ev_dir:
+            directory = Path(ev_dir)
+            bundle(directory, rows)
+            for row in rows:
+                if row["platform"] in {"Linux X11", "Linux Wayland"} and row["check"] == "Desktop session":
+                    row.update(result="EXPERIMENTAL", evidence_digest=None, candidate_identity=None,
+                               timestamp_utc=None, os_build=None, adapter=None, driver=None,
+                               device_type=None, dpi=None, input_method=None, assistive_technology=None)
+            verify.validate_matrix(rows, directory, require_evidence_files=True)
+            mac = next(r for r in rows if r["platform"] == "macOS" and r["check"] == "Desktop session")
+            mac.update(result="EXPERIMENTAL", evidence_digest=None)
+            with self.assertRaisesRegex(ValueError, "unresolved release platform check"):
+                verify.validate_matrix(rows, directory, require_evidence_files=True)
+
     def test_bundle_requires_matching_structured_output(self):
         rows = completed_rows()
         with tempfile.TemporaryDirectory() as ev_dir:

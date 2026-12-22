@@ -1,6 +1,6 @@
 # `meneau-i18n`
 
-**0.3.0 unreleased candidate** · Rust 1.89+. The example assumes a sibling Meneau checkout. This crate has no optional features.
+**0.3.0** · Rust 1.89+. This crate has no optional features.
 
 Locale tag parsing, fallback chains, parameterized message catalogs, selected CLDR integer cardinal families without regional overrides, and `TextDirection` support for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -11,7 +11,7 @@ Locale tag parsing, fallback chains, parameterized message catalogs, selected CL
 
 ```toml
 [dependencies]
-meneau-i18n = { path = "../Meneau/crates/meneau-i18n" }
+meneau-i18n = "0.3.0"
 ```
 
 ```rust

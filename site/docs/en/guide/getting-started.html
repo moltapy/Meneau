@@ -31,18 +31,18 @@
 </nav>
 </div>
 <main id="main">
-<details id="compact-toc"><summary>On this page</summary><a href="#install" data-level="2">Create a sibling project</a><a href="#hello" data-level="2">Open the first window</a><a href="#features" data-level="2">Choose features per target</a></details>
+<details id="compact-toc"><summary>On this page</summary><a href="#install" data-level="2">Create a project</a><a href="#hello" data-level="2">Open the first window</a><a href="#features" data-level="2">Choose features per target</a></details>
 <div class="crumb"><a href="../index.html">Meneau</a> / <b>Guide</b></div>
 <article>
 <h1>Getting Started</h1>
-<p>Use a local checkout of the 0.3.0 candidate. You need Rust 1.89 or newer with Edition 2024 support. For the first window use a desktop session with a working GPU backend. If you only have CI, start with <a href="../advanced/testing.html">headless tests</a>.</p>
-<h2 id="install">Create a sibling project<a class="permalink" href="#install" aria-label="Link · Create a sibling project">#</a></h2>
-<p>From the directory containing the <code>Meneau</code> checkout, create a binary crate. Keep it outside the framework workspace so Cargo resolves your chosen features independently.</p>
+<p>Install Meneau <code>0.3.0</code> from crates.io. You need Rust 1.89 or newer with Edition 2024 support. For the first window use a desktop session with a working GPU backend. If you only have CI, start with <a href="../advanced/testing.html">headless tests</a>.</p>
+<h2 id="install">Create a project<a class="permalink" href="#install" aria-label="Link · Create a project">#</a></h2>
+<p>Create a new binary crate outside any framework workspace so Cargo resolves your chosen features independently.</p>
 <figure><figcaption>bash<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code>cargo new --edition 2024 notes
 cd notes</code></pre></figure>
-<p>Replace the empty dependencies section in <code>notes/Cargo.toml</code> with this one. Cargo resolves the path relative to this manifest.</p>
+<p>Replace the empty dependencies section in <code>notes/Cargo.toml</code> with this one.</p>
 <figure><figcaption>toml<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-key">[dependencies]</span>
-<span class="tok-key">meneau</span> = { <span class="tok-key">path</span> = <span class="tok-string">&quot;../Meneau/crates/meneau&quot;</span> }</code></pre></figure>
+<span class="tok-key">meneau</span> = <span class="tok-string">&quot;0.3.0&quot;</span></code></pre></figure>
 <h2 id="hello">Open the first window<a class="permalink" href="#hello" aria-label="Link · Open the first window">#</a></h2>
 <p>Replace <code>src/main.rs</code> with <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/hello.rs">hello.rs</a>. The default <code>window</code> feature brings <code>Application</code> into <code>meneau::prelude</code>. The host creates an entity for the root and asks its view for a node.</p>
 <figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
@@ -73,13 +73,13 @@ cd notes</code></pre></figure>
 <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Feature</th><th scope="col">Default</th><th scope="col">Capability</th></tr></thead><tbody><tr><td><code>theme-config</code></td><td>Yes</td><td>Parse TOML themes</td></tr><tr><td><code>ui-editing</code></td><td>Yes</td><td>Editing widgets and controlled projections</td></tr><tr><td><code>render</code></td><td>Yes</td><td>GPU renderer</td></tr><tr><td><code>window</code></td><td>Yes</td><td>Native host with <code>render</code></td></tr><tr><td><code>software</code></td><td>No</td><td>CPU renderer</td></tr><tr><td><code>ui-testing</code></td><td>No</td><td>Test sessions with <code>software</code></td></tr><tr><td><code>devtools</code></td><td>No</td><td>Incremental Inspector</td></tr><tr><td><code>automation</code></td><td>No</td><td>Local automation with <code>software</code></td></tr><tr><td><code>asset-reload</code></td><td>No</td><td>Reload assets with <code>theme-config</code></td></tr></tbody></table></div>
 <p>For a separate CPU test binary, use the following dependency and the <a href="../advanced/testing.html">test example</a>. Compare with the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/Cargo.toml">facade manifest</a> when upgrading.</p>
 <figure><figcaption>toml<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-key">[dependencies]</span>
-<span class="tok-key">meneau</span> = { <span class="tok-key">path</span> = <span class="tok-string">&quot;../Meneau/crates/meneau&quot;</span>, <span class="tok-key">default-features</span> = <span class="tok-keyword">false</span>, <span class="tok-key">features</span> = [<span class="tok-string">&quot;ui-testing&quot;</span>] }</code></pre></figure>
+<span class="tok-key">meneau</span> = { <span class="tok-key">version</span> = <span class="tok-string">&quot;0.3.0&quot;</span>, <span class="tok-key">default-features</span> = <span class="tok-keyword">false</span>, <span class="tok-key">features</span> = [<span class="tok-string">&quot;ui-testing&quot;</span>] }</code></pre></figure>
 <aside class="alert warning"><strong>Warning</strong><p>Adding <code>software</code> alone leaves defaults enabled. If <code>Application</code> disappears after disabling defaults, restore <code>window</code> for the desktop binary. Inspect the resolved graph with <code>cargo tree -e features</code>.</p></aside>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/guide/getting-started.md">View Markdown on GitHub ↗</a>
 <nav class="pager" aria-label="More pages"><a href="../guide/why-meneau.html" rel="prev"><small>← Previous</small>Why Meneau</a><a href="../guide/views.html" rel="next"><small>Next →</small>Views and Composition</a></nav>
 </main>
-<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#install" data-level="2">Create a sibling project</a><a href="#hello" data-level="2">Open the first window</a><a href="#features" data-level="2">Choose features per target</a></nav>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#install" data-level="2">Create a project</a><a href="#hello" data-level="2">Open the first window</a><a href="#features" data-level="2">Choose features per target</a></nav>
 </div>
 <dialog id="drawer" aria-label="Menu"><button id="drawer-close">Close ×</button></dialog>
 <dialog id="search" aria-label="Search docs">

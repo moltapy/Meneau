@@ -1,6 +1,6 @@
 # `meneau-config`
 
-**0.3.0 unreleased candidate** · Rust 1.89+. The example assumes a sibling Meneau checkout. This crate has no optional features.
+**0.3.0** · Rust 1.89+. This crate has no optional features.
 
 Shared configuration defaults, standard application paths, and TOML validation for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -11,7 +11,7 @@ Shared configuration defaults, standard application paths, and TOML validation f
 
 ```toml
 [dependencies]
-meneau-config = { path = "../Meneau/crates/meneau-config" }
+meneau-config = "0.3.0"
 ```
 
 ```rust

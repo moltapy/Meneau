@@ -1,27 +1,21 @@
 # Meneau roadmap
 
-The 0.3.0 unreleased candidate includes one read-only view model, scoped tasks,
-incremental scene patches, controlled editing, a frame inspector, semantic
-automation and declarative asset reload. See [migration](migration-0.3.md)
-for breaking changes.
+Meneau 0.3.0 delivers one read-only view model, scoped tasks, incremental scene
+patches, three-tier custom graphics surfaces, controlled editing, a 30-frame F12
+inspector, semantic automation, and declarative asset reload. See
+[migration](migration-0.3.md) for breaking changes from 0.2.
 
-## Before public release
+## Next milestones (0.3.x & beyond)
 
-1. Reproduce Criterion layout benchmarks (`cargo bench -p meneau-core --bench layout`),
-   selected golden frames, exact incremental GPU parity and physical DX12 readback
-   on the candidate.
-2. Verify desktop sessions, IME, accessibility and device recovery in the
-   [platform matrix](verification/0.3.0-matrix.md). Windows x64, Windows ARM64,
-   macOS, Linux X11, Linux Wayland and Linux ARM64 remain experimental.
-3. Complete downstream consumer validation against the 0.3.0 API surface.
-4. Resolve the [remaining release conditions](verification/0.3.0-gate-signoff.md)
-   with one reviewed commit and a separate release decision. Public release is NO-GO.
-
-## Future design questions
-
-Investigate an optional Rust view reload adapter for 0.3.x. Current reload
-covers themes, keymaps, catalogs and custom WGSL. macOS and Linux tray support
-and Linux file selection in the file manager remain possible follow-ups.
-Stable 1.0 APIs would need a separate compatibility review across all nine crates.
+1. Expand physical desktop hardware verification for Linux X11 and Linux Wayland
+   (currently Tier 2 CI-verified / experimental in the
+   [platform matrix](verification/0.3.0-matrix.md)), plus mixed-DPI and Intel
+   macOS checks.
+2. Investigate an optional Rust view reload adapter for 0.3.x. Current reload
+   covers themes, keymaps, catalogs, and custom WGSL shaders.
+3. Add native macOS and Linux system tray support and Linux file selection in
+   file managers.
+4. Conduct a workspace-wide compatibility review across all nine crates ahead of
+   1.0 API stabilization.
 
 Propose changes through an [RFC](https://github.com/moltapy/Meneau/issues/new?template=rfc_proposal.yml).

@@ -1,11 +1,11 @@
 # `meneau-window`
 
-**0.3.0 unreleased candidate** · Rust 1.89+. The example assumes a sibling Meneau checkout.
+**0.3.0** · Rust 1.89+.
 
 Cross-platform `winit` windowing, `wgpu` surface management, AccessKit accessibility integration, system clipboard, native dialogs, desktop open/reveal, locale detection, and Chrome Trace frame telemetry for [Meneau](https://github.com/moltapy/Meneau).
 
 - **UI- and theme-agnostic**: Has no dependency on `meneau-ui` or `meneau-theme`, while retaining `meneau-render` (`wgpu`) for synchronized Windows DWM resize (`DxgiFromVisual`).
-- `asset-reload` forwards shader reload support to the renderer. Default features are empty. All desktop targets are experimental pending [hardware checks](https://github.com/moltapy/Meneau/blob/main/docs/verification.md).
+- `asset-reload` forwards shader reload support to the renderer. Default features are empty. Windows x64 and macOS arm64 are hardware-verified Tier 1 targets; Linux X11 and Linux Wayland are Tier 2 experimental ([verification](https://github.com/moltapy/Meneau/blob/main/docs/verification.md)).
 - **Audited `unsafe`**: The only crate in the Meneau workspace containing platform FFI; every `unsafe` block is guarded by an enforced `// SAFETY:` note.
 
 ## Usage
@@ -14,7 +14,7 @@ Most application authors should start from the top-level `meneau` crate (`Applic
 
 ```toml
 [dependencies]
-meneau-window = { path = "../Meneau/crates/meneau-window" }
+meneau-window = "0.3.0"
 ```
 
 ```rust

@@ -31,18 +31,18 @@
 </nav>
 </div>
 <main id="main">
-<details id="compact-toc"><summary>本页目录</summary><a href="#install" data-level="2">创建同级项目</a><a href="#hello" data-level="2">打开第一个窗口</a><a href="#features" data-level="2">按目标选择 Feature</a></details>
+<details id="compact-toc"><summary>本页目录</summary><a href="#install" data-level="2">创建项目</a><a href="#hello" data-level="2">打开第一个窗口</a><a href="#features" data-level="2">按目标选择 Feature</a></details>
 <div class="crumb"><a href="../index.html">Meneau</a> / <b>指南</b></div>
 <article>
 <h1>快速开始与 Feature 选择</h1>
-<p>使用 0.3.0 候选版的本地仓库。需要支持 Edition 2024 的 Rust 1.89 或更新版本。第一个窗口需要可用的桌面会话和 GPU 后端。只有 CI 环境时，从<a href="../advanced/testing.html">无窗口测试</a>开始。</p>
-<h2 id="install">创建同级项目<a class="permalink" href="#install" aria-label="链接 · 创建同级项目">#</a></h2>
-<p>进入存放 <code>Meneau</code> 仓库的上级目录，新建一个二进制 crate。把它放在框架工作区外，让 Cargo 独立解析你选择的 Feature。</p>
+<p>从 crates.io 安装 Meneau <code>0.3.0</code>。需要支持 Edition 2024 的 Rust 1.89 或更新版本。第一个窗口需要可用的桌面会话和 GPU 后端。只有 CI 环境时，从<a href="../advanced/testing.html">无窗口测试</a>开始。</p>
+<h2 id="install">创建项目<a class="permalink" href="#install" aria-label="链接 · 创建项目">#</a></h2>
+<p>新建一个独立的二进制 crate，让 Cargo 独立解析你选择的 Feature。</p>
 <figure><figcaption>bash<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code>cargo new --edition 2024 notes
 cd notes</code></pre></figure>
-<p>用下列内容替换 <code>notes/Cargo.toml</code> 中的空依赖节。Cargo 相对此清单文件解析路径。</p>
+<p>用下列内容替换 <code>notes/Cargo.toml</code> 中的空依赖节。</p>
 <figure><figcaption>toml<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-key">[dependencies]</span>
-<span class="tok-key">meneau</span> = { <span class="tok-key">path</span> = <span class="tok-string">&quot;../Meneau/crates/meneau&quot;</span> }</code></pre></figure>
+<span class="tok-key">meneau</span> = <span class="tok-string">&quot;0.3.0&quot;</span></code></pre></figure>
 <h2 id="hello">打开第一个窗口<a class="permalink" href="#hello" aria-label="链接 · 打开第一个窗口">#</a></h2>
 <p>把 <code>src/main.rs</code> 替换为 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/hello.rs">hello.rs</a>。默认开启的 <code>window</code> 让 <code>meneau::prelude</code> 导出 <code>Application</code>。宿主为根模型创建实体，再向视图请求节点。</p>
 <figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::*;
@@ -73,13 +73,13 @@ cd notes</code></pre></figure>
 <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Feature</th><th scope="col">默认</th><th scope="col">能力</th></tr></thead><tbody><tr><td><code>theme-config</code></td><td>是</td><td>解析 TOML 主题</td></tr><tr><td><code>ui-editing</code></td><td>是</td><td>编辑控件与受控投影</td></tr><tr><td><code>render</code></td><td>是</td><td>GPU 渲染器</td></tr><tr><td><code>window</code></td><td>是</td><td>原生宿主，启用 <code>render</code></td></tr><tr><td><code>software</code></td><td>否</td><td>CPU 渲染器</td></tr><tr><td><code>ui-testing</code></td><td>否</td><td>测试会话，启用 <code>software</code></td></tr><tr><td><code>devtools</code></td><td>否</td><td>增量透视</td></tr><tr><td><code>automation</code></td><td>否</td><td>本地自动化，启用 <code>software</code></td></tr><tr><td><code>asset-reload</code></td><td>否</td><td>热重载，启用 <code>theme-config</code></td></tr></tbody></table></div>
 <p>独立的 CPU 测试程序可以改用下列依赖和<a href="../advanced/testing.html">测试示例</a>。升级时请对照<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/Cargo.toml">门面清单</a>。</p>
 <figure><figcaption>toml<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-key">[dependencies]</span>
-<span class="tok-key">meneau</span> = { <span class="tok-key">path</span> = <span class="tok-string">&quot;../Meneau/crates/meneau&quot;</span>, <span class="tok-key">default-features</span> = <span class="tok-keyword">false</span>, <span class="tok-key">features</span> = [<span class="tok-string">&quot;ui-testing&quot;</span>] }</code></pre></figure>
+<span class="tok-key">meneau</span> = { <span class="tok-key">version</span> = <span class="tok-string">&quot;0.3.0&quot;</span>, <span class="tok-key">default-features</span> = <span class="tok-keyword">false</span>, <span class="tok-key">features</span> = [<span class="tok-string">&quot;ui-testing&quot;</span>] }</code></pre></figure>
 <aside class="alert warning"><strong>注意</strong><p>只添加 <code>software</code> 会保留默认项。关闭默认项后若找不到 <code>Application</code>，请给桌面程序恢复 <code>window</code>。用 <code>cargo tree -e features</code> 查看实际解析结果。</p></aside>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/guide/getting-started.md">在 GitHub 查看 Markdown 源文 ↗</a>
 <nav class="pager" aria-label="继续阅读"><a href="../guide/why-meneau.html" rel="prev"><small>← 上一篇</small>为什么选 Meneau</a><a href="../guide/views.html" rel="next"><small>下一篇 →</small>视图与组件组合</a></nav>
 </main>
-<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#install" data-level="2">创建同级项目</a><a href="#hello" data-level="2">打开第一个窗口</a><a href="#features" data-level="2">按目标选择 Feature</a></nav>
+<nav id="toc" aria-label="本页目录"><strong>本页目录</strong><a href="#install" data-level="2">创建项目</a><a href="#hello" data-level="2">打开第一个窗口</a><a href="#features" data-level="2">按目标选择 Feature</a></nav>
 </div>
 <dialog id="drawer" aria-label="目录"><button id="drawer-close">关闭 ×</button></dialog>
 <dialog id="search" aria-label="搜索文档">

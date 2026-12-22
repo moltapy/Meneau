@@ -1,6 +1,6 @@
 # `meneau-theme`
 
-**0.3.0 unreleased candidate** · Rust 1.89+. The example assumes a sibling Meneau checkout.
+**0.3.0** · Rust 1.89+.
 
 Semantic color palettes, WCAG AA/AAA contrast checking, color-vision deficiency simulation (`ColorVision`), system color scheme resolution, and optional TOML theme configuration for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -11,7 +11,7 @@ Semantic color palettes, WCAG AA/AAA contrast checking, color-vision deficiency 
 
 ```toml
 [dependencies]
-meneau-theme = { path = "../Meneau/crates/meneau-theme" }
+meneau-theme = "0.3.0"
 ```
 
 ```rust

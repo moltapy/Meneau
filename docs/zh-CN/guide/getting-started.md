@@ -1,22 +1,22 @@
 # 快速开始与 Feature 选择
 
-使用 0.3.0 候选版的本地仓库。需要支持 Edition 2024 的 Rust 1.89 或更新版本。第一个窗口需要可用的桌面会话和 GPU 后端。只有 CI 环境时，从[无窗口测试](../advanced/testing.md)开始。
+从 crates.io 安装 Meneau `0.3.0`。需要支持 Edition 2024 的 Rust 1.89 或更新版本。第一个窗口需要可用的桌面会话和 GPU 后端。只有 CI 环境时，从[无窗口测试](../advanced/testing.md)开始。
 
 <!-- anchor: install -->
-## 创建同级项目
+## 创建项目
 
-进入存放 `Meneau` 仓库的上级目录，新建一个二进制 crate。把它放在框架工作区外，让 Cargo 独立解析你选择的 Feature。
+新建一个独立的二进制 crate，让 Cargo 独立解析你选择的 Feature。
 
 ```bash
 cargo new --edition 2024 notes
 cd notes
 ```
 
-用下列内容替换 `notes/Cargo.toml` 中的空依赖节。Cargo 相对此清单文件解析路径。
+用下列内容替换 `notes/Cargo.toml` 中的空依赖节。
 
 ```toml
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau" }
+meneau = "0.3.0"
 ```
 
 <!-- anchor: hello -->
@@ -72,7 +72,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 
 ```toml
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau", default-features = false, features = ["ui-testing"] }
+meneau = { version = "0.3.0", default-features = false, features = ["ui-testing"] }
 ```
 
 > [!WARNING]

@@ -1,6 +1,6 @@
 # `meneau-text`
 
-**0.3.0 unreleased candidate** · Rust 1.89+. The example assumes a sibling Meneau checkout.
+**0.3.0** · Rust 1.89+.
 
 Line-oriented Unicode text shaping (`cosmic-text`), soft wrapping, visible-window caching, glyph rasterization (`swash`), and optional text editing state for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -11,7 +11,7 @@ Line-oriented Unicode text shaping (`cosmic-text`), soft wrapping, visible-windo
 
 ```toml
 [dependencies]
-meneau-text = { path = "../Meneau/crates/meneau-text", features = ["editing"] }
+meneau-text = { version = "0.3.0", features = ["editing"] }
 ```
 
 ```rust

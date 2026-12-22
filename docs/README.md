@@ -5,8 +5,8 @@
 Open `site/docs/index.html` directly from your checkout for offline search.
 在本地仓库中双击 `site/docs/index.html`，按 Ctrl+K 或 Cmd+K 搜索文档。
 
-This unreleased candidate targets document-centric Rust desktop applications.
-Start with Rust 1.89+ and a local checkout. Run `cargo doc --locked --workspace --all-features --no-deps` to browse the API for these sources.
+Meneau 0.3.0 is a native, incrementally verifiable desktop UI runtime for Rust.
+Start with Rust 1.89+ and `meneau = "0.3.0"`, or run `cargo doc --locked --workspace --all-features --no-deps` to browse the API locally.
 
 | Goal | Read |
 | --- | --- |

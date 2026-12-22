@@ -70,7 +70,9 @@ def validate_block(kind, code, features):
     elif kind == "toml":
         dep = tomllib.loads(code).get("dependencies", {}).get("meneau")
         if dep is not None:
-            require(isinstance(dep, dict), "expected a local meneau dependency")
+            if isinstance(dep, str):
+                dep = {"version": dep}
+            require(isinstance(dep, dict), "expected a meneau dependency specification")
             default, flags = dep.get("default-features", True), dep.get("features", [])
             require(isinstance(default, bool) and isinstance(flags, list) and
                     all(isinstance(flag, str) and flag in features for flag in flags),

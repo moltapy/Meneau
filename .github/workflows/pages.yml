@@ -47,7 +47,12 @@ jobs:
           python3 scripts/docs_guard.py
           node --check site/app.js
           node --check site/docs/assets/docs.js
-          node scripts/site-test.cjs
+          MODE=$(PYTHONPATH=scripts python3 -c 'import verify; print(verify.documentation_mode())')
+          if [ "$MODE" = "release" ]; then
+            node scripts/site-test.cjs --release
+          else
+            node scripts/site-test.cjs
+          fi
       - name: Assemble site and Rust API reference
         run: |
           cargo fetch --locked

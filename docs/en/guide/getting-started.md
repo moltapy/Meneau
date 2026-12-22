@@ -1,22 +1,22 @@
 # Getting Started
 
-Use a local checkout of the 0.3.0 candidate. You need Rust 1.89 or newer with Edition 2024 support. For the first window use a desktop session with a working GPU backend. If you only have CI, start with [headless tests](../advanced/testing.md).
+Install Meneau `0.3.0` from crates.io. You need Rust 1.89 or newer with Edition 2024 support. For the first window use a desktop session with a working GPU backend. If you only have CI, start with [headless tests](../advanced/testing.md).
 
 <!-- anchor: install -->
-## Create a sibling project
+## Create a project
 
-From the directory containing the `Meneau` checkout, create a binary crate. Keep it outside the framework workspace so Cargo resolves your chosen features independently.
+Create a new binary crate outside any framework workspace so Cargo resolves your chosen features independently.
 
 ```bash
 cargo new --edition 2024 notes
 cd notes
 ```
 
-Replace the empty dependencies section in `notes/Cargo.toml` with this one. Cargo resolves the path relative to this manifest.
+Replace the empty dependencies section in `notes/Cargo.toml` with this one.
 
 ```toml
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau" }
+meneau = "0.3.0"
 ```
 
 <!-- anchor: hello -->
@@ -72,7 +72,7 @@ For a separate CPU test binary, use the following dependency and the [test examp
 
 ```toml
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau", default-features = false, features = ["ui-testing"] }
+meneau = { version = "0.3.0", default-features = false, features = ["ui-testing"] }
 ```
 
 > [!WARNING]
