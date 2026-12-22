@@ -336,7 +336,7 @@ for (const lang of ["en", "zh-CN"]) {
   }
   if (!release) assert.match(content, lang === "en" ? /experimental/ : /实验性/);
   if (lang === "zh-CN") {
-    assert.match(document.title, /窗棂/);
+    assert.match(document.title, /Rust 原生桌面 UI/);
     for (const el of attr("data-aria")) assert.match(el.attrs["aria-label"], /\p{Script=Han}/u);
   }
   tabs.forEach((tab, index) => {

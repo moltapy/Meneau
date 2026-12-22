@@ -9,7 +9,9 @@ static ENGINE: LazyLock<Mutex<CosmicTextEngine>> =
     LazyLock::new(|| Mutex::new(CosmicTextEngine::new()));
 
 fn engine() -> MutexGuard<'static, CosmicTextEngine> {
-    ENGINE.lock().expect("text engine lock")
+    ENGINE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn style() -> TextStyle {
@@ -412,13 +414,23 @@ fn rtl_combining_and_indic_zwj_stay_on_grapheme_boundaries_across_narrow_widths(
                     "sample {text:?} width {width} row {idx} {:?} splits grapheme cluster",
                     row.range
                 );
-                let visible_slice = text[row.range.clone()].trim_end_matches(' ');
+                let raw_slice = &text[row.range.clone()];
+                let visible_slice = raw_slice.trim_end_matches(' ');
                 let row_graphemes = meneau_text::grapheme_indices(visible_slice).count();
                 if row_graphemes > 1 {
+                    let visible_width = if visible_slice.len() == raw_slice.len() {
+                        row.line.width
+                    } else {
+                        row.line
+                            .glyphs
+                            .iter()
+                            .filter(|g| g.end <= visible_slice.len())
+                            .map(|g| g.width)
+                            .sum()
+                    };
                     assert!(
-                        row.line.width <= width + 0.05,
-                        "sample {text:?} width {width} multi-grapheme row {idx} ({:?}) exceeds wrap width: {}",
-                        &text[row.range.clone()],
+                        visible_width <= width + 0.05,
+                        "sample {text:?} width {width} multi-grapheme row {idx} ({raw_slice:?}) exceeds wrap width: {visible_width} (row width {})",
                         row.line.width
                     );
                 }

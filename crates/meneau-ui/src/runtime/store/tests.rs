@@ -416,4 +416,59 @@ fn new_entity_swap_and_guard_take_do_not_corrupt_or_wedge_contexts() {
         cx.emit(CounterChanged(2));
     });
     assert_eq!(sub_hits.get(), 2);
+
+    // Three-listener ordering test: `[front, mid, back]`. When `mid` moves
+    // `AppContext` out via `mem::take` and returns normally, `back` must NOT
+    // be invoked against the empty replacement context (which would drop it),
+    // and must remain attached to the original context on subsequent rounds.
+    let mut app3 = AppContext::new();
+    let emitter = app3.new_entity(|_| Counter { value: 0 });
+    let obs_counts = Rc::new(RefCell::new([0usize; 3]));
+    let sub_counts = Rc::new(RefCell::new([0usize; 3]));
+    let stolen3: Rc<RefCell<Option<AppContext>>> = Rc::new(RefCell::new(None));
+    let mut keep_watchers = Vec::new();
+    let mut keep_subs = Vec::new();
+
+    for idx in 0..3 {
+        let obs_counts = Rc::clone(&obs_counts);
+        let stolen3_obs = Rc::clone(&stolen3);
+        let w = app3.new_entity(|ecx| {
+            ecx.observe(&emitter, move |_: &mut Counter, _, cx| {
+                obs_counts.borrow_mut()[idx] += 1;
+                if idx == 1 && obs_counts.borrow()[1] == 1 {
+                    *stolen3_obs.borrow_mut() = Some(std::mem::take(cx.app()));
+                }
+            })
+            .unwrap()
+            .detach();
+            Counter { value: idx as i32 }
+        });
+        keep_watchers.push(w);
+
+        let sub_counts = Rc::clone(&sub_counts);
+        let stolen3_sub = Rc::clone(&stolen3);
+        let s = app3.subscribe(&emitter, move |_: &CounterChanged, app| {
+            sub_counts.borrow_mut()[idx] += 1;
+            if idx == 1 && sub_counts.borrow()[1] == 1 {
+                *stolen3_sub.borrow_mut() = Some(std::mem::take(app));
+            }
+        });
+        keep_subs.push(s);
+    }
+    let _keep = (keep_watchers, keep_subs);
+
+    emitter.update(&mut app3, |_, cx| cx.notify());
+    assert_eq!(*obs_counts.borrow(), [1, 1, 0]);
+    let mut restored_obs = stolen3.borrow_mut().take().expect("taken by mid observer");
+    emitter.update(&mut restored_obs, |_, cx| cx.notify());
+    assert_eq!(*obs_counts.borrow(), [2, 2, 1]);
+
+    emitter.update(&mut restored_obs, |_, cx| cx.emit(CounterChanged(10)));
+    assert_eq!(*sub_counts.borrow(), [1, 1, 0]);
+    let mut restored_sub = stolen3
+        .borrow_mut()
+        .take()
+        .expect("taken by mid subscriber");
+    emitter.update(&mut restored_sub, |_, cx| cx.emit(CounterChanged(20)));
+    assert_eq!(*sub_counts.borrow(), [2, 2, 1]);
 }

@@ -35,7 +35,7 @@
 <div class="crumb"><a href="index.html">Meneau</a> / <b>文档</b></div>
 <article>
 <h1>文档首页</h1>
-<p>用 Rust 和 Meneau 0.3.0 写一个桌面编辑器。从一个窗口、一个按钮起步，逐步让每个面板拥有独立的生命周期，让多个视图共享一份文档，再测量每次编辑的代价。本手册针对尚未发布的仓库候选版。</p>
+<p>用 Rust 和 Meneau 0.3.0 构建原生桌面应用、多面板工作区、自定义图形/画布视口与受控文档工具。从一个窗口、一个按钮起步，逐步组合独立生命周期的面板、自定义图形表面或共享受控文档，并量化每一次更新的实际开销。本手册针对尚未发布的仓库候选版。</p>
 <h2 id="first-frame">从模型到第一帧<a class="permalink" href="#first-frame" aria-label="链接 · 从模型到第一帧">#</a></h2>
 <p>模型拥有数据，只读视图描述当前树。操作修改模型，并告诉运行时哪些读者需要新结果。先试最小的一步。在门面 crate 上设置 <code>default-features = false</code> 就能使用 <code>AppContext</code> 和 <code>Signal</code>。下面的程序无需显示器或 GPU。</p>
 <figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::{<span class="tok-type">AppContext</span>, <span class="tok-type">Signal</span>};

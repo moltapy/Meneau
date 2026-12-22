@@ -1,6 +1,6 @@
 # Documentation
 
-Build a desktop editor with Rust and Meneau 0.3.0. Start with one window and a button. Then give each pane its own lifetime, keep one document behind several views and measure what each edit costs. This guide targets the unreleased checkout.
+Build native desktop apps, multi-pane workspaces, custom graphics/canvas surfaces, and document tools with Rust and Meneau 0.3.0. Start with one window and a button, then compose isolated panes, custom viewports, or shared external documents and measure what each update costs. This guide targets the unreleased checkout.
 
 <!-- anchor: first-frame -->
 ## From a model to a frame

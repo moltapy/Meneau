@@ -230,6 +230,8 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
             require(not re.search(r'(?:^|\b)(?:FAIL|FAILED)(?:\b|$)|test result:\s*FAILED|\b[1-9]\d*\s+failed\b|"readback_passed"\s*:\s*false\b',
                                   output), f"evidence output indicates failure for {row_id}")
             if check == "DX12 readback":
+                require("test result: ok." in output and bool(re.search(r"\b[1-9]\d*\s+passed\b", output)),
+                        f"DX12 evidence output missing passing Cargo test summary for {row_id}")
                 matches = re.findall(r"(?m)^\s*DX12_READBACK\s+(\{.*\})\s*$", output)
                 require(len(matches) == 1,
                         f"DX12 evidence output must contain exactly one DX12_READBACK JSON object for {row_id}")
@@ -239,6 +241,12 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
                     raise ValueError(f"invalid DX12_READBACK JSON for {row_id}: {exc}") from exc
                 require(isinstance(dx12_record, dict) and dx12_record.get("readback_passed") is True,
                         f"DX12 evidence output missing readback_passed: true confirmation for {row_id}")
+                expected_px = dx12_record.get("expected_pixel")
+                actual_px = dx12_record.get("actual_pixel")
+                valid_px = lambda px: (isinstance(px, list) and len(px) == 4
+                                       and all(type(c) is int and 0 <= c <= 255 for c in px))
+                require(valid_px(expected_px) and valid_px(actual_px) and actual_px == expected_px,
+                        f"DX12 evidence output pixel mismatch or invalid RGBA array for {row_id}")
         elif evidence_dir is not None:
             # In candidate mode, verify local verification log files whenever present on disk.
             log_map = {("Windows", "x64", "DX12 readback"): Path(evidence_dir) / "dx12.log",

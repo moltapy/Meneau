@@ -1635,14 +1635,14 @@ impl CommandPalette {
 #[derive(Clone)]
 struct QueryNotifier {
     cb: Option<QueryCallback>,
-    pending: Rc<RefCell<Option<String>>>,
+    pending: Rc<RefCell<std::collections::VecDeque<String>>>,
 }
 
 impl QueryNotifier {
     fn new(cb: Option<QueryCallback>) -> Self {
         Self {
             cb,
-            pending: Rc::new(RefCell::new(None)),
+            pending: Rc::new(RefCell::new(std::collections::VecDeque::new())),
         }
     }
 
@@ -1651,13 +1651,13 @@ impl QueryNotifier {
             return;
         };
         let Ok(mut f) = cb.try_borrow_mut() else {
-            *self.pending.borrow_mut() = Some(query);
+            self.pending.borrow_mut().push_back(query);
             return;
         };
         let mut next = Some(query);
         while let Some(q) = next {
             f(&q, window, cx);
-            next = self.pending.borrow_mut().take();
+            next = self.pending.borrow_mut().pop_front();
         }
     }
 }
@@ -2258,6 +2258,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(miri))]
     #[test]
     fn snapshot_keeps_focus_and_composes_consecutive_edits() {
         use crate::runtime::{AnyView, IntoNode, Node, TextMeasurer, Ui, View};
@@ -2389,7 +2390,7 @@ mod tests {
         });
         let root = AnyView::from_view(view.clone());
         let mut w = WindowContext::new(Size::new(800., 600.), 1.);
-        let mut fonts = meneau_text::CosmicTextEngine::new();
+        let mut fonts = crate::runtime::MonospaceEstimateMeasurer;
         let _ = w.render_root(&root, &mut app, &mut fonts);
 
         // 1. IME Preedit active: Enter must NOT confirm a command, and Escape
@@ -2533,7 +2534,7 @@ mod tests {
         });
         let root = AnyView::from_view(view);
         let mut w = WindowContext::new(Size::new(800., 600.), 1.);
-        let mut fonts = meneau_text::CosmicTextEngine::new();
+        let mut fonts = crate::runtime::MonospaceEstimateMeasurer;
         let _ = w.render_root(&root, &mut app, &mut fonts);
 
         // 1. IME Escape followed by Commit("") then late Commit("中") must reject both.

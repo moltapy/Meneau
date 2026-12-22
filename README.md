@@ -16,8 +16,10 @@ Desktop UI frameworks in Rust often force a trade-off between ergonomics, predic
   `View::view(&self, ui)` is strictly read-only—rendering can never mutate model state or trigger re-entrant borrow panics. Every user interaction runs inside an explicit `ui.action` transaction with coalesced notifications.
 - **Verifiable incremental rendering**
   Fine-grained `Signal` and `Memo` bindings update cached paint slots (`bg`, `border_color`, `opacity`) in place without rebuilding the view tree, re-running layout, or cloning the scene. Every frame emits a structured `FrameReport`; opt in to `devtools` and press **F12** (tested at 10,000 nodes) to inspect live damage regions, paint-slot hits, and fallback reasons over a 30-frame history.
+- **Three-tier custom graphics & viewport extensions**
+  Go beyond standard form controls: use `canvas` for custom 2D vector and image drawing, `observe_bounds` for geometry-aware overlays and layout anchors, and `Surface` for full GPU/3D/image-plugin/terminal viewports with first-class hit-testing, focus, IME, and accessibility.
 - **Application-owned document editing**
-  Built for IDEs and document-centric tools: your application remains the single source of truth for text buffers, revisions, and undo history. Project a 100,000-line `TextSnapshot` across independent split views and validate every `EditRequest` by document, view, and revision—with native IME, CRLF, and stale-edit protection.
+  Your application remains the single source of truth for text buffers, revisions, and undo history. Project a 100,000-line `TextSnapshot` across independent split views and validate every `EditRequest` by document, view, and revision—with native IME, CRLF, and stale-edit protection.
 - **Deterministic testing, semantic automation & safe asset reload**
   Enable `ui-testing` to drive apps headlessly through `TestSession` with virtual time, CPU pixel snapshots, semantic assertions, and self-contained HTML diff reports on failure. Opt in to `automation` (explicit stdio or token-authenticated loopback) for structured external control, and `asset-reload` to live-reload themes, keymaps, catalogs, and WGSL shaders with automatic rollback on invalid input.
 

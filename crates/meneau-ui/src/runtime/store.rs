@@ -581,6 +581,9 @@ impl AppContext {
                         if (entry.callback)(guard.app) && entry.active.load(Ordering::Acquire) {
                             guard.kept.push(entry);
                         }
+                        if guard.app.app_id != guard.origin_app_id {
+                            break;
+                        }
                     }
                     drop(guard);
                 }
@@ -646,6 +649,9 @@ impl AppContext {
                         };
                         if alive && entry.active.load(Ordering::Acquire) {
                             guard.kept.push(entry);
+                        }
+                        if guard.app.app_id != guard.origin_app_id {
+                            break;
                         }
                     }
                     drop(guard);

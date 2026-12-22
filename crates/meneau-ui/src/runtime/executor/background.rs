@@ -453,7 +453,9 @@ mod tests {
 
         // A panic in the completion path must still retire the job and report
         // it as lost, so the task that waits for the value is not stranded.
-        let deadline = Instant::now() + Duration::from_secs(5);
+        // Allow ample slack for first-panic PDB symbol loading under
+        // `RUST_BACKTRACE=1` on slower Windows CI runners.
+        let deadline = Instant::now() + Duration::from_secs(30);
         while pool.in_flight() != 0 {
             assert!(
                 Instant::now() < deadline,

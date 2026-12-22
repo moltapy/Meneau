@@ -60,7 +60,7 @@ def completed_rows():
 def bundle(directory, rows, transform=None):
     manifest = {}
     for i, row in enumerate(rows):
-        output = (f'DX12_READBACK {{"readback_passed":true}}\ntest result: ok. 1 passed; 0 failed; check {i} completed'
+        output = (f'DX12_READBACK {{"expected_pixel":[255,0,0,255],"actual_pixel":[255,0,0,255],"readback_passed":true}}\ntest result: ok. 1 passed; 0 failed; check {i} completed'
                   if row["check"] == "DX12 readback" else f"test result: ok. 1 passed; 0 failed; check {i} completed")
         data = dict(row, exit_code=0, output=output,
                     output_sha256=hashlib.sha256(output.encode()).hexdigest())
@@ -322,6 +322,12 @@ class DocumentationTests(unittest.TestCase):
             for bad_output, expected_err in [
                 ('DX12_READBACK {"previous_readback_passed":true}\ntest result: ok. 1 passed; 0 failed;',
                  "readback_passed"),
+                ('DX12_READBACK {"expected_pixel":[255,0,0,255],"actual_pixel":[0,0,0,0],"readback_passed":true}\ntest result: ok. 1 passed; 0 failed;',
+                 "pixel mismatch"),
+                ('DX12_READBACK {"expected_pixel":[255,0,0,255],"actual_pixel":[255,0,0,255],"readback_passed":true}\ntest result: ok. 0 passed; 0 failed;',
+                 "passing Cargo test summary"),
+                ('DX12_READBACK {"expected_pixel":[255,0,0,255],"actual_pixel":[255,0,0,255],"readback_passed":true}',
+                 "passing Cargo test summary"),
                 ('DX12_READBACK {"readback_passed":false}\ntest result: ok. 1 passed; 0 failed;',
                  "indicates failure"),
                 ('DX12_READBACK {"readback_passed":true}\ntest result: FAILED. 0 passed; 1 failed;',

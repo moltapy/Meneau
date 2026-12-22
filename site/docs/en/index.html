@@ -35,7 +35,7 @@
 <div class="crumb"><a href="index.html">Meneau</a> / <b>Docs</b></div>
 <article>
 <h1>Documentation</h1>
-<p>Build a desktop editor with Rust and Meneau 0.3.0. Start with one window and a button. Then give each pane its own lifetime, keep one document behind several views and measure what each edit costs. This guide targets the unreleased checkout.</p>
+<p>Build native desktop apps, multi-pane workspaces, custom graphics/canvas surfaces, and document tools with Rust and Meneau 0.3.0. Start with one window and a button, then compose isolated panes, custom viewports, or shared external documents and measure what each update costs. This guide targets the unreleased checkout.</p>
 <h2 id="first-frame">From a model to a frame<a class="permalink" href="#first-frame" aria-label="Link · From a model to a frame">#</a></h2>
 <p>A model owns data. A read-only view describes the current tree. An action updates the model and tells the runtime which readers need fresh output. Try the smallest part first. With <code>default-features = false</code> the facade already has <code>AppContext</code> and <code>Signal</code>. This program needs neither a display nor a GPU.</p>
 <figure><figcaption>rust<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::{<span class="tok-type">AppContext</span>, <span class="tok-type">Signal</span>};
