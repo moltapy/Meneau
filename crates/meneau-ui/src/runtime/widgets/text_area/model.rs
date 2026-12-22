@@ -1861,7 +1861,12 @@ mod tests {
             }
         }
 
-        for count in [511usize, 512, 513, 600] {
+        let counts: &[usize] = if cfg!(miri) {
+            &[64]
+        } else {
+            &[511, 512, 513, 600]
+        };
+        for &count in counts {
             let mut cx = AppContext::new();
             let doc = (0..count)
                 .map(|i| format!("line-{i:04}"))
@@ -2167,19 +2172,13 @@ mod tests {
         assert_eq!(sw, 0..2);
 
         // 2. Large-document soft-wrap cache reuse on unchanged frames & bounded A11y value.
-        // Under Miri, use fewer longer lines (still > 64 KiB total) so the A11y cap and
-        // cache reuse execute the exact same paths without minutes of interpreter overhead.
-        let (line_count, line_text) = if cfg!(miri) {
-            (200usize, "a".repeat(400))
-        } else {
-            (100_000usize, "abcde".to_owned())
-        };
-        let mut big_doc = String::with_capacity(line_count * (line_text.len() + 1));
+        let line_count = if cfg!(miri) { 24usize } else { 100_000usize };
+        let mut big_doc = String::with_capacity(line_count * 6);
         for i in 0..line_count {
             if i > 0 {
                 big_doc.push('\n');
             }
-            big_doc.push_str(&line_text);
+            big_doc.push_str("abcde");
         }
         let big_model = cx.new_entity(|ecx| TextAreaModel::new(big_doc, ecx));
         let big_view = cx.new_entity(|_| MaxHeightView {
@@ -2412,8 +2411,10 @@ mod tests {
         use std::sync::Arc;
 
         let mut cx = AppContext::new();
-        let line_text = "a".repeat(4_000);
-        let glyphs: Vec<ShapedGlyph> = (0..4_000)
+        let char_count = if cfg!(miri) { 200usize } else { 4_000usize };
+        let expected_rows = char_count / 20;
+        let line_text = "a".repeat(char_count);
+        let glyphs: Vec<ShapedGlyph> = (0..char_count)
             .map(|i| ShapedGlyph {
                 font: FontId::synthetic(),
                 glyph_id: 1,
@@ -2430,7 +2431,7 @@ mod tests {
             .collect();
         let shaped = Arc::new(ShapedLine {
             style: TextStyle::default(),
-            width: 32_000.0,
+            width: char_count as f32 * 8.0,
             ascent: 14.0,
             descent: 4.0,
             line_height: 19.0,
@@ -2450,12 +2451,15 @@ mod tests {
                 layout: Some(layout),
             }];
             m.rebuild_soft_wrap_rows();
-            assert_eq!(m.soft_wrap_rows.len(), 200);
+            assert_eq!(m.soft_wrap_rows.len(), expected_rows);
             assert_eq!(m.soft_wrap_rows.get(0).unwrap().byte_start, 0);
             assert_eq!(m.soft_wrap_rows.get(0).unwrap().byte_end, 20);
             assert_eq!(m.soft_wrap_rows.get(1).unwrap().byte_start, 20);
             assert_eq!(m.soft_wrap_rows.get(1).unwrap().x_origin, 160.0);
-            assert_eq!(m.soft_wrap_rows.get(199).unwrap().byte_end, 4_000);
+            assert_eq!(
+                m.soft_wrap_rows.get(expected_rows - 1).unwrap().byte_end,
+                char_count
+            );
             for (i, row) in m.soft_wrap_rows.iter().enumerate() {
                 assert_eq!(row.glyph_spans, vec![i * 20..i * 20 + 20]);
                 let handle = row

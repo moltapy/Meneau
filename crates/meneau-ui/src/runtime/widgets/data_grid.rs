@@ -1412,10 +1412,14 @@ mod tests {
             DataGridColumn::new("Key").width(180.0),
             DataGridColumn::new("Index").width(120.0),
         ];
-        let rows: Vec<_> = (0..2000)
+        let row_count = if cfg!(miri) { 120usize } else { 2000usize };
+        let last_row = row_count - 1;
+        let expected_h = row_count as f32 * 30.0;
+        let last_key = format!("item-{last_row:04}");
+        let rows: Vec<_> = (0..row_count)
             .map(|i| {
                 // Reverse lexicographical keys so sorting reorders every row.
-                let rev = 1999 - i;
+                let rev = last_row - i;
                 DataGridRow::new(
                     format!("row-{i}"),
                     vec![format!("item-{rev:04}").into(), format!("{i}").into()],
@@ -1424,7 +1428,7 @@ mod tests {
             .collect();
         let model = cx.new_entity(|cx| DataGridModel::new(cols, rows, cx));
 
-        // Sort ascending by Key -> row 1999 ("item-0000") becomes first, row 0 ("item-1999") last.
+        // Sort ascending by Key -> last row ("item-0000") becomes first, row 0 last.
         model.update(&mut cx, |m, cx| {
             m.set_sort(Some(DataGridSort::new(0, SortDirection::Ascending)), cx);
         });
@@ -1432,8 +1436,8 @@ mod tests {
             .read(&cx)
             .map(DataGridModel::visible_row_indices)
             .unwrap_or_default();
-        assert_eq!(sorted.len(), 2000);
-        assert_eq!(sorted.first(), Some(&1999));
+        assert_eq!(sorted.len(), row_count);
+        assert_eq!(sorted.first(), Some(&last_row));
         assert_eq!(sorted.last(), Some(&0));
 
         // Check that `request_layout` builds only a bounded virtualized slice of rows.
@@ -1459,8 +1463,8 @@ mod tests {
             .map(ScrollViewModel::content_height)
             .unwrap_or(0.0);
         assert!(
-            (total_content_h - 60_000.0).abs() < 1.0,
-            "virtualized spacer geometry must preserve exact 60000px content height, got {total_content_h}"
+            (total_content_h - expected_h).abs() < 1.0,
+            "virtualized spacer geometry must preserve exact {expected_h}px content height, got {total_content_h}"
         );
 
         window.focus(focus);
@@ -1480,13 +1484,13 @@ mod tests {
                 .read(&cx)
                 .map(ScrollViewModel::offset_y)
                 .unwrap_or(0.0)
-                > 50_000.0
+                > expected_h - 400.0
         );
         assert!(
             bottom_scene
                 .texts()
                 .iter()
-                .any(|r| r.text.as_ref() == "item-1999"),
+                .any(|r| r.text.as_ref() == last_key),
             "virtualized bottom row must render after End navigation"
         );
 
@@ -1496,7 +1500,7 @@ mod tests {
         assert!(
             top.texts()
                 .iter()
-                .any(|r| r.text.as_ref() == "item-1999" && r.bounds.y < 65.)
+                .any(|r| r.text.as_ref() == last_key && r.bounds.y < 65.)
         );
         model.update(&mut cx, |m, cx| {
             m.set_sort(Some(DataGridSort::new(0, SortDirection::Ascending)), cx);

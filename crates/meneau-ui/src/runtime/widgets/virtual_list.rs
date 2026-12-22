@@ -179,11 +179,17 @@ mod tests {
     use super::*;
     #[test]
     fn a10_ten_thousand_dynamic_rows() {
-        let mut list = VariableHeightVirtualList::new(10000, 20.);
+        let count = if cfg!(miri) { 200usize } else { 10_000usize };
+        let mut list = VariableHeightVirtualList::new(count, 20.);
         list.set_viewport(300., 200., 1);
         list.set_overscan(2, 3);
         assert_eq!(list.range(), 0..13);
-        for first in [0, 55, 5000, 9900, 71] {
+        let jumps: &[usize] = if cfg!(miri) {
+            &[0, 55, 120, 180, 71]
+        } else {
+            &[0, 55, 5000, 9900, 71]
+        };
+        for &first in jumps {
             list.jump_to(first);
             let mut calls = 0;
             let rows = list.build(|i, _| {

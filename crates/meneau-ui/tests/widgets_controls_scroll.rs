@@ -423,7 +423,8 @@ impl View for TextAreaHarness {
 #[test]
 fn text_area_virtualizes_5000_lines_and_supports_sticky_goal_x_tab_ime_and_undo() {
     let mut cx = AppContext::new();
-    let big_doc = (1..=5000)
+    let line_count = if cfg!(miri) { 160usize } else { 5000usize };
+    let big_doc = (1..=line_count)
         .map(|i| format!("line-{i:04}-payload"))
         .collect::<Vec<_>>()
         .join("\n");
@@ -438,8 +439,8 @@ fn text_area_virtualizes_5000_lines_and_supports_sticky_goal_x_tab_ime_and_undo(
     let mut measurer = MonospaceEstimateMeasurer;
 
     let scene = window.render_root(&root, &mut cx, &mut measurer);
-    // 5,000 lines inside 200px viewport (~10 visible lines) => scene emits <= 30 text runs (lines + gutter nums), NOT 10,000!
-    assert_eq!(model.read(&cx).map(|m| m.line_count()), Some(5000));
+    // Large doc inside 200px viewport (~10 visible lines) => scene emits <= 35 text runs.
+    assert_eq!(model.read(&cx).map(|m| m.line_count()), Some(line_count));
     assert!(
         scene.texts().len() <= 35,
         "expected virtualized text count <= 35, got {}",

@@ -33,10 +33,15 @@ fn update(c: &mut CommittedScene, index: usize) {
 
 #[test]
 fn unchanged_fragments_share_storage() {
-    let mut c = CommittedScene::new(list(10_000));
+    let (count, target) = if cfg!(miri) {
+        (256usize, 137usize)
+    } else {
+        (10_000usize, 555usize)
+    };
+    let mut c = CommittedScene::new(list(count));
     let old = c.snapshot();
     let scope = SceneCopyScope::begin();
-    update(&mut c, 555);
+    update(&mut c, target);
     let stats = scope.finish();
     assert_eq!(stats.patch_fragments_replaced, 1);
     assert_eq!(stats.scene_bytes_copied, 0);
@@ -48,7 +53,7 @@ fn unchanged_fragments_share_storage() {
         .zip(c.scene().iter_commands())
         .enumerate()
     {
-        assert_eq!(std::ptr::eq(a, b), i != 555);
+        assert_eq!(std::ptr::eq(a, b), i != target);
     }
 }
 

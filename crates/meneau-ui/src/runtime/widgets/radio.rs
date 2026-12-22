@@ -874,10 +874,11 @@ mod tests {
         let mut cx = AppContext::new();
         let model = cx.new_entity(|cx| RadioGroupModel::new(None, cx).with_count(3));
         let events = cx.new_entity(|cx| {
-            let sub = cx.subscribe(&model, |log: &mut Vec<RadioGroupEvent>, _, ev, _| {
+            cx.subscribe(&model, |log: &mut Vec<RadioGroupEvent>, _, ev, _| {
                 log.push(*ev);
-            });
-            std::mem::forget(sub);
+            })
+            .expect("radio group subscription")
+            .detach();
             Vec::<RadioGroupEvent>::new()
         });
 

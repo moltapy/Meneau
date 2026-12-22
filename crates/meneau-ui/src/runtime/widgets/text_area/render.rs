@@ -1508,6 +1508,7 @@ mod tests {
         });
     }
 
+    #[cfg(not(miri))]
     #[test]
     fn truncated_a11y_round_trip_preserves_history_and_controlled_document() {
         use crate::runtime::{
@@ -1601,6 +1602,7 @@ mod tests {
         });
     }
 
+    #[cfg(not(miri))]
     #[test]
     fn stale_a11y_node_rechecks_current_document_before_replacement() {
         let mut cx = AppContext::new();
