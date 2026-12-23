@@ -114,6 +114,7 @@ jobs:
 
       - name: Require a dry run and verified archive provenance for this crate
         run: |
+          cargo package --locked -p "$CRATE"
           cargo publish --locked --dry-run -p "$CRATE"
           python3 scripts/verify.py --check-packages target/package --crate "$CRATE" --expected-sha "$CANDIDATE"
 
