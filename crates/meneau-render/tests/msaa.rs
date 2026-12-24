@@ -119,6 +119,7 @@ fn a_resolve_pass_without_draws_keeps_the_multisampled_content() {
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let resolve = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("probe resolve"),
@@ -133,6 +134,7 @@ fn a_resolve_pass_without_draws_keeps_the_multisampled_content() {
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let msaa_view = msaa.create_view(&wgpu::TextureViewDescriptor::default());
     let resolve_view = resolve.create_view(&wgpu::TextureViewDescriptor::default());

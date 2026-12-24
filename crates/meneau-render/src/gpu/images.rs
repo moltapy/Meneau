@@ -152,6 +152,7 @@ impl GpuRenderer {
             format: self.image_format(),
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let premultiplied = premultiply_image_rgba8(data.pixels(), self.linear_colors);
         let upload_pixels = premultiplied.as_deref().unwrap_or(data.pixels());

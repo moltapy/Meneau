@@ -1,36 +1,607 @@
-//! Workbench shell. The initial benchmark measures only window creation.
+//! Nested panes, virtual files, a command palette and transactional native tear-off.
 #![forbid(unsafe_code)]
-use meneau::window::winit::{
-    application::ApplicationHandler,
-    event::WindowEvent,
-    event_loop::{ActiveEventLoop, EventLoop},
-    window::{Window, WindowId},
+use meneau::{
+    desktop::{self, DesktopProgram, Wake},
+    kernel::*,
+    view::{Axis, DockOp, PaneGraph, PaneNode, Region, TabId, ViewBuilder},
+    widgets::{self, VirtualListSource},
+    window::{
+        SystemTray, TrayConfig, TrayEvent, TrayMenuEntry,
+        protocol::*,
+        winit::{
+            event::{ElementState, MouseScrollDelta, WindowEvent as Native},
+            event_loop::EventLoopProxy,
+            keyboard::{Key, NamedKey},
+        },
+    },
 };
+use std::collections::{BTreeMap, BTreeSet};
+const MAIN: WindowKey = WindowKey(1);
+const PREVIEW: WindowKey = WindowKey(2);
+const FILES: usize = 12_000;
+
+#[derive(Clone, Copy, Debug)]
+struct PendingDetach {
+    source: WindowKey,
+    pane: PaneId,
+    tab: TabId,
+    target: WindowKey,
+}
+struct Workspace {
+    graphs: BTreeMap<WindowKey, PaneGraph>,
+    pending: Option<PendingDetach>,
+    shown: BTreeSet<WindowKey>,
+    revision: u64,
+    error: Option<String>,
+}
+impl Workspace {
+    fn new() -> Self {
+        let mut graph = PaneGraph::single(PaneId(1), TabId(1));
+        graph
+            .apply(DockOp::SplitPane(
+                PaneId(1),
+                Axis::Horizontal,
+                PaneId(4),
+                PaneId(2),
+                TabId(2),
+            ))
+            .expect("split");
+        graph
+            .apply(DockOp::SplitPane(
+                PaneId(2),
+                Axis::Vertical,
+                PaneId(5),
+                PaneId(3),
+                TabId(3),
+            ))
+            .expect("split");
+        graph
+            .apply(DockOp::ResizeSplit(PaneId(4), vec![0.27, 0.73]))
+            .expect("ratios");
+        graph
+            .apply(DockOp::ResizeSplit(PaneId(5), vec![0.72, 0.28]))
+            .expect("ratios");
+        graph.panes.insert(
+            PaneId(2),
+            PaneNode::Tabs(vec![TabId(2), TabId(4)], TabId(2)),
+        );
+        Self {
+            graphs: BTreeMap::from([(MAIN, graph)]),
+            pending: None,
+            shown: BTreeSet::from([MAIN]),
+            revision: 1,
+            error: None,
+        }
+    }
+    fn detach(&mut self) {
+        if self.pending.is_some() {
+            return;
+        }
+        if self.graphs.contains_key(&PREVIEW) {
+            self.shown.insert(PREVIEW);
+            return;
+        }
+        self.pending = Some(PendingDetach {
+            source: MAIN,
+            pane: PaneId(2),
+            tab: TabId(4),
+            target: PREVIEW,
+        });
+        self.shown.insert(PREVIEW);
+        self.revision += 1;
+    }
+    fn observe(&mut self, e: WindowEvent) -> bool {
+        match e {
+            WindowEvent::Created(key, _, _) if self.pending.is_some_and(|p| p.target == key) => {
+                let Some(p) = self.pending.take() else {
+                    return false;
+                };
+                if let Some(graph) = self.graphs.get_mut(&p.source)
+                    && graph.apply(DockOp::CloseTab(p.pane, p.tab)).is_ok()
+                {
+                    self.graphs.insert(key, PaneGraph::single(PaneId(6), p.tab));
+                    self.revision += 1;
+                    return true;
+                }
+                self.shown.remove(&key);
+                self.error = Some("Source changed during detach".into());
+            }
+            WindowEvent::CreationFailed(key, error) => {
+                if self.pending.is_some_and(|p| p.target == key) {
+                    self.pending = None
+                }
+                self.shown.remove(&key);
+                self.error = Some(error);
+                self.revision += 1;
+            }
+            WindowEvent::CloseRequested(key) => {
+                self.shown.remove(&key);
+            }
+            _ => {}
+        }
+        false
+    }
+}
+fn label(tab: TabId) -> &'static str {
+    match tab.0 {
+        1 => "Explorer",
+        2 => "Workspace",
+        3 => "Output",
+        _ => "Preview",
+    }
+}
+const DARK: Color = Color::rgb(21, 26, 36);
+const PANEL: Color = Color::rgb(32, 40, 54);
+const ACTIVE: Color = Color::rgb(32, 97, 113);
+const INK: Color = Color::rgb(222, 233, 240);
+type Ui<'a> = ViewBuilder<'a, u64>;
+fn item(
+    ui: &mut Ui<'_>,
+    text: &str,
+    key: u64,
+    height: f32,
+    action: Option<u64>,
+    color: Color,
+) -> Node {
+    let mut d = NodeDesc::new(if action.is_some() {
+        WidgetKind::Button
+    } else {
+        WidgetKind::Text
+    });
+    d.key = Some(key);
+    d.props.text = text.into();
+    d.props.fill = color;
+    d.props.ink = INK;
+    d.props.radius = 4.;
+    d.props.hover = action.map(|_| Color::rgb(48, 86, 115));
+    d.props.action = action;
+    d.style.size.height = taffy::Dimension::length(height);
+    d.style.flex_shrink = 0.;
+    ui.node(d, [])
+}
 #[derive(Default)]
-struct Shell(Option<Window>);
-impl ApplicationHandler for Shell {
-    fn resumed(&mut self, el: &ActiveEventLoop) {
-        if self.0.is_none() {
-            match el.create_window(Window::default_attributes().with_title(title())) {
-                Ok(window) => self.0 = Some(window),
-                Err(error) => {
-                    eprintln!("{error}");
-                    el.exit();
+struct Files {
+    collapsed: BTreeSet<usize>,
+}
+impl Files {
+    fn source(&self, mut index: usize) -> usize {
+        for &start in &self.collapsed {
+            if index > start { index += 99 } else { break }
+        }
+        index
+    }
+    fn toggle(&mut self, key: usize) {
+        if !self.collapsed.insert(key) {
+            self.collapsed.remove(&key);
+        }
+    }
+}
+impl VirtualListSource<u64> for Files {
+    fn row_count(&self) -> usize {
+        FILES - self.collapsed.len() * 99
+    }
+    fn item_key(&self, i: usize) -> u64 {
+        100 + self.source(i) as u64
+    }
+    fn summary(&self, i: usize) -> Option<String> {
+        let i = self.source(i);
+        (i < FILES).then(|| {
+            if i.is_multiple_of(100) {
+                format!(
+                    "  {}  Module {:03}",
+                    if self.collapsed.contains(&i) {
+                        "▸"
+                    } else {
+                        "▾"
+                    },
+                    i / 100 + 1
+                )
+            } else {
+                format!("      source_{i:05}.rs")
+            }
+        })
+    }
+    fn project_item(&self, i: usize, ui: &mut Ui<'_>) -> Node {
+        let key = self.item_key(i);
+        item(
+            ui,
+            &self.summary(i).unwrap_or_default(),
+            key,
+            22.,
+            Some(key),
+            if self.source(i).is_multiple_of(100) {
+                ACTIVE
+            } else {
+                PANEL
+            },
+        )
+    }
+}
+fn panel(ui: &mut Ui<'_>, children: Vec<Node>, width: f32, height: f32, vertical: bool) -> Node {
+    let mut d = NodeDesc::new(WidgetKind::Container);
+    d.style.size = taffy::Size {
+        width: taffy::Dimension::length(width.max(1.)),
+        height: taffy::Dimension::length(height.max(1.)),
+    };
+    if vertical {
+        d.style.flex_direction = taffy::FlexDirection::Column
+    }
+    d.props.fill = DARK;
+    ui.node(d, children)
+}
+struct Projection<'a> {
+    files: &'a Files,
+    graph: &'a PaneGraph,
+    first: usize,
+    selected: u64,
+    palette: bool,
+    status: &'a str,
+}
+impl Projection<'_> {
+    fn pane(&self, ui: &mut Ui<'_>, pane: PaneId, w: f32, h: f32) -> Node {
+        match &self.graph.panes[&pane] {
+            PaneNode::Split(axis, children, ratios) => {
+                let vertical = *axis == Axis::Vertical;
+                let items = children
+                    .iter()
+                    .zip(ratios)
+                    .map(|(&child, &ratio)| {
+                        let (width, height) = if vertical {
+                            (w, h * ratio)
+                        } else {
+                            (w * ratio, h)
+                        };
+                        self.pane(ui, child, width, height)
+                    })
+                    .collect();
+                panel(ui, items, w, h, vertical)
+            }
+            PaneNode::Tabs(tabs, active) => {
+                let mut buttons = vec![];
+                for tab in tabs {
+                    buttons.push(item(
+                        ui,
+                        &format!("   {}   ", label(*tab)),
+                        tab.0,
+                        34.,
+                        Some(tab.0),
+                        if tab == active { ACTIVE } else { PANEL },
+                    ));
+                }
+                let mut nodes = vec![ui.stack(false, buttons)];
+                match active.0 {
+                    1 => nodes.extend(widgets::project_rows(
+                        self.files,
+                        ui,
+                        self.first,
+                        ((h - 34.).max(0.) / 22.) as usize,
+                        0,
+                    )),
+                    3 => nodes.push(item(ui, self.status, 10, 28., None, PANEL)),
+                    _ => {
+                        nodes.push(item(
+                            ui,
+                            &format!("    source_{:05}.rs", self.selected),
+                            10,
+                            40.,
+                            None,
+                            DARK,
+                        ));
+                        nodes.push(item(ui, "    Ctrl+P    Commands", 11, 30., Some(10), PANEL));
+                        if self.palette {
+                            nodes.push(item(
+                                ui,
+                                "    Open preview in a new window",
+                                12,
+                                32.,
+                                Some(11),
+                                ACTIVE,
+                            ));
+                            nodes.push(item(
+                                ui,
+                                "    Jump to module 100",
+                                13,
+                                32.,
+                                Some(12),
+                                PANEL,
+                            ));
+                        } else {
+                            nodes.push(item(
+                                ui,
+                                "    Drag Preview outside the window or press F4.",
+                                12,
+                                30.,
+                                None,
+                                DARK,
+                            ));
+                        }
+                    }
+                }
+                panel(ui, nodes, w, h, true)
+            }
+            _ => ui.label("Unknown pane"),
+        }
+    }
+}
+struct Workbench {
+    files: Files,
+    model: Workspace,
+    views: BTreeMap<WindowKey, Region<u64>>,
+    first: usize,
+    selected: u64,
+    palette: bool,
+    drag: bool,
+    outside: bool,
+    ctrl: bool,
+    scale: f64,
+    tray: Option<SystemTray>,
+    commands: Vec<WindowCommand>,
+    smoke: bool,
+    seen: BTreeSet<WindowKey>,
+}
+impl Workbench {
+    fn activate(&mut self, action: u64) {
+        match action {
+            2 | 4 => {
+                if let Some(g) = self.model.graphs.get_mut(&MAIN) {
+                    let _ = g.apply(DockOp::ActivateTab(PaneId(2), TabId(action)));
                 }
             }
+            10 => self.palette = !self.palette,
+            11 => {
+                self.model.detach();
+                self.palette = false
+            }
+            12 => {
+                self.first = 9900 - 99 * self.files.collapsed.range(..9900).count();
+                self.palette = false
+            }
+            n if n >= 100 && n.is_multiple_of(100) => {
+                self.files.toggle((n - 100) as usize);
+                self.first = self.first.min(self.files.row_count() - 1);
+            }
+            n if n >= 100 => self.selected = n - 100,
+            _ => return,
         }
-    }
-    fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
-        if event == WindowEvent::CloseRequested {
-            el.exit();
-        }
+        self.model.revision += 1
     }
 }
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    EventLoop::new()?.run_app(&mut Shell::default())?;
-    Ok(())
+impl DesktopProgram for Workbench {
+    fn windows(&self) -> WindowSet {
+        self.model
+            .shown
+            .iter()
+            .map(|&key| {
+                (
+                    key,
+                    if key == MAIN {
+                        WindowDesc::new("Workbench", (1040, 660))
+                    } else {
+                        WindowDesc::new("Preview", (540, 360))
+                    },
+                )
+            })
+            .collect()
+    }
+    fn observe(&mut self, e: WindowEvent) {
+        if let WindowEvent::Created(MAIN, _, scale) | WindowEvent::ScaleFactorChanged(MAIN, scale) =
+            &e
+        {
+            self.scale = *scale
+        }
+        if let WindowEvent::Destroyed(key) = &e {
+            self.views.remove(key);
+        }
+        if self.model.observe(e) {
+            self.commands.push(WindowCommand(
+                CommandId(self.model.revision),
+                PREVIEW,
+                NativeAction::Focus,
+            ));
+        }
+    }
+    fn commands(&mut self) -> Vec<WindowCommand> {
+        std::mem::take(&mut self.commands)
+    }
+    fn project(&mut self, k: &mut Kernel) -> Result<(), ProjectionError> {
+        let key = k.window();
+        let r = k.viewport();
+        let Some(graph) = self.model.graphs.get(&key) else {
+            return Err(ProjectionError::Unmounted);
+        };
+        let status = format!(
+            "   {}  ·  {} files  ·  first row {}",
+            self.model.error.as_deref().unwrap_or("Ready"),
+            FILES,
+            self.first + 1
+        );
+        let p = Projection {
+            files: &self.files,
+            graph,
+            first: self.first,
+            selected: self.selected,
+            palette: self.palette,
+            status: &status,
+        };
+        let view = self
+            .views
+            .entry(key)
+            .or_insert_with(|| Region::new(RegionId(1), None));
+        view.project(k, Some(DataVersion(self.model.revision)), |ui| {
+            p.pane(ui, graph.root.expect("nonempty graph"), r.width, r.height)
+        })?;
+        Ok(())
+    }
+    fn input(&mut self, k: &mut Kernel, event: &Native, delivery: Option<Delivery>) {
+        match event {
+            Native::Resized(_) | Native::ScaleFactorChanged { .. } => {
+                if let Some(v) = self.views.get_mut(&k.window()) {
+                    v.invalidate()
+                }
+            }
+            Native::MouseWheel { delta, .. } => {
+                let delta = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => *y * 3.,
+                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 22.,
+                };
+                self.first = (self.first as isize - delta.round() as isize)
+                    .clamp(0, self.files.row_count() as isize - 1)
+                    as usize;
+                self.model.revision += 1;
+            }
+            Native::ModifiersChanged(m) => self.ctrl = m.state().control_key(),
+            Native::KeyboardInput { event, .. } if event.state.is_pressed() => match &event
+                .logical_key
+            {
+                Key::Character(c) if self.ctrl && c.eq_ignore_ascii_case("p") => self.activate(10),
+                Key::Named(NamedKey::F4) => self.activate(11),
+                Key::Named(NamedKey::Escape) => {
+                    self.palette = false;
+                    self.model.revision += 1
+                }
+                _ => {}
+            },
+            Native::CursorLeft { .. } => self.outside = true,
+            Native::CursorMoved { position, .. } => {
+                let size = k.viewport();
+                self.outside = position.x < 0.
+                    || position.y < 0.
+                    || position.x >= f64::from(size.width) * self.scale
+                    || position.y >= f64::from(size.height) * self.scale;
+            }
+            Native::MouseInput {
+                state: ElementState::Pressed,
+                ..
+            } => {
+                self.drag = k.window() == MAIN
+                    && k.capture().and_then(|n| k.props(n)).and_then(|p| p.action) == Some(4)
+            }
+            Native::MouseInput {
+                state: ElementState::Released,
+                ..
+            } => {
+                if self.drag && self.outside {
+                    self.activate(11)
+                } else if let Some(action) = delivery.and_then(|d| d.action) {
+                    self.activate(action)
+                }
+                self.drag = false;
+            }
+            Native::Focused(false) => self.drag = false,
+            _ => {}
+        }
+    }
+    fn accessible(&mut self, _k: &mut Kernel, r: &accesskit::ActionRequest, d: Delivery) {
+        if r.action == accesskit::Action::Click
+            && let Some(a) = d.action
+        {
+            self.activate(a)
+        }
+    }
+    fn start(&mut self, proxy: EventLoopProxy<Wake>) {
+        if self.smoke {
+            self.model.detach();
+            return;
+        }
+        let cfg = TrayConfig::new("Meneau Workbench", [45, 164, 158, 255].repeat(256), 16, 16)
+            .with_menu(vec![
+                TrayMenuEntry::Item {
+                    id: 1,
+                    label: "Open Workbench".into(),
+                    default: true,
+                },
+                TrayMenuEntry::Item {
+                    id: 2,
+                    label: "Quit".into(),
+                    default: false,
+                },
+            ]);
+        match SystemTray::spawn(cfg, move |e| {
+            let _ = proxy.send_event(Wake::Tray(e));
+        }) {
+            Ok(tray) => self.tray = Some(tray),
+            Err(error) => self.model.error = Some(error.to_string()),
+        }
+    }
+    fn keep_alive(&self) -> bool {
+        self.tray.is_some()
+    }
+    fn wake(&mut self, w: Wake) -> bool {
+        match w {
+            Wake::Tray(TrayEvent::MenuItem(2)) => return true,
+            Wake::Tray(TrayEvent::Activate | TrayEvent::MenuItem(1)) => {
+                self.model.shown.insert(MAIN);
+            }
+            _ => {}
+        }
+        false
+    }
+    fn presented(&mut self, t: &FrameTraceRecord) -> bool {
+        if self.smoke {
+            println!(
+                "Presented {:?}, {} nodes",
+                t.window, t.diagnostics.nodes_reconciled
+            );
+        }
+        self.seen.insert(t.window);
+        self.smoke && self.seen.len() == 2
+    }
 }
-
-fn title() -> &'static str {
-    "Workbench"
+fn main() -> Result<(), String> {
+    let smoke = std::env::args().any(|s| s == "--smoke");
+    let app = Workbench {
+        files: Files::default(),
+        model: Workspace::new(),
+        views: BTreeMap::new(),
+        first: 0,
+        selected: 1,
+        palette: false,
+        drag: false,
+        outside: false,
+        ctrl: false,
+        scale: 1.,
+        tray: None,
+        commands: vec![],
+        smoke,
+        seen: BTreeSet::new(),
+    };
+    let policy = if !smoke && SystemTray::is_supported() {
+        AppExitPolicy::ExplicitOnly
+    } else {
+        AppExitPolicy::OnLastWindowClosed
+    };
+    desktop::run(app, policy)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tree_keys_survive_collapse() {
+        let mut files = Files::default();
+        let key = files.item_key(100);
+        files.toggle(0);
+        assert_eq!(files.row_count(), FILES - 99);
+        assert_eq!(key, files.item_key(1));
+        files.toggle(100);
+        assert_eq!(files.item_key(2), 300);
+        assert!(files.summary(files.row_count()).is_none());
+    }
+    #[test]
+    fn pending_rollback_and_transfer() {
+        let mut m = Workspace::new();
+        let before = m.graphs.clone();
+        m.detach();
+        assert_eq!(before, m.graphs);
+        m.observe(WindowEvent::CreationFailed(PREVIEW, "test".into()));
+        assert_eq!(before, m.graphs);
+        assert!(!m.shown.contains(&PREVIEW));
+        m.detach();
+        assert!(m.observe(WindowEvent::Created(PREVIEW, (300, 200), 1.)));
+        assert!(!m.observe(WindowEvent::Created(PREVIEW, (300, 200), 1.)));
+        assert_eq!(m.graphs.len(), 2);
+        for graph in m.graphs.values() {
+            graph.validate().unwrap()
+        }
+        assert_eq!(m.graphs[&PREVIEW], PaneGraph::single(PaneId(6), TabId(4)));
+    }
 }

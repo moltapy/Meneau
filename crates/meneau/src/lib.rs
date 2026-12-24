@@ -29,3 +29,6 @@ pub mod prelude {
     #[cfg(feature = "window")]
     pub use meneau_window::{SurfaceHost, WindowError};
 }
+
+#[cfg(all(feature = "window", feature = "software"))]
+pub mod desktop;

@@ -224,6 +224,7 @@ fn render_pixel(format: wgpu::TextureFormat, scene: &Scene, x: u32, y: u32) -> [
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let mut rasterizer = UnusedRasterizer;
@@ -1604,6 +1605,7 @@ fn blit_copies_retained_contents_to_a_new_target() {
         format,
         usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let pixels = [BLUE_RGBA; 64 * 64].concat();
     queue.write_texture(
@@ -1639,6 +1641,7 @@ fn blit_copies_retained_contents_to_a_new_target() {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let gpu =
@@ -1785,6 +1788,7 @@ fn srgb_targets_receive_linearized_scene_colors() {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let mut gpu =
@@ -1822,6 +1826,7 @@ fn srgb_targets_decode_color_glyphs_before_blending() {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let mut gpu =

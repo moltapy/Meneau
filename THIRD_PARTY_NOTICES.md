@@ -7,7 +7,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | Crate | Locked version | License |
 | --- | --- | --- |
 | [accesskit](https://docs.rs/crate/accesskit/0.25.2) | `0.25.2` | `MIT OR Apache-2.0` |
-| [accesskit_winit](https://docs.rs/crate/accesskit_winit/0.34.2) | `0.34.2` | `Apache-2.0` |
+| [accesskit_winit](https://docs.rs/crate/accesskit_winit/0.34.3) | `0.34.3` | `Apache-2.0` |
 | [arboard](https://docs.rs/crate/arboard/3.7.0) | `3.7.0` | `MIT OR Apache-2.0` |
 | [base64](https://docs.rs/crate/base64/0.22.1) | `0.22.1` | `MIT OR Apache-2.0` |
 | [bitflags](https://docs.rs/crate/bitflags/2.13.2) | `2.13.2` | `MIT OR Apache-2.0` |
@@ -25,11 +25,12 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [png](https://docs.rs/crate/png/0.18.1) | `0.18.1` | `MIT OR Apache-2.0` |
 | [pollster](https://docs.rs/crate/pollster/1.0.3) | `1.0.3` | `MIT OR Apache-2.0` |
 | [raw-window-handle](https://docs.rs/crate/raw-window-handle/0.6.2) | `0.6.2` | `MIT OR Apache-2.0 OR Zlib` |
-| [rfd](https://docs.rs/crate/rfd/0.16.1) | `0.16.1` | `MIT` |
+| [rfd](https://docs.rs/crate/rfd/0.18.0) | `0.18.0` | `MIT` |
 | [serde](https://docs.rs/crate/serde/1.0.230) | `1.0.230` | `MIT OR Apache-2.0` |
 | [serde_json](https://docs.rs/crate/serde_json/1.0.157) | `1.0.157` | `MIT OR Apache-2.0` |
 | [slotmap](https://docs.rs/crate/slotmap/1.1.1) | `1.1.1` | `Zlib` |
 | [smallvec](https://docs.rs/crate/smallvec/1.16.6) | `1.16.6` | `MIT OR Apache-2.0` |
+| [softbuffer](https://docs.rs/crate/softbuffer/0.4.8) | `0.4.8` | `MIT OR Apache-2.0` |
 | [swash](https://docs.rs/crate/swash/0.2.11) | `0.2.11` | `Apache-2.0 OR MIT` |
 | [taffy](https://docs.rs/crate/taffy/0.17.0) | `0.17.0` | `MIT` |
 | [thiserror](https://docs.rs/crate/thiserror/2.0.21) | `2.0.21` | `MIT OR Apache-2.0` |
@@ -40,7 +41,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [unicode-script](https://docs.rs/crate/unicode-script/0.5.9) | `0.5.9` | `MIT OR Apache-2.0` |
 | [unicode-segmentation](https://docs.rs/crate/unicode-segmentation/1.13.3) | `1.13.3` | `MIT OR Apache-2.0` |
 | [vello_cpu](https://docs.rs/crate/vello_cpu/0.5.0) | `0.5.0` | `Apache-2.0 OR MIT` |
-| [wgpu](https://docs.rs/crate/wgpu/30.0.2) | `30.0.2` | `MIT OR Apache-2.0` |
+| [wgpu](https://docs.rs/crate/wgpu/31.0.1) | `31.0.1` | `MIT OR Apache-2.0` |
 | [windows-sys](https://docs.rs/crate/windows-sys/0.61.2) | `0.61.2` | `MIT OR Apache-2.0` |
 | [winit](https://docs.rs/crate/winit/0.30.13) | `0.30.13` | `Apache-2.0` |
 

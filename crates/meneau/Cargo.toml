@@ -17,9 +17,9 @@ categories.workspace = true
 readme = "README.md"
 
 [features]
-default = ["window", "render", "theme-config"]
-window = ["dep:meneau-window"]
-render = ["dep:meneau-render", "meneau-render/gpu"]
+default = ["window", "render", "theme-config", "software"]
+window = ["dep:meneau-window", "dep:softbuffer"]
+render = ["dep:wgpu", "dep:pollster", "dep:meneau-render", "meneau-render/gpu"]
 software = ["dep:meneau-render", "meneau-render/software"]
 theme-config = ["meneau-theme/config"]
 ui-testing = ["dep:meneau-test", "software"]
@@ -27,6 +27,9 @@ devtools = ["dep:meneau-devtools"]
 asset-reload = ["meneau-render?/asset-reload", "meneau-window?/asset-reload"]
 
 [dependencies]
+softbuffer = { version = "0.4", optional = true }
+wgpu = {workspace = true, optional = true}
+pollster = {workspace = true, optional = true}
 meneau-window = { workspace = true, optional = true }
 meneau-render = { workspace = true, optional = true }
 meneau-test = { workspace = true, optional = true }
@@ -47,7 +50,7 @@ required-features = ["window"]
 
 [[example]]
 name = "workbench"
-required-features = ["window"]
+required-features = ["window", "software"]
 
 [package.metadata.docs.rs]
 all-features = true

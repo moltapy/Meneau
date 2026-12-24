@@ -1,0 +1,369 @@
+//! Native host with one kernel per window and a shared application event loop.
+use crate::{
+    kernel::*,
+    render::{CpuRenderer, Image},
+    text::CosmicTextEngine,
+    window::{
+        self, accesskit_winit as a11y,
+        protocol::*,
+        winit::{
+            application::ApplicationHandler,
+            dpi::PhysicalSize,
+            event::WindowEvent as Native,
+            event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
+            window::{Window, WindowId},
+        },
+    },
+};
+use std::{collections::BTreeMap, num::NonZeroU32, sync::Arc};
+
+/// A host event that can wake the application with zero windows.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum Wake {
+    /// Accessibility callback.
+    Access(a11y::Event),
+    /// Notification icon.
+    Tray(window::TrayEvent),
+    /// Application-defined background message.
+    User(u64),
+}
+impl From<a11y::Event> for Wake {
+    fn from(e: a11y::Event) -> Self {
+        Self::Access(e)
+    }
+}
+
+/// Application interface. Only the host consumes platform events and presents frames.
+pub trait DesktopProgram {
+    /// Long-lived window intent.
+    fn windows(&self) -> WindowSet;
+    /// Observe a confirmed native transition.
+    fn observe(&mut self, event: WindowEvent);
+    /// Reconcile application-owned regions whose inputs changed.
+    fn project(&mut self, k: &mut Kernel) -> Result<(), ProjectionError>;
+    /// Route a native event with any activation produced by the kernel.
+    fn input(&mut self, _k: &mut Kernel, _event: &Native, _delivery: Option<Delivery>) {}
+    /// Assistive technology action, validated against a live mount.
+    fn accessible(
+        &mut self,
+        _k: &mut Kernel,
+        _request: &accesskit::ActionRequest,
+        _delivery: Delivery,
+    ) {
+    }
+    /// Startup hook for background or notification services.
+    fn start(&mut self, _proxy: EventLoopProxy<Wake>) {}
+    /// Whether a background service is available to reopen windows.
+    fn keep_alive(&self) -> bool {
+        true
+    }
+    /// Handle application-level wakeups. Return true to exit.
+    fn wake(&mut self, _event: Wake) -> bool {
+        false
+    }
+    /// Drain one-shot platform commands.
+    fn commands(&mut self) -> Vec<WindowCommand> {
+        vec![]
+    }
+    /// Allow the host to terminate once an automated run has completed.
+    fn presented(&mut self, _trace: &FrameTraceRecord) -> bool {
+        false
+    }
+    /// Optional custom renderer. A returned image must match the physical client dimensions.
+    fn render(
+        &mut self,
+        _k: &Kernel,
+        _size: (u32, u32),
+        _scale: f32,
+    ) -> Option<Result<Image, String>> {
+        None
+    }
+}
+struct Surface {
+    adapter: a11y::Adapter,
+    buffer: softbuffer::Surface<Arc<Window>, Arc<Window>>,
+    window: Arc<Window>,
+    kernel: Kernel,
+    pointer: window::pointer::PointerAdapter,
+    renderer: Option<(u32, u32, CpuRenderer)>,
+    project: bool,
+}
+impl Surface {
+    fn create(
+        el: &ActiveEventLoop,
+        proxy: EventLoopProxy<Wake>,
+        key: WindowKey,
+        d: WindowDesc,
+    ) -> Result<Self, String> {
+        let w = Arc::new(
+            el.create_window(
+                Window::default_attributes()
+                    .with_title(d.title)
+                    .with_visible(false)
+                    .with_resizable(d.resizable)
+                    .with_inner_size(PhysicalSize::new(d.initial_size.0, d.initial_size.1)),
+            )
+            .map_err(|e| e.to_string())?,
+        );
+        #[cfg(windows)]
+        window::set_erase_background(&w, [28, 32, 42]).map_err(|e| e.to_string())?;
+        let adapter = a11y::Adapter::with_event_loop_proxy(el, &w, proxy);
+        let context = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
+        let buffer = softbuffer::Surface::new(&context, w.clone()).map_err(|e| e.to_string())?;
+        let size = w.inner_size().to_logical::<f32>(w.scale_factor());
+        let kernel = Kernel::new(key, Size::new(size.width, size.height));
+        w.set_ime_allowed(true);
+        Ok(Self {
+            window: w,
+            adapter,
+            buffer,
+            kernel,
+            pointer: Default::default(),
+            renderer: None,
+            project: true,
+        })
+    }
+    fn present(
+        &mut self,
+        app: &mut impl DesktopProgram,
+        fonts: &mut CosmicTextEngine,
+    ) -> Result<bool, String> {
+        let (w, h) = self.window.inner_size().into();
+        let (Some(width), Some(height)) = (NonZeroU32::new(w), NonZeroU32::new(h)) else {
+            return Ok(false);
+        };
+        let scale = self.window.scale_factor() as f32;
+        self.kernel
+            .resize(Size::new(w as f32 / scale, h as f32 / scale));
+        if self.project {
+            app.project(&mut self.kernel)
+                .map_err(|e| format!("{e:?}"))?;
+            self.project = false;
+        }
+        let Some(frame) = self.kernel.prepare_frame() else {
+            return Ok(false);
+        };
+        self.adapter.update_if_active(|| frame.accessibility);
+        let result = (|| {
+            let image = if let Some(custom) = app.render(&self.kernel, (w, h), scale) {
+                custom?
+            } else {
+                if self
+                    .renderer
+                    .as_ref()
+                    .is_none_or(|(x, y, _)| (*x, *y) != (w, h))
+                {
+                    self.renderer = Some((w, h, CpuRenderer::new(w, h).map_err(|e| e.to_string())?))
+                }
+                let renderer = &mut self.renderer.as_mut().ok_or("no CPU renderer")?.2;
+                renderer
+                    .render(&self.kernel.scene().into_scaled(scale), fonts)
+                    .map_err(|e| e.to_string())?
+            };
+            if (image.width(), image.height()) != (w, h) {
+                return Err("surface size mismatch".to_owned());
+            }
+            self.buffer
+                .resize(width, height)
+                .map_err(|e| e.to_string())?;
+            let mut buffer = self.buffer.buffer_mut().map_err(|e| e.to_string())?;
+            for (dst, [r, g, b, _]) in buffer.iter_mut().zip(image.pixels().as_chunks::<4>().0) {
+                *dst = u32::from_be_bytes([0, *r, *g, *b]);
+            }
+            self.window.pre_present_notify();
+            buffer.present().map_err(|e| e.to_string())
+        })();
+        if let Err(error) = result {
+            self.kernel.retry_frame(frame.token);
+            return Err(error);
+        }
+        self.kernel.acknowledge_frame(frame.token);
+        if self.window.is_visible() != Some(true) {
+            self.window.set_visible(true);
+        }
+        Ok(app.presented(&frame.trace))
+    }
+}
+struct Host<P> {
+    app: P,
+    proxy: EventLoopProxy<Wake>,
+    registry: WindowRegistry,
+    surfaces: BTreeMap<WindowKey, Surface>,
+    fonts: CosmicTextEngine,
+    error: Option<String>,
+}
+impl<P: DesktopProgram> Host<P> {
+    fn reconcile(&mut self, el: &ActiveEventLoop) {
+        for change in self.registry.changes(&self.app.windows()) {
+            let event = match change {
+                WindowChange::Create(key, d) => {
+                    match Surface::create(el, self.proxy.clone(), key, d) {
+                        Ok(s) => {
+                            let e = WindowEvent::Created(
+                                key,
+                                s.window.inner_size().into(),
+                                s.window.scale_factor(),
+                            );
+                            self.surfaces.insert(key, s);
+                            e
+                        }
+                        Err(e) => {
+                            if self.surfaces.is_empty() {
+                                self.error = Some(e.clone());
+                                el.exit()
+                            }
+                            WindowEvent::CreationFailed(key, e)
+                        }
+                    }
+                }
+                WindowChange::Update(key, d) => {
+                    if let Some(s) = self.surfaces.get(&key) {
+                        s.window.set_title(&d.title);
+                        s.window.set_resizable(d.resizable)
+                    }
+                    continue;
+                }
+                WindowChange::Destroy(key) => {
+                    self.surfaces.remove(&key);
+                    WindowEvent::Destroyed(key)
+                }
+                _ => continue,
+            };
+            if self.registry.observe(&event) {
+                self.app.observe(event)
+            }
+        }
+        for cmd in self.app.commands() {
+            let receipt = cmd.execute(self.surfaces.get(&cmd.1).map(|s| s.window.as_ref()));
+            self.app.observe(receipt);
+        }
+        if self.registry.should_exit() || (self.surfaces.is_empty() && !self.app.keep_alive()) {
+            el.exit()
+        }
+        for s in self.surfaces.values_mut() {
+            s.project = true;
+            // A hidden native surface may never receive an initial expose event.
+            if s.kernel.root().is_none() {
+                match s.present(&mut self.app, &mut self.fonts) {
+                    Ok(true) => el.exit(),
+                    Ok(false) => {}
+                    Err(error) => {
+                        self.error = Some(error);
+                        el.exit();
+                        return;
+                    }
+                }
+            } else {
+                s.window.request_redraw();
+            }
+        }
+    }
+}
+impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
+    fn resumed(&mut self, el: &ActiveEventLoop) {
+        self.reconcile(el)
+    }
+    fn user_event(&mut self, el: &ActiveEventLoop, event: Wake) {
+        match event {
+            Wake::Access(e) => {
+                let Some(s) = self
+                    .surfaces
+                    .values_mut()
+                    .find(|s| s.window.id() == e.window_id)
+                else {
+                    return;
+                };
+                match e.window_event {
+                    a11y::WindowEvent::InitialTreeRequested => {
+                        s.kernel.request_accessibility_snapshot();
+                        s.window.request_redraw();
+                        return;
+                    }
+                    a11y::WindowEvent::ActionRequested(r) => {
+                        if let Some(d) = s.kernel.accessibility_action(&r) {
+                            self.app.accessible(&mut s.kernel, &r, d)
+                        }
+                    }
+                    _ => return,
+                }
+            }
+            e => {
+                if self.app.wake(e) {
+                    el.exit();
+                    return;
+                }
+            }
+        }
+        self.reconcile(el)
+    }
+    fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: Native) {
+        let Some((&key, s)) = self.surfaces.iter_mut().find(|(_, s)| s.window.id() == id) else {
+            return;
+        };
+        s.adapter.process_event(&s.window, &event);
+        let delivery = s
+            .pointer
+            .convert(&event, s.window.scale_factor())
+            .and_then(|e| s.kernel.pointer(&e));
+        match &event {
+            Native::RedrawRequested => {
+                match s.present(&mut self.app, &mut self.fonts) {
+                    Ok(true) => el.exit(),
+                    Ok(false) => {}
+                    Err(e) => {
+                        self.error = Some(e);
+                        el.exit()
+                    }
+                }
+                return;
+            }
+            Native::CloseRequested => self.app.observe(WindowEvent::CloseRequested(key)),
+            Native::Focused(f) => {
+                if !f {
+                    s.kernel.blur()
+                }
+                self.app.observe(WindowEvent::FocusChanged(key, *f))
+            }
+            Native::Resized(size) => self.app.observe(WindowEvent::Resized(key, (*size).into())),
+            Native::ScaleFactorChanged { scale_factor, .. } => self
+                .app
+                .observe(WindowEvent::ScaleFactorChanged(key, *scale_factor)),
+            Native::CursorMoved { .. }
+            | Native::CursorLeft { .. }
+            | Native::MouseInput { .. }
+            | Native::MouseWheel { .. }
+            | Native::KeyboardInput { .. }
+            | Native::Ime(_)
+            | Native::ModifiersChanged(_) => {}
+            _ => return,
+        }
+        self.app.input(&mut s.kernel, &event, delivery);
+        if matches!(
+            event,
+            Native::CursorMoved { .. } | Native::CursorLeft { .. }
+        ) {
+            s.window.request_redraw()
+        } else {
+            self.reconcile(el)
+        }
+    }
+}
+/// Run until the application lifecycle policy or program requests shutdown.
+pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), String> {
+    let event_loop = EventLoop::<Wake>::with_user_event()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let proxy = event_loop.create_proxy();
+    app.start(proxy.clone());
+    let mut host = Host {
+        app,
+        proxy,
+        registry: WindowRegistry::new(policy),
+        surfaces: BTreeMap::new(),
+        fonts: CosmicTextEngine::new(),
+        error: None,
+    };
+    event_loop.run_app(&mut host).map_err(|e| e.to_string())?;
+    host.error.map_or(Ok(()), Err)
+}
