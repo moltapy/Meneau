@@ -510,6 +510,7 @@ impl Kernel {
                     || props.modal != d.props.modal
                     || props.progress != d.props.progress
                     || props.slider != d.props.slider
+                    || props.slider_step != d.props.slider_step
                     || props.decorative != d.props.decorative
                 {
                     changes |= D::SEMANTICS;
@@ -1235,7 +1236,11 @@ impl Kernel {
         let n = self.node(id)?;
         let p = self.props(id)?;
         let track = p.slider?;
-        if p.disabled || n.kind != WidgetKind::Slider {
+        if !self.interactive(id)
+            || !point.x.is_finite()
+            || !point.y.is_finite()
+            || n.kind != WidgetKind::Slider
+        {
             return None;
         }
         let x = self.local_point(id, point)?.x;

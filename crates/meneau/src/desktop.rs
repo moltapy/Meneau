@@ -591,6 +591,8 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 Key::Named(NamedKey::ArrowRight) => Some(InputKey::ArrowRight),
                 Key::Named(NamedKey::Home) => Some(InputKey::Home),
                 Key::Named(NamedKey::End) => Some(InputKey::End),
+                Key::Named(NamedKey::PageUp) => Some(InputKey::PageUp),
+                Key::Named(NamedKey::PageDown) => Some(InputKey::PageDown),
                 Key::Named(NamedKey::Tab) => Some(InputKey::Tab),
                 Key::Named(NamedKey::Enter) => Some(InputKey::Enter),
                 Key::Named(NamedKey::Space) => Some(InputKey::Space),
@@ -641,12 +643,13 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             | Native::ModifiersChanged(_) => {}
             _ => return,
         }
+        let range_change = delivery.as_ref().is_some_and(|d| d.value.is_some());
         self.app.input(&mut s.kernel, &event, delivery);
         if matches!(
             event,
             Native::CursorMoved { .. } | Native::CursorLeft { .. }
         ) {
-            s.project |= self.app.project_after_motion(&s.kernel);
+            s.project |= range_change || self.app.project_after_motion(&s.kernel);
             s.window.request_redraw()
         } else {
             s.project = true;

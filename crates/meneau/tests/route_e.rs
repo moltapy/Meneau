@@ -879,3 +879,5 @@ fn tree_arrows_follow_hierarchy_and_toggle_only_when_needed() {
     let delivery = k.key(&InputKey::ArrowLeft, false).unwrap();
     assert_eq!(region.take_action(&k, &delivery), Some(1));
 }
+
+mod widget_contracts;

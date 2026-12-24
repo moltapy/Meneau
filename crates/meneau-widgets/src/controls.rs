@@ -554,7 +554,14 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
             accent: t.accent,
             inset: 6.,
         };
-        Slider { ui: self, d, paint }.width(160).height(24)
+        Slider {
+            ui: self,
+            d,
+            paint,
+            step: 0.05,
+        }
+        .width(160)
+        .height(24)
     }
 }
 macro_rules! layout {
@@ -1072,6 +1079,7 @@ pub struct Slider<'u, 'v, A> {
     ui: &'u ViewBuilder<'v, A>,
     d: NodeDesc,
     paint: SliderPaint,
+    step: f32,
 }
 impl<A> Slider<'_, '_, A> {
     layout!();
@@ -1095,6 +1103,26 @@ impl<A> Slider<'_, '_, A> {
         self.paint.track = c;
         self
     }
+    /// Disable pointer, keyboard and accessibility input.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.d.props.disabled = disabled;
+        self
+    }
+    /// Set the normalized keyboard and accessibility step for on_value_change.
+    /// The default is 0.05. Ignore non-finite and non-positive steps.
+    pub fn step(mut self, step: f32) -> Self {
+        if step.is_finite() && step > 0. {
+            self.step = step.min(1.);
+        }
+        self
+    }
+    /// Deliver changes from pointer, keyboard and accessibility as application actions.
+    /// The next projection must supply the value accepted by the application.
+    pub fn on_value_change(mut self, map: fn(f32) -> A) -> Node {
+        self.d.props.action = Some(self.ui.bind_fraction(map));
+        self.d.props.slider_step = Some(self.step);
+        self.build()
+    }
     /// Bind the owning action. Read the drag fraction through the kernel.
     pub fn on_change(mut self, a: A) -> Node {
         self.d.props.action = Some(self.ui.bind(a));
@@ -1102,6 +1130,10 @@ impl<A> Slider<'_, '_, A> {
     }
     /// Emit the range.
     pub fn build(mut self) -> Node {
+        if self.d.props.disabled {
+            self.paint.accent = self.ui.theme().muted;
+            self.paint.track = self.ui.theme().panel_active;
+        }
         self.d.props.slider = Some(self.paint);
         self.ui.node(self.d, [])
     }

@@ -52,11 +52,16 @@ pub trait AppProjection {
     );
 }
 
+enum Binding<A> {
+    Fixed(A),
+    Fraction(fn(f32) -> A),
+}
+
 /// Typed input builder backed by a reusable flat description arena.
 pub struct ViewBuilder<'a, A> {
     theme: meneau_theme::Theme,
     arena: &'a RefCell<DescriptionArena>,
-    actions: &'a RefCell<Vec<A>>,
+    actions: &'a RefCell<Vec<Binding<A>>>,
 }
 impl<'a, A> ViewBuilder<'a, A> {
     /// Resolve semantic colors from the current region.
@@ -98,8 +103,15 @@ impl<'a, A> ViewBuilder<'a, A> {
     /// Bind a local action without allocating per-node callbacks.
     pub fn bind(&self, action: A) -> u64 {
         let i = self.actions.borrow().len();
-        self.actions.borrow_mut().push(action);
+        self.actions.borrow_mut().push(Binding::Fixed(action));
         i as u64
+    }
+    /// Map a controlled range value into a typed application action at dispatch.
+    pub fn bind_fraction(&self, action: fn(f32) -> A) -> u64 {
+        let mut actions = self.actions.borrow_mut();
+        let index = actions.len();
+        actions.push(Binding::Fraction(action));
+        index as u64
     }
     /// Lift an action from a nested component.
     pub fn map_action<B>(&self, action: B, map: impl FnOnce(B) -> A) -> u64 {
@@ -121,7 +133,7 @@ pub struct Region<A> {
     root: Option<NodeId>,
     theme: meneau_theme::Theme,
     arena: DescriptionArena,
-    actions: Vec<A>,
+    actions: Vec<Binding<A>>,
     projected_at: Option<kernel::TransactionId>,
     invalid: bool,
 }
@@ -254,10 +266,23 @@ impl<A> Region<A> {
             return None;
         }
         let action = self.actions.get(usize::try_from(delivery.action?).ok()?)?;
+        let action = match action {
+            Binding::Fixed(action) => action.clone(),
+            Binding::Fraction(map) => {
+                let value = delivery.value?;
+                if delivery.context
+                    || k.props(delivery.target)?.slider_step.is_none()
+                    || !(0.0..=1.0).contains(&value)
+                {
+                    return None;
+                }
+                map(value)
+            }
+        };
         if version.is_none() {
             self.invalid = true;
         }
-        Some(action.clone())
+        Some(action)
     }
     /// Dispatch within this region, rejecting stale deliveries and nested region bindings.
     pub fn dispatch<P: AppProjection<Action = A>>(

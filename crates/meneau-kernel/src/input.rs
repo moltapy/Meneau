@@ -29,6 +29,8 @@ pub struct Delivery {
     pub action: Option<u64>,
     /// Validate against the separate context binding when true.
     pub context: bool,
+    /// Proposed normalized range value, without mutating the controlled model.
+    pub value: Option<f32>,
 }
 impl Kernel {
     fn within(&self, mut id: NodeId, root: NodeId) -> bool {
@@ -400,7 +402,25 @@ impl Kernel {
             projected_at: n.projected_at,
             action: props.action,
             context: false,
+            value: None,
         })
+    }
+    fn propose_fraction(&self, id: NodeId, value: f32) -> Option<Delivery> {
+        let old = self.props(id)?.slider?.fraction;
+        self.props(id)?.slider_step?;
+        let value = value.clamp(0., 1.);
+        if !value.is_finite() || old == value {
+            return None;
+        }
+        let mut d = self.delivery(id)?;
+        d.value = Some(value);
+        Some(d)
+    }
+    /// Convert a captured range drag into a typed value proposal.
+    pub fn drag_fraction(&self, p: Point) -> Option<Delivery> {
+        let id = self.capture()?;
+        self.props(id)?.slider_step?;
+        self.propose_fraction(id, self.slider_fraction(id, p)?)
     }
     /// Complete a gesture and activate only inside the original owner.
     pub fn release(&mut self, p: Point) -> Option<Delivery> {
@@ -409,6 +429,9 @@ impl Kernel {
         let id = self.release_capture()?;
         if Some(id) == outside && self.modal() == Some(id) && self.hit_test(p).is_none() {
             return self.dismiss_popup();
+        }
+        if self.props(id)?.slider_step.is_some() {
+            return self.propose_fraction(id, self.slider_fraction(id, p)?);
         }
         if !self.inside(id, p) || self.props(id)?.modal {
             return None;
@@ -435,11 +458,15 @@ impl Kernel {
             }
             Move(e) => {
                 let p = e.current.logical_position();
-                self.hover(self.hit_test(Point::new(p.x as f32, p.y as f32)));
+                let point = Point::new(p.x as f32, p.y as f32);
+                self.hover(self.hit_test(point));
+                return self.drag_fraction(point);
             }
             Down(e) => {
                 let p = e.state.logical_position();
-                self.press(Point::new(p.x as f32, p.y as f32));
+                let point = Point::new(p.x as f32, p.y as f32);
+                self.press(point)?;
+                return self.drag_fraction(point);
             }
             Up(e) => {
                 let p = e.state.logical_position();
@@ -457,6 +484,24 @@ impl Kernel {
     /// Route keyboard navigation and activation in current tree order.
     pub fn key(&mut self, key: &meneau_core::InputKey, shift: bool) -> Option<Delivery> {
         use meneau_core::InputKey;
+        if let Some(id) = self.focus()
+            && let Some(step) = self.props(id)?.slider_step
+            && let Some(slider) = self.props(id)?.slider
+        {
+            let v = slider.fraction;
+            let proposal = match key {
+                InputKey::ArrowUp | InputKey::ArrowRight => Some(v + step),
+                InputKey::ArrowDown | InputKey::ArrowLeft => Some(v - step),
+                InputKey::PageUp => Some(v + step * 10.),
+                InputKey::PageDown => Some(v - step * 10.),
+                InputKey::Home => Some(0.),
+                InputKey::End => Some(1.),
+                _ => None,
+            };
+            if let Some(value) = proposal {
+                return self.propose_fraction(id, value);
+            }
+        }
         match key {
             InputKey::Function(10) if shift => return self.context_key(),
             InputKey::Tab if self.dismiss_popup().is_some() => return self.dismiss_popup(),
@@ -707,7 +752,11 @@ impl Kernel {
             out.set_numeric_value(slider.fraction as f64);
             out.set_min_numeric_value(0.);
             out.set_max_numeric_value(1.);
-            if !p.disabled {
+            if let Some(step) = p.slider_step {
+                out.set_numeric_value_step(step.into());
+                out.set_numeric_value_jump((step * 10.).min(1.).into());
+            }
+            if self.interactive(id) && p.action.is_some() {
                 for a in [Action::SetValue, Action::Increment, Action::Decrement] {
                     out.add_action(a)
                 }
@@ -730,7 +779,7 @@ impl Kernel {
             if p.context_action.is_some() {
                 out.add_action(Action::ShowContextMenu);
             }
-            if p.action.is_some() && !p.modal {
+            if p.action.is_some() && !p.modal && p.slider_step.is_none() {
                 out.add_action(Action::Click)
             }
             if n.kind == WidgetKind::Editor {
@@ -765,8 +814,20 @@ impl Kernel {
         }
         let id = self.resolve(SemanticId(NonZeroU64::new(r.target_node.0)?))?;
         let delivery = self.delivery(id)?;
-        if self.props(id)?.modal && r.action == Action::Click {
+        if !self.accessible(id).1.supports_action(r.action) {
             return None;
+        }
+        if let Some(step) = self.props(id)?.slider_step {
+            let v = self.props(id)?.slider?.fraction;
+            match (&r.action, &r.data) {
+                (Action::Increment, None) => return self.propose_fraction(id, v + step),
+                (Action::Decrement, None) => return self.propose_fraction(id, v - step),
+                (Action::SetValue, Some(ActionData::NumericValue(value))) if value.is_finite() => {
+                    return self.propose_fraction(id, value.clamp(0., 1.) as f32);
+                }
+                (Action::SetValue | Action::Increment | Action::Decrement, _) => return None,
+                _ => {}
+            }
         }
         match (&r.action, &r.data) {
             (Action::ShowContextMenu, None) if self.props(id)?.context_action.is_some() => {
@@ -794,7 +855,9 @@ impl Kernel {
             {
                 self.begin();
             }
-            (Action::SetValue, Some(ActionData::NumericValue(v))) if v.is_finite() => {
+            (Action::SetValue, Some(ActionData::NumericValue(v)))
+                if self.props(id)?.slider.is_some() && v.is_finite() =>
+            {
                 self.begin();
             }
             (

@@ -158,6 +158,8 @@ pub struct Props {
     pub context_action: Option<u64>,
     /// Controlled range.
     pub slider: Option<SliderPaint>,
+    /// A normalized keyboard step opts into value-bearing range deliveries.
+    pub slider_step: Option<f32>,
     /// Optional accessibility run for editable text.
     pub run: Option<Arc<TextRunMetrics>>,
     /// Window-local GPU viewport and its device generation.
@@ -214,6 +216,7 @@ impl Default for Props {
             opens: None,
             context_action: None,
             slider: None,
+            slider_step: None,
             run: None,
             viewport: None,
             highlight: None,

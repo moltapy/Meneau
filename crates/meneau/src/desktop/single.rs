@@ -90,16 +90,19 @@ where
     }
     fn input(&mut self, k: &mut Kernel, event: &Native, delivery: Option<Delivery>) {
         if let Some(d) = delivery
-            && !matches!(event,Native::KeyboardInput{event,..} if event.repeat)
+            && (d.value.is_some()
+                || !matches!(event,Native::KeyboardInput{event,..} if event.repeat))
         {
             self.dispatch(k, &d);
         }
     }
     fn accessible(&mut self, k: &mut Kernel, r: &accesskit::ActionRequest, d: Delivery) {
-        if matches!(
-            r.action,
-            accesskit::Action::Click | accesskit::Action::ShowContextMenu
-        ) {
+        if d.value.is_some()
+            || matches!(
+                r.action,
+                accesskit::Action::Click | accesskit::Action::ShowContextMenu
+            )
+        {
             self.dispatch(k, &d);
         }
     }
