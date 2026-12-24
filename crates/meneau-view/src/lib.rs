@@ -226,7 +226,8 @@ impl<A> Region<A> {
         A: Clone,
     {
         let mut node = delivery.target;
-        if self.projected_at != Some(delivery.projected_at)
+        if !k.interactive(node)
+            || self.projected_at != Some(delivery.projected_at)
             || k.node(node).is_none_or(|n| {
                 n.mount != delivery.mount || n.projected_at != delivery.projected_at
             })

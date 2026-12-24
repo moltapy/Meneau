@@ -721,6 +721,13 @@ impl<A> Stack<'_, '_, A> {
         self.d.props.disabled = value;
         self
     }
+    /// Bind Escape on a modal after composition cancellation. The body remains inert.
+    pub fn on_dismiss(mut self, action: A) -> Node {
+        if self.d.props.modal {
+            self.d.props.action = Some(self.ui.bind(action));
+        }
+        self.build()
+    }
     /// Bind this composite as a single activation target.
     pub fn on_click(mut self, a: A) -> Node {
         if self.d.kind == WidgetKind::Container {

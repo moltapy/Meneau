@@ -99,13 +99,16 @@ pub struct Snapshot {
     /// Canonically ordered semantics.
     pub semantics: String,
 }
-fn png(width: u32, height: u32, data: &[u8]) -> io::Result<String> {
+fn png_bytes(width: u32, height: u32, data: &[u8]) -> io::Result<Vec<u8>> {
     let mut buffer = vec![];
     let mut enc = png::Encoder::new(&mut buffer, width, height);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
     enc.write_header()?.write_image_data(data)?;
-    Ok(STANDARD.encode(buffer))
+    Ok(buffer)
+}
+fn png(width: u32, height: u32, data: &[u8]) -> io::Result<String> {
+    Ok(STANDARD.encode(png_bytes(width, height, data)?))
 }
 fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -113,6 +116,13 @@ fn escape(s: &str) -> String {
         .replace('>', "&gt;")
 }
 impl Snapshot {
+    /// Save the rendered pixels without embedding accessibility labels or document metadata.
+    pub fn save_png(&self, path: impl AsRef<Path>) -> io::Result<()> {
+        std::fs::write(
+            path,
+            png_bytes(self.image.width(), self.image.height(), self.image.pixels())?,
+        )
+    }
     /// Returns true on exact equality. On mismatch writes a self-contained report.
     pub fn compare(&self, actual: &Self, path: impl AsRef<Path>) -> io::Result<bool> {
         let (a, b) = (&self.image, &actual.image);

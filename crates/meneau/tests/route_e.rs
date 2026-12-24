@@ -579,7 +579,7 @@ fn controlled_forms_keyboard_modal_and_accesskit_agree() {
                     children.push(
                         ui.dialog("Options", [ui.button("Dismiss").on_click(6)])
                             .at(Rect::new(140., 60., 160., 100.))
-                            .build(),
+                            .on_dismiss(7),
                     );
                 }
                 ui.column(children).width(360).height(240).build()
@@ -620,6 +620,10 @@ fn controlled_forms_keyboard_modal_and_accesskit_agree() {
     let inside = k.focus().unwrap();
     k.key(&InputKey::Tab, false);
     assert_eq!(k.key(&InputKey::Enter, false).unwrap().target, inside);
+    assert!(k.begin_ime(k.node(inside).unwrap().mount));
+    assert!(k.key(&InputKey::Escape, false).is_none());
+    assert!(k.take_ime_reset());
+    assert!(k.key(&InputKey::Escape, false).unwrap().action.is_some());
     project(&mut k, false);
     assert_eq!(k.focus(), Some(opener));
 }
@@ -722,4 +726,32 @@ fn inspected_geometry_and_chrome_counters_exclude_payloads() {
     let trace = log.chrome_trace().unwrap();
     assert!(trace.contains("traceEvents"));
     assert!(!trace.contains("sensitive message"));
+}
+
+#[test]
+fn disabled_ancestor_cancels_capture_ime_and_focus() {
+    use meneau::widgets::WidgetExt;
+    let mut k = window(45);
+    let mut region = Region::<()>::new(RegionId(2), None);
+    let mut project = |k: &mut Kernel, disabled| {
+        region
+            .project(k, None, |ui| {
+                ui.row([ui.panel().editor().width(120).height(36).build()])
+                    .disabled(disabled)
+                    .build()
+            })
+            .unwrap();
+        committed(k)
+    };
+    project(&mut k, false);
+    let field = k.press(Point::new(5., 5.)).unwrap();
+    let mount = k.node(field).unwrap().mount;
+    assert!(k.begin_ime(mount));
+    let f = project(&mut k, true);
+    assert!(f.accessibility.nodes.iter().all(|(_, n)| n.is_disabled()));
+    assert!(k.take_ime_reset());
+    assert!(!k.take_ime_reset());
+    assert!(!k.finish_ime(mount));
+    assert!(k.focus().is_none() && k.capture().is_none());
+    assert!(k.press(Point::new(5., 5.)).is_none());
 }

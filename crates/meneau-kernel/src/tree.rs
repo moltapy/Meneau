@@ -430,7 +430,9 @@ impl Kernel {
         }
         if self.interaction.focus == Some(id) {
             self.interaction.focus = n.parent;
-            self.interaction.ime = None;
+            if self.interaction.ime == Some(n.mount) {
+                self.cancel_ime(n.mount);
+            }
             if let Some(parent) = n.parent {
                 self.mark(parent, D::PAINT_PROP)
             }
@@ -509,15 +511,10 @@ impl Kernel {
                     changes |= D::HIT_TREE | D::STYLE;
                 }
                 let changed_visibility = props.decorative != d.props.decorative;
-                if d.props.disabled && !props.disabled {
-                    if self.interaction.capture == Some(id) {
-                        self.interaction.capture = None;
-                    }
-                    if self.interaction.hover == Some(id) {
-                        self.interaction.hover = None;
-                    }
-                    if self.interaction.focus == Some(id) {
-                        self.set_focus(None);
+                if d.props.disabled != props.disabled {
+                    self.full_semantics = true;
+                    if d.props.disabled {
+                        self.deactivate(id);
                     }
                 }
                 if changed_visibility && let Some(p) = parent {

@@ -41,7 +41,8 @@ impl Kernel {
     fn modal(&self) -> Option<NodeId> {
         self.interaction.modals.last().map(|m| m.0)
     }
-    fn interactive(&self, mut id: NodeId) -> bool {
+    /// Whether an attached node can receive input in the current focus scope.
+    pub fn interactive(&self, mut id: NodeId) -> bool {
         let mut in_scope = self.modal().is_none();
         loop {
             if self.props(id).is_none_or(|p| p.disabled) {
@@ -52,6 +53,17 @@ impl Kernel {
                 return in_scope;
             };
             id = parent;
+        }
+    }
+    pub(crate) fn deactivate(&mut self, root: NodeId) {
+        if self.capture().is_some_and(|n| self.within(n, root)) {
+            self.release_capture();
+        }
+        if self.interaction.hover.is_some_and(|n| self.within(n, root)) {
+            self.hover(None);
+        }
+        if self.focus().is_some_and(|n| self.within(n, root)) {
+            self.set_focus(None);
         }
     }
     pub(crate) fn sync_scope(&mut self) {
@@ -196,7 +208,9 @@ impl Kernel {
         self.begin();
         let old = self.interaction.focus;
         if old != target {
-            self.interaction.ime = None;
+            if self.interaction.ime.take().is_some() {
+                self.interaction.reset_ime = true;
+            }
             self.interaction.focus = target;
             for id in [old, target].into_iter().flatten() {
                 self.mark(id, DirtyFlags::PAINT_PROP)
@@ -271,7 +285,7 @@ impl Kernel {
     pub fn release(&mut self, p: Point) -> Option<Delivery> {
         self.begin();
         let id = self.release_capture()?;
-        if !self.inside(id, p) {
+        if !self.inside(id, p) || self.props(id)?.modal {
             return None;
         }
         self.delivery(id)
@@ -361,6 +375,10 @@ impl Kernel {
                 self.release_capture();
                 if self.interaction.ime.take().is_some() {
                     self.interaction.reset_ime = true;
+                } else if let Some(id) = self.modal()
+                    && self.props(id)?.action.is_some()
+                {
+                    return self.delivery(id);
                 }
             }
             InputKey::Enter | InputKey::Space => {
@@ -505,7 +523,7 @@ impl Kernel {
                 }
             }
         }
-        if p.disabled {
+        if !self.interactive(id) {
             out.set_disabled()
         } else {
             if matches!(
@@ -515,7 +533,7 @@ impl Kernel {
                 out.add_action(Action::Focus);
                 out.add_action(Action::Blur)
             }
-            if p.action.is_some() {
+            if p.action.is_some() && !p.modal {
                 out.add_action(Action::Click)
             }
             if n.kind == WidgetKind::Editor {
@@ -550,6 +568,9 @@ impl Kernel {
         }
         let id = self.resolve(SemanticId(NonZeroU64::new(r.target_node.0)?))?;
         let delivery = self.delivery(id)?;
+        if self.props(id)?.modal && r.action == Action::Click {
+            return None;
+        }
         match (&r.action, &r.data) {
             (Action::Focus, _) => {
                 self.set_focus(Some(id));
