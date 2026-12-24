@@ -405,6 +405,15 @@ impl Workbench {
             self.model.revision += 1;
         }
     }
+    fn activate_delivery(&mut self, k: &Kernel, delivery: Option<Delivery>) -> bool {
+        let Some(action) =
+            delivery.and_then(|d| self.views.get_mut(&k.window())?.take_action(k, &d))
+        else {
+            return false;
+        };
+        self.activate(action);
+        true
+    }
     fn activate(&mut self, action: u64) {
         match action {
             1..=4 => {
@@ -643,12 +652,8 @@ impl DesktopProgram for Workbench {
                         self.commit_drop(op);
                     }
                 }
-                Key::Named(NamedKey::Enter | NamedKey::Space) => {
-                    if let Some(action) =
-                        delivery.and_then(|d| self.views.get_mut(&k.window())?.take_action(k, &d))
-                    {
-                        self.activate(action)
-                    }
+                Key::Named(NamedKey::Enter | NamedKey::Space | NamedKey::Home | NamedKey::End) => {
+                    self.activate_delivery(k, delivery);
                 }
                 Key::Named(
                     key @ (NamedKey::ArrowUp
@@ -656,11 +661,9 @@ impl DesktopProgram for Workbench {
                     | NamedKey::ArrowLeft
                     | NamedKey::ArrowRight),
                 ) => {
-                    if let Some(action) =
-                        delivery.and_then(|d| self.views.get_mut(&k.window())?.take_action(k, &d))
+                    if !self.activate_delivery(k, delivery)
+                        && let Some(id) = k.focus()
                     {
-                        self.activate(action);
-                    } else if let Some(id) = k.focus() {
                         let vertical = matches!(key, NamedKey::ArrowUp | NamedKey::ArrowDown);
                         let distance = if matches!(key, NamedKey::ArrowUp | NamedKey::ArrowLeft) {
                             -12.
@@ -713,11 +716,7 @@ impl DesktopProgram for Workbench {
                         return;
                     }
                 }
-                if let Some(action) =
-                    delivery.and_then(|d| self.views.get_mut(&k.window())?.take_action(k, &d))
-                {
-                    self.activate(action)
-                }
+                self.activate_delivery(k, delivery);
             }
             Native::Focused(false) if k.window() == MAIN => {
                 self.drag = None;
@@ -743,13 +742,8 @@ impl DesktopProgram for Workbench {
                 },
             );
         }
-        if r.action == accesskit::Action::Click
-            && let Some(a) = self
-                .views
-                .get_mut(&k.window())
-                .and_then(|v| v.take_action(k, &d))
-        {
-            self.activate(a)
+        if r.action == accesskit::Action::Click {
+            self.activate_delivery(k, Some(d));
         }
     }
     fn start(&mut self, proxy: EventLoopProxy<Wake>) {
@@ -1113,6 +1107,31 @@ mod tests {
             g.move_to_adjacent(TabId(1), true),
             Some(DockOp::MoveTab(PaneId(3), TabId(1), PaneId(2)))
         );
+    }
+    #[test]
+    fn keyboard_tab_navigation_resolves_the_current_binding() {
+        let mut app = workbench(false).unwrap();
+        let mut k = Kernel::new(MAIN, Size::new(1000., 600.));
+        commit(&mut app, &mut k);
+        let id = tab_node(&k, &app.model.graphs[&MAIN], TabId(2));
+        assert!(k.set_focus(Some(id)));
+        for (key, active) in [
+            (core::InputKey::End, TabId(4)),
+            (core::InputKey::Home, TabId(2)),
+            (core::InputKey::ArrowRight, TabId(4)),
+        ] {
+            let d = k.key(&key, false);
+            assert!(app.activate_delivery(&k, d.clone()));
+            commit(&mut app, &mut k);
+            assert!(!app.activate_delivery(&k, d));
+            assert!(
+                matches!(app.model.graphs[&MAIN].panes[&PaneId(2)],PaneNode::Tabs(_,t) if t==active)
+            );
+            assert_eq!(
+                k.focus(),
+                Some(tab_node(&k, &app.model.graphs[&MAIN], active))
+            );
+        }
     }
     #[test]
     fn undo_restores_collapsed_splits_but_never_duplicates_a_detached_tab() {
