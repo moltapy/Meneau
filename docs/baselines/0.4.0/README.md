@@ -201,3 +201,19 @@ python scripts/route_e_acceptance.py --reference-adapter $gpu '--positions=-2400
 The [platform matrix](../../verification/0.4.0-matrix.md) and
 [release signoff](../../verification/0.4.0-gate-signoff.md) are independent.
 Release remains NO-GO.
+
+## Widget and input regression
+
+[Three new strict runs](phase-4-widgets.json) on `5e39074` passed all twelve
+checks on the same designated machine after the [widget audit](../../implementation/0.4.0-widget-audit.md).
+Each window contributed 240 measured intervals and no steady-state view calls.
+
+| Window placement | Window 1 P99 (ms) | Window 2 P99 (ms) |
+| --- | ---: | ---: |
+| Primary / primary | 4.352 | 4.192 |
+| Primary / secondary | 4.457 | 3.940 |
+| Secondary / secondary | 5.503 | 6.226 |
+
+Individual intervals reached 9.696 and 8.686 ms in the last pair.
+The 8.33 ms requirement applies to P99. The script measures host presentation
+callbacks. These results cover the benchmark, with platform signoff still pending.
