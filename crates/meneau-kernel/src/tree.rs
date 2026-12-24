@@ -1243,6 +1243,73 @@ impl Kernel {
         }
         true
     }
+    /// Preview an adjacent pair and its absolute divider in one layout transaction.
+    /// The original descriptions are retained by the owner for cancellation.
+    pub fn preview_split_pair(
+        &mut self,
+        divider: NodeId,
+        vertical: bool,
+        ratios: [f32; 2],
+        edge: f32,
+    ) -> bool {
+        if !self.interactive(divider)
+            || !ratios.iter().all(|r| *r > 0. && *r <= 1.)
+            || !(0.0..=1.0).contains(&edge)
+            || self.props(divider).and_then(|p| p.role) != Some(accesskit::Role::Splitter)
+        {
+            return false;
+        }
+        let Some(parent) = self
+            .node(divider)
+            .and_then(|n| n.parent)
+            .and_then(|p| self.node(p))
+        else {
+            return false;
+        };
+        let count = parent.children.len().div_ceil(2);
+        let Some(i) = parent
+            .children
+            .iter()
+            .position(|&id| id == divider)
+            .and_then(|j| j.checked_sub(count))
+        else {
+            return false;
+        };
+        if i + 1 >= count {
+            return false;
+        }
+        let ids = [parent.children[i], parent.children[i + 1], divider];
+        let mut started = false;
+        for (index, id) in ids.into_iter().enumerate() {
+            let key = self.nodes[id.1].layout;
+            let old = self.layout.style(key).expect("mounted pane");
+            let mut style = old.clone();
+            if index == 2 {
+                let offset = taffy::LengthPercentageAuto::percent(edge);
+                if vertical {
+                    style.inset.top = offset
+                } else {
+                    style.inset.left = offset
+                }
+            } else {
+                let dim = taffy::Dimension::percent(ratios[index]);
+                if vertical {
+                    style.size.height = dim
+                } else {
+                    style.size.width = dim
+                }
+            }
+            if *old != style {
+                if !started {
+                    self.begin();
+                    started = true;
+                }
+                self.layout.set_style(key, style).expect("mounted pane");
+                self.mark(id, D::STYLE);
+            }
+        }
+        true
+    }
     /// Update a divider preview without changing the application's graph.
     pub fn update_split_preview(&mut self, id: NodeId, ratio: f32) -> bool {
         if !(0.0..=1.0).contains(&ratio) {

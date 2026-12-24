@@ -598,6 +598,10 @@ impl Kernel {
                 out.add_action(Action::Focus);
                 out.add_action(Action::Blur)
             }
+            if role == Role::Splitter {
+                out.add_action(Action::Increment);
+                out.add_action(Action::Decrement);
+            }
             if p.action.is_some() && !p.modal {
                 out.add_action(Action::Click)
             }

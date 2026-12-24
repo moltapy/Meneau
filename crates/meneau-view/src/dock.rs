@@ -35,6 +35,8 @@ pub enum DockOp {
     SplitPane(PaneId, Axis, PaneId, PaneId, TabId),
     /// Remove a tab and collapse empty branches.
     CloseTab(PaneId, TabId),
+    /// Move a tab to a sibling's current index and make it active.
+    ReorderTab(PaneId, TabId, TabId),
     /// Move to the end of another group.
     MoveTab(PaneId, TabId, PaneId),
 }
@@ -220,6 +222,19 @@ impl PaneGraph {
                 next.panes.insert(sibling, PaneNode::Tabs(vec![tab], tab));
             }
             DockOp::CloseTab(p, t) => next.close(p, t)?,
+            DockOp::ReorderTab(p, t, target) => {
+                let Some(PaneNode::Tabs(tabs, active)) = next.panes.get_mut(&p) else {
+                    return Err(InvalidDock);
+                };
+                let from = tabs.iter().position(|id| *id == t).ok_or(InvalidDock)?;
+                let to = tabs
+                    .iter()
+                    .position(|id| *id == target)
+                    .ok_or(InvalidDock)?;
+                tabs.remove(from);
+                tabs.insert(to, t);
+                *active = t;
+            }
             DockOp::MoveTab(p, t, to) => {
                 if p == to {
                     return Err(InvalidDock);

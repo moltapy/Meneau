@@ -4,12 +4,12 @@ use meneau::{
     desktop::{self, DesktopProgram, Wake},
     kernel::*,
     view::{Axis, DockOp, PaneGraph, PaneNode, Region, TabId, ViewBuilder},
-    widgets::{self, VirtualListSource},
+    widgets::{self, DockResize, VirtualListSource, WidgetExt},
     window::{
         SystemTray, TrayConfig, TrayEvent, TrayMenuEntry,
         protocol::*,
         winit::{
-            event::{ElementState, MouseScrollDelta, WindowEvent as Native},
+            event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent as Native},
             event_loop::EventLoopProxy,
             keyboard::{Key, NamedKey},
         },
@@ -217,18 +217,6 @@ impl VirtualListSource<u64> for Files {
         )
     }
 }
-fn panel(ui: &mut Ui<'_>, children: Vec<Node>, width: f32, height: f32, vertical: bool) -> Node {
-    let mut d = NodeDesc::new(WidgetKind::Container);
-    d.style.size = taffy::Size {
-        width: taffy::Dimension::length(width.max(1.)),
-        height: taffy::Dimension::length(height.max(1.)),
-    };
-    if vertical {
-        d.style.flex_direction = taffy::FlexDirection::Column
-    }
-    d.props.fill = DARK;
-    ui.node(d, children)
-}
 struct Projection<'a> {
     files: &'a Files,
     graph: &'a PaneGraph,
@@ -254,7 +242,8 @@ impl Projection<'_> {
                         self.pane(ui, child, width, height)
                     })
                     .collect();
-                panel(ui, items, w, h, vertical)
+                widgets::split(ui, self.graph, pane, items, Color::rgb(49, 61, 79))
+                    .unwrap_or_else(|_| ui.label("Invalid split"))
             }
             PaneNode::Tabs(tabs, active) => {
                 let mut buttons = vec![];
@@ -317,7 +306,11 @@ impl Projection<'_> {
                         }
                     }
                 }
-                panel(ui, nodes, w, h, true)
+                ui.column(nodes)
+                    .full_width()
+                    .full_height()
+                    .background(DARK)
+                    .build()
             }
             _ => ui.label("Unknown pane"),
         }
@@ -332,7 +325,9 @@ struct Workbench {
     first: usize,
     selected: u64,
     palette: bool,
-    drag: bool,
+    drag: Option<TabId>,
+    resize: Option<DockResize>,
+    cursor: Point,
     outside: bool,
     ctrl: bool,
     scale: f64,
@@ -345,6 +340,23 @@ struct Workbench {
     seen: BTreeSet<WindowKey>,
 }
 impl Workbench {
+    fn commit_resize(&mut self, k: &mut Kernel, drag: DockResize) {
+        if let Some(graph) = self.model.graphs.get_mut(&k.window())
+            && let Some(op) = drag.finish(k, graph)
+            && graph.apply(op).is_ok()
+        {
+            self.model.revision += 1;
+        }
+    }
+    fn nudge(&mut self, k: &mut Kernel, id: NodeId, vertical: Option<bool>, pixels: f32) {
+        if let Some(graph) = self.model.graphs.get(&k.window())
+            && let Some(mut drag) = DockResize::begin(k, graph, id, self.cursor)
+            && vertical.is_none_or(|v| v == drag.vertical())
+            && drag.nudge(k, pixels)
+        {
+            self.commit_resize(k, drag);
+        }
+    }
     fn activate(&mut self, action: u64) {
         match action {
             2 | 4 => {
@@ -447,6 +459,60 @@ impl DesktopProgram for Workbench {
         Ok(())
     }
     fn input(&mut self, k: &mut Kernel, event: &Native, delivery: Option<Delivery>) {
+        if k.window() == MAIN {
+            if let Native::CursorMoved { position, .. } = event {
+                self.cursor = Point::new(
+                    (position.x / self.scale) as f32,
+                    (position.y / self.scale) as f32,
+                );
+            }
+            if self.resize.is_some() {
+                match event {
+                    Native::MouseInput {
+                        button: MouseButton::Left,
+                        state: ElementState::Released,
+                        ..
+                    } => {
+                        if let Some(drag) = self.resize.take() {
+                            self.commit_resize(k, drag);
+                        }
+                        return;
+                    }
+                    Native::CursorMoved { .. } if k.capture().is_some() => {
+                        if let Some(drag) = &mut self.resize {
+                            drag.update(k, self.cursor);
+                        }
+                        return;
+                    }
+                    Native::CursorLeft { .. } | Native::MouseWheel { .. } => return,
+                    Native::KeyboardInput { event, .. }
+                        if event.logical_key != Key::Named(NamedKey::Escape) =>
+                    {
+                        return;
+                    }
+                    Native::ModifiersChanged(_) => {}
+                    _ => {
+                        if let Some(drag) = self.resize.take() {
+                            drag.cancel(k);
+                        }
+                    }
+                }
+            }
+            if let Native::MouseInput {
+                button: MouseButton::Left,
+                state: ElementState::Pressed,
+                ..
+            } = event
+                && let Some(id) = k.capture()
+                && let Some(graph) = self.model.graphs.get(&MAIN)
+            {
+                self.resize = DockResize::begin(k, graph, id, self.cursor);
+                if self.resize.is_some() {
+                    self.drag = None;
+                    return;
+                }
+            }
+        }
         match event {
             Native::Resized(_) | Native::ScaleFactorChanged { .. } => {
                 if let Some(v) = self.views.get_mut(&k.window()) {
@@ -473,44 +539,98 @@ impl DesktopProgram for Workbench {
                         self.activate(action)
                     }
                 }
+                Key::Named(
+                    key @ (NamedKey::ArrowUp
+                    | NamedKey::ArrowDown
+                    | NamedKey::ArrowLeft
+                    | NamedKey::ArrowRight),
+                ) => {
+                    if let Some(id) = k.focus() {
+                        let vertical = matches!(key, NamedKey::ArrowUp | NamedKey::ArrowDown);
+                        let distance = if matches!(key, NamedKey::ArrowUp | NamedKey::ArrowLeft) {
+                            -12.
+                        } else {
+                            12.
+                        };
+                        self.nudge(k, id, Some(vertical), distance);
+                    }
+                }
                 Key::Named(NamedKey::F4) => self.activate(11),
                 Key::Named(NamedKey::Escape) => {
+                    self.drag = None;
                     self.palette = false;
                     self.model.revision += 1
                 }
                 _ => {}
             },
-            Native::CursorLeft { .. } => self.outside = true,
-            Native::CursorMoved { position, .. } => {
-                let size = k.viewport();
-                self.outside = position.x < 0.
-                    || position.y < 0.
-                    || position.x >= f64::from(size.width) * self.scale
-                    || position.y >= f64::from(size.height) * self.scale;
+            Native::CursorLeft { .. } if k.window() == MAIN => self.outside = true,
+            Native::CursorMoved { .. } if k.window() == MAIN => {
+                self.outside = !k.viewport().contains(self.cursor.x, self.cursor.y);
             }
             Native::MouseInput {
                 state: ElementState::Pressed,
+                button: MouseButton::Left,
                 ..
-            } => {
-                self.drag = k.window() == MAIN
-                    && k.capture().and_then(|n| k.props(n)).and_then(|p| p.action) == Some(4)
+            } if k.window() == MAIN => {
+                self.drag = k
+                    .capture()
+                    .and_then(|n| k.props(n))
+                    .and_then(|p| p.action)
+                    .filter(|v| matches!(v, 2 | 4))
+                    .map(TabId);
             }
             Native::MouseInput {
                 state: ElementState::Released,
+                button: MouseButton::Left,
                 ..
             } => {
-                if self.drag && self.outside {
-                    self.activate(11)
-                } else if let Some(action) = delivery.and_then(|d| d.action) {
+                if k.window() == MAIN
+                    && let Some(tab) = self.drag.take()
+                {
+                    if tab == TabId(4) && self.outside {
+                        self.activate(11);
+                        return;
+                    }
+                    if !self.outside
+                        && let Some(target) = k
+                            .hit_test(self.cursor)
+                            .and_then(|n| k.props(n))
+                            .and_then(|p| p.action)
+                        && matches!(target, 2 | 4)
+                        && target != tab.0
+                        && let Some(graph) = self.model.graphs.get_mut(&MAIN)
+                        && graph
+                            .apply(DockOp::ReorderTab(PaneId(2), tab, TabId(target)))
+                            .is_ok()
+                    {
+                        self.model.revision += 1;
+                        return;
+                    }
+                }
+                if let Some(action) = delivery.and_then(|d| d.action) {
                     self.activate(action)
                 }
-                self.drag = false;
             }
-            Native::Focused(false) => self.drag = false,
+            Native::Focused(false) if k.window() == MAIN => self.drag = None,
             _ => {}
         }
     }
-    fn accessible(&mut self, _k: &mut Kernel, r: &accesskit::ActionRequest, d: Delivery) {
+    fn accessible(&mut self, k: &mut Kernel, r: &accesskit::ActionRequest, d: Delivery) {
+        if matches!(
+            r.action,
+            accesskit::Action::Increment | accesskit::Action::Decrement
+        ) {
+            self.nudge(
+                k,
+                d.target,
+                None,
+                if r.action == accesskit::Action::Increment {
+                    12.
+                } else {
+                    -12.
+                },
+            );
+        }
         if r.action == accesskit::Action::Click
             && let Some(a) = d.action
         {
@@ -613,7 +733,9 @@ fn main() -> Result<(), String> {
         first: 0,
         selected: 1,
         palette: false,
-        drag: false,
+        drag: None,
+        resize: None,
+        cursor: Point::new(0., 0.),
         outside: false,
         ctrl: false,
         scale: 1.,
@@ -636,6 +758,62 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    fn divider_drags_patch_nested_layout_without_projecting_or_mutating_the_model() {
+        let mut model = Workspace::new();
+        let graph = model.graphs.get_mut(&MAIN).unwrap();
+        let files = Files::default();
+        let mut region = Region::new(RegionId(1), None);
+        let mut k = Kernel::new(MAIN, Size::new(1000., 600.));
+        let commit = |k: &mut Kernel| {
+            let f = k.prepare_frame().unwrap();
+            k.acknowledge_frame(f.token);
+            f.trace.diagnostics
+        };
+        let root = region
+            .project(&mut k, Some(DataVersion(1)), |ui| {
+                Projection {
+                    files: &files,
+                    graph,
+                    first: 0,
+                    selected: 0,
+                    palette: false,
+                    status: "Ready",
+                }
+                .pane(ui, graph.root.unwrap(), 1000., 600.)
+            })
+            .unwrap();
+        commit(&mut k);
+        let saved = graph.clone();
+        let left = k.node(root).unwrap().children[0];
+        let start = Point::new(270., 50.);
+        let id = k.press(start).unwrap();
+        let mut drag = DockResize::begin(&k, graph, id, start).unwrap();
+        assert!(drag.update(&mut k, Point::new(340., 50.)));
+        let d = commit(&mut k);
+        assert_eq!((d.regions_reprojected, d.nodes_reconciled), (0, 0));
+        assert_eq!(k.node(left).unwrap().bounds.width, 340.);
+        assert_eq!(graph, &saved);
+        assert!(drag.cancel(&mut k));
+        k.release(start);
+        commit(&mut k);
+        assert_eq!(k.node(left).unwrap().bounds.width, 270.);
+        let start = Point::new(500., 432.);
+        let id = k.press(start).unwrap();
+        let mut drag = DockResize::begin(&k, graph, id, start).unwrap();
+        assert!(drag.vertical());
+        let end = Point::new(500., 396.);
+        assert!(drag.update(&mut k, end));
+        k.release(end);
+        commit(&mut k);
+        let op = drag.finish(&mut k, graph).unwrap();
+        graph.apply(op).unwrap();
+        let PaneNode::Split(_, _, r) = &graph.panes[&PaneId(5)] else {
+            unreachable!()
+        };
+        assert!((r[0] - 0.66).abs() < 0.001);
+        assert_eq!(k.node(left).unwrap().bounds.width, 270.);
+    }
+    #[test]
     fn tree_keys_survive_collapse() {
         let mut files = Files::default();
         let key = files.item_key(100);
@@ -645,6 +823,29 @@ mod tests {
         files.toggle(100);
         assert_eq!(files.item_key(2), 300);
         assert!(files.summary(files.row_count()).is_none());
+    }
+    #[test]
+    fn reorder_is_atomic_and_rejects_a_detached_target() {
+        let mut model = Workspace::new();
+        let graph = model.graphs.get_mut(&MAIN).unwrap();
+        let before = graph.clone();
+        assert_eq!(
+            graph
+                .apply(DockOp::ReorderTab(PaneId(2), TabId(4), TabId(2)))
+                .unwrap(),
+            before
+        );
+        let saved = graph.clone();
+        assert_eq!(
+            graph.panes[&PaneId(2)],
+            PaneNode::Tabs(vec![TabId(4), TabId(2)], TabId(4))
+        );
+        assert!(
+            graph
+                .apply(DockOp::ReorderTab(PaneId(2), TabId(4), TabId(99)))
+                .is_err()
+        );
+        assert_eq!(graph, &saved);
     }
     #[test]
     fn pending_rollback_and_transfer() {
