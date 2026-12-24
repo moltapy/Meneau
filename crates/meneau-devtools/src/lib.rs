@@ -45,7 +45,7 @@ impl Timeline {
     /// Export stage durations as Chrome Trace counters at actual commit timestamps.
     /// These counters do not infer overlapping spans from aggregated measurements.
     pub fn chrome_trace(&self) -> Result<String, serde_json::Error> {
-        let events: Vec<_> = self
+        let mut events: Vec<_> = self
             .records
             .iter()
             .map(|r| {
@@ -54,6 +54,27 @@ impl Timeline {
                 "tid":r.window.0,"id":r.window.0,"ts":d.timestamp_us,"args":d.timings_us})
             })
             .collect();
+        // Readback may arrive several frames later. Never charge an interval to
+        // the receiving frame or guess a timestamp for an evicted one.
+        let stamps: std::collections::HashMap<_, _> = self
+            .records
+            .iter()
+            .map(|r| ((r.window.0, r.frame_id), r.diagnostics.timestamp_us))
+            .collect();
+        for r in &self.records {
+            for v in &r.diagnostics.viewports {
+                let Some(ts) = stamps.get(&(r.window.0, v.frame)) else {
+                    continue;
+                };
+                let mut args = serde_json::json!({"encode":v.cpu_us});
+                if let Some(ns) = v.gpu_ns {
+                    args["gpu"] = serde_json::json!(ns as f64 / 1000.);
+                }
+                events.push(serde_json::json!({"ph":"C","cat":"meneau",
+                    "name":format!("Viewport {} generation {} (us)",v.viewport,v.generation),
+                    "pid":1,"tid":r.window.0,"id":r.window.0,"ts":ts,"args":args}));
+            }
+        }
         serde_json::to_string(&serde_json::json!({"traceEvents":events}))
     }
     /// Export the protocol and complete retained records.
@@ -85,6 +106,9 @@ pub struct Sample {
     /// Read-only numeric diagnostics from the committed tree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<Detail>,
+    /// Latest completed viewport intervals with original frame identifiers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub viewports: Vec<meneau_core::ViewportTiming>,
     /// Cumulative server queue overruns.
     pub dropped: u64,
 }

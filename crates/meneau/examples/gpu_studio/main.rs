@@ -63,6 +63,9 @@ impl Panel {
 }
 struct Studio {
     device: Graphics,
+    profile: bool,
+    #[cfg(all(feature = "devtools", any(windows, unix)))]
+    observer: Option<desktop::ipc::Server>,
     panels: BTreeMap<WindowKey, Panel>,
     proxy: Option<EventLoopProxy<Wake>>,
     smoke: bool,
@@ -71,7 +74,23 @@ struct Studio {
 }
 impl Studio {
     fn new(smoke: bool, measure: bool) -> Result<Self, String> {
-        let device = Graphics::new(DeviceGeneration(1))?;
+        let mut profile = std::env::args().any(|arg| arg == "--profile");
+        #[cfg(all(feature = "devtools", any(windows, unix)))]
+        let observer = std::env::args()
+            .find_map(|arg| arg.strip_prefix("--inspect=").map(str::to_owned))
+            .map(|name| desktop::ipc::Server::listen(&name, 120))
+            .transpose()
+            .map_err(|e| e.to_string())?;
+        #[cfg(all(feature = "devtools", any(windows, unix)))]
+        {
+            profile |= observer.is_some();
+        }
+        profile &= !measure;
+        let device = if profile {
+            Graphics::profiled(DeviceGeneration(1))?
+        } else {
+            Graphics::new(DeviceGeneration(1))?
+        };
         let info = device.info();
         println!(
             "Adapter {} {:?} {:?}",
@@ -80,6 +99,9 @@ impl Studio {
         let panels = BTreeMap::from([(WindowKey(1), Panel::new()), (WindowKey(2), Panel::new())]);
         Ok(Self {
             device,
+            profile,
+            #[cfg(all(feature = "devtools", any(windows, unix)))]
+            observer,
             panels,
             proxy: None,
             smoke,
@@ -189,7 +211,12 @@ impl DesktopProgram for Studio {
         for p in self.panels.values_mut() {
             p.mesh.device_lost();
         }
-        self.device = Graphics::new(DeviceGeneration(self.device.generation.0 + 1))?;
+        let next = DeviceGeneration(self.device.generation.0 + 1);
+        self.device = if self.profile {
+            Graphics::profiled(next)?
+        } else {
+            Graphics::new(next)?
+        };
         for p in self.panels.values_mut() {
             p.mesh.device_restored(
                 &self.device.device,
@@ -329,9 +356,23 @@ impl DesktopProgram for Studio {
         overlays(scene, b, p);
         Ok(())
     }
+    #[cfg(all(feature = "devtools", any(windows, unix)))]
+    fn inspect(&mut self, k: &Kernel, t: &FrameTraceRecord) {
+        if let Some(server) = &self.observer {
+            server.observe_workspace(k, t)
+        }
+    }
     fn presented(&mut self, t: &FrameTraceRecord) -> bool {
         let p = self.panels.get_mut(&t.window).expect("active window");
         p.frames += 1;
+        if self.profile && (self.smoke || p.frames.is_multiple_of(120)) {
+            for v in &t.diagnostics.viewports {
+                println!(
+                    "Window {} frame {} viewport {} generation {} CPU {} us GPU {:?} ns",
+                    t.window.0, v.frame, v.viewport, v.generation, v.cpu_us, v.gpu_ns
+                );
+            }
+        }
         if self.smoke && p.frames <= 5 {
             println!(
                 "window {} frame {} generation {}",
@@ -371,7 +412,11 @@ impl DesktopProgram for Studio {
         if self.smoke && self.panels.values().all(|p| p.frames >= 3) {
             if self.device.generation.0 == 1 {
                 self.lose()
-            } else if self.panels.values().all(|p| p.mesh.prepares >= 2) {
+            } else if self
+                .panels
+                .values()
+                .all(|p| p.mesh.prepares >= 2 && (!self.profile || p.frames >= 6))
+            {
                 for (key, p) in &self.panels {
                     println!(
                         "Window {} generation {} frames {} loss {} view calls {}",

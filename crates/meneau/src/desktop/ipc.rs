@@ -210,6 +210,7 @@ impl Server {
             painted: d.paint_slots_patched,
             rejected: d.rejected.len(),
             timings: d.timings_us.clone(),
+            viewports: d.viewports.iter().take(3).copied().collect(),
             detail,
             dropped: 0,
         });

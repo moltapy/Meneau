@@ -208,6 +208,7 @@ impl Surface {
         &mut self,
         app: &mut impl DesktopProgram,
         fonts: &RefCell<CosmicTextEngine>,
+        _clock: effects::Clock,
     ) -> Result<bool, String> {
         let (w, h) = self.window.inner_size().into();
         let (Some(width), Some(height)) = (NonZeroU32::new(w), NonZeroU32::new(h)) else {
@@ -228,6 +229,8 @@ impl Surface {
         let Some(frame) = self.kernel.prepare_frame() else {
             return Ok(false);
         };
+        #[cfg(feature = "render")]
+        let mut frame = frame;
         if let Some(c) = self
             .kernel
             .focus()
@@ -247,9 +250,9 @@ impl Surface {
             #[cfg(feature = "render")]
             if app.graphics().is_some() {
                 return graphics::Target::present(
-                    &mut self.gpu,
-                    &self.window,
-                    &self.kernel,
+                    self,
+                    &mut frame.trace,
+                    _clock,
                     app,
                     &mut fonts.borrow_mut(),
                     (w, h),
@@ -400,7 +403,7 @@ impl<P: DesktopProgram> Host<P> {
             s.project = true;
             // A hidden native surface may never receive an initial expose event.
             if s.kernel.root().is_none() {
-                match s.present(&mut self.app, &self.fonts) {
+                match s.present(&mut self.app, &self.fonts, self.clock) {
                     Ok(true) => el.exit(),
                     Ok(false) => {}
                     Err(error) => {
@@ -462,7 +465,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 s.window.request_redraw();
             }
             if std::mem::take(&mut s.animate) {
-                match s.present(&mut self.app, &self.fonts) {
+                match s.present(&mut self.app, &self.fonts, self.clock) {
                     Ok(true) => {
                         el.exit();
                         return;
@@ -587,7 +590,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
         match &event {
             Native::RedrawRequested if s.animate => return,
             Native::RedrawRequested => {
-                match s.present(&mut self.app, &self.fonts) {
+                match s.present(&mut self.app, &self.fonts, self.clock) {
                     Ok(true) => el.exit(),
                     Ok(false) => {}
                     Err(e) => {

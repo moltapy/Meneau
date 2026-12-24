@@ -383,10 +383,8 @@ mod timeline {
             {
                 text(title, r(38. + i as f32 * 110., 161., 102., 22.), 12., MUTED);
             }
-            if let Some(detail) = self
-                .samples
-                .get(self.selected)
-                .and_then(|s| s.detail.as_ref())
+            if let Some(sample) = self.samples.get(self.selected)
+                && let Some(detail) = &sample.detail
             {
                 let id = |v: Option<u64>| v.map_or_else(|| "—".to_owned(), |v| v.to_string());
                 let damage = match detail.damage {
@@ -425,31 +423,55 @@ mod timeline {
                     13.,
                     MUTED,
                 );
-                text(
-                    "REGION     VERSION     TRANSACTION",
-                    r(26., 540., 780., 20.),
-                    12.,
-                    MUTED,
-                );
-                for (i, v) in detail.regions.iter().enumerate() {
+                if sample.viewports.is_empty() {
                     text(
-                        &format!(
-                            "R{}    {} → {}     tx {}    {}",
-                            v.region.0,
-                            id(v.previous.map(|v| v.0)),
-                            id(v.version.map(|v| v.0)),
-                            v.transaction.0,
-                            if v.projected { "projected" } else { "cached" }
-                        ),
-                        r(
-                            26. + (i % 2) as f32 * 390.,
-                            567. + (i / 2) as f32 * 24.,
-                            384.,
-                            22.,
-                        ),
-                        14.,
-                        INK,
+                        "REGION     VERSION     TRANSACTION",
+                        r(26., 540., 780., 20.),
+                        12.,
+                        MUTED,
                     );
+                    for (i, v) in detail.regions.iter().enumerate() {
+                        text(
+                            &format!(
+                                "R{}    {} → {}     tx {}    {}",
+                                v.region.0,
+                                id(v.previous.map(|v| v.0)),
+                                id(v.version.map(|v| v.0)),
+                                v.transaction.0,
+                                if v.projected { "projected" } else { "cached" }
+                            ),
+                            r(
+                                26. + (i % 2) as f32 * 390.,
+                                567. + (i / 2) as f32 * 24.,
+                                384.,
+                                22.,
+                            ),
+                            14.,
+                            INK,
+                        );
+                    }
+                } else {
+                    text(
+                        "VIEWPORT    /    ENCODE AND GPU EXECUTION",
+                        r(26., 534., 780., 20.),
+                        12.,
+                        MUTED,
+                    );
+                    for (i, v) in sample.viewports.iter().take(3).enumerate() {
+                        let gpu = v.gpu_ns.map_or_else(
+                            || "unavailable".to_owned(),
+                            |ns| format!("{:.3} µs", ns as f64 / 1000.),
+                        );
+                        text(
+                            &format!(
+                                "V{}    ·    frame {}    ·    generation {}    ·    CPU {} µs    ·    GPU {gpu}",
+                                v.viewport, v.frame, v.generation, v.cpu_us
+                            ),
+                            r(26., 555. + i as f32 * 21., 780., 20.),
+                            14.,
+                            INK,
+                        );
+                    }
                 }
                 text(
                     "SAMPLE     /     LAYOUT   +   PAINT",

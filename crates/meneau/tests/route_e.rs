@@ -727,6 +727,28 @@ fn inspected_geometry_and_chrome_counters_exclude_payloads() {
     let trace = log.chrome_trace().unwrap();
     assert!(trace.contains("traceEvents"));
     assert!(!trace.contains("sensitive message"));
+    let mut later = t.clone();
+    later.frame_id += 1;
+    later.diagnostics.timestamp_us = t.diagnostics.timestamp_us + 100;
+    later
+        .diagnostics
+        .viewports
+        .push(meneau::core::ViewportTiming {
+            frame: t.frame_id,
+            viewport: 3,
+            generation: 2,
+            cpu_us: 8,
+            gpu_ns: Some(5536),
+        });
+    log.observe(&later);
+    assert!(!log.chrome_trace().unwrap().contains("Viewport 3"));
+    let mut log = Timeline::new(2);
+    log.observe(&t);
+    log.observe(&later);
+    let events: serde_json::Value = serde_json::from_str(&log.chrome_trace().unwrap()).unwrap();
+    let sample = &events["traceEvents"][2];
+    assert_eq!(sample["ts"], t.diagnostics.timestamp_us);
+    assert_eq!(sample["args"]["gpu"], 5.536);
 }
 
 #[test]

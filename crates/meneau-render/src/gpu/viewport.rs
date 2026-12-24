@@ -184,6 +184,10 @@ impl GpuRenderer {
         s.scale = scale;
         s.version = version;
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        let trace = self
+            .profile
+            .as_mut()
+            .map(|p| p.start(&self.device, &mut encoder));
         plugin.encode(
             &self.device,
             &self.queue,
@@ -197,6 +201,9 @@ impl GpuRenderer {
                 generation,
             },
         );
+        if let (Some(profiler), Some(start)) = (&mut self.profile, trace) {
+            profiler.end(&mut encoder, id, generation.0, start);
+        }
         self.queue.submit([encoder.finish()]);
         Ok(())
     }

@@ -23,6 +23,9 @@ pub struct RegionTrace {
 /// Per-frame evidence emitted by the execution path.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct KernelDiagnostics {
+    /// Completed plugin measurements, possibly originating in previous frames.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub viewports: Vec<meneau_core::ViewportTiming>,
     /// Commit time on the host's monotonic clock, in microseconds.
     #[serde(default)]
     pub timestamp_us: u64,

@@ -3,6 +3,7 @@ use super::*;
 use crate::render::{DeviceGeneration, GpuRenderer};
 /// A graphics device and the adapter used to configure each of its surfaces.
 pub struct Graphics {
+    profile: bool,
     instance: wgpu::Instance,
     adapter: wgpu::Adapter,
     /// Shared plugin device.
@@ -15,6 +16,14 @@ pub struct Graphics {
 impl Graphics {
     /// Open a high-performance hardware adapter.
     pub fn new(generation: DeviceGeneration) -> Result<Self, String> {
+        Self::open(generation, false)
+    }
+    /// Enable nonblocking viewport timestamp queries if the adapter supports them.
+    /// Otherwise report host encode intervals only.
+    pub fn profiled(generation: DeviceGeneration) -> Result<Self, String> {
+        Self::open(generation, true)
+    }
+    fn open(generation: DeviceGeneration, profile: bool) -> Result<Self, String> {
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
         #[cfg(windows)]
         {
@@ -30,12 +39,25 @@ impl Graphics {
             ..Default::default()
         }))
         .map_err(|e| e.to_string())?;
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
-            ..Default::default()
-        }))
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&wgpu::DeviceDescriptor {
+                required_features: if profile
+                    && adapter
+                        .features()
+                        .contains(GpuRenderer::timestamp_features())
+                {
+                    GpuRenderer::timestamp_features()
+                } else {
+                    wgpu::Features::empty()
+                },
+                required_limits: wgpu::Limits::downlevel_defaults()
+                    .using_resolution(adapter.limits()),
+                ..Default::default()
+            }),
+        )
         .map_err(|e| e.to_string())?;
         Ok(Self {
+            profile,
             instance,
             adapter,
             device,
@@ -86,15 +108,18 @@ impl Target {
         })
     }
     pub(super) fn present(
-        slot: &mut Option<Self>,
-        window: &Arc<Window>,
-        k: &Kernel,
+        surface: &mut Surface,
+        trace: &mut FrameTraceRecord,
+        clock: effects::Clock,
         app: &mut impl DesktopProgram,
         fonts: &mut CosmicTextEngine,
         size: (u32, u32),
         scale: f32,
     ) -> Result<bool, String> {
         use wgpu::CurrentSurfaceTexture as Acquired;
+        let slot = &mut surface.gpu;
+        let window = &surface.window;
+        let k = &surface.kernel;
         let gfx = app.graphics().ok_or("missing graphics device")?;
         if slot.as_ref().is_none_or(|t| t.generation != gfx.generation) {
             *slot = None;
@@ -123,6 +148,10 @@ impl Target {
             Acquired::Validation => return Err("invalid presentation surface".into()),
         };
         let view = frame.texture.create_view(&Default::default());
+        if gfx.profile {
+            t.renderer
+                .begin_viewport_trace(trace.frame_id, move || clock.elapsed());
+        }
         let mut scene = k.scene();
         app.overlay(k, &mut scene);
         app.compose(k, &mut t.renderer, &mut scene, scale)?;
@@ -131,6 +160,7 @@ impl Target {
             .map_err(|e| e.to_string())?;
         window.pre_present_notify();
         t.renderer.queue().present(frame);
+        trace.diagnostics.viewports = t.renderer.take_viewport_timings();
         if refresh {
             t.surface.configure(t.renderer.device(), &t.config)
         }

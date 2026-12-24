@@ -908,6 +908,7 @@ impl GpuRenderer {
             gradient_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             gradient_stops: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             image_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
+            profile: None,
             viewports: Default::default(),
             image_slots: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             shadow_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),

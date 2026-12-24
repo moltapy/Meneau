@@ -42,7 +42,7 @@ mod damage;
 mod element;
 mod frame_report;
 pub use frame_report::{
-    FallbackReason, FrameReport, FrameWorkScope, SceneCopyScope, SceneCopyStats,
+    FallbackReason, FrameReport, FrameWorkScope, SceneCopyScope, SceneCopyStats, ViewportTiming,
 };
 mod geometry;
 mod image;
