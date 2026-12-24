@@ -151,7 +151,7 @@ pub(crate) fn has_desktop_session() -> bool {
     {
         let display = std::env::var_os("DISPLAY");
         let wayland = std::env::var_os("WAYLAND_DISPLAY");
-        return linux_session_present(display.as_deref(), wayland.as_deref());
+        linux_session_present(display.as_deref(), wayland.as_deref())
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -225,7 +225,11 @@ fn map_multiple_paths<T: Into<PathBuf>>(handles: Option<Vec<T>>) -> DialogOutcom
 fn extract_x11_window_id<W: HasWindowHandle + ?Sized>(window: &W) -> Option<u64> {
     use raw_window_handle::RawWindowHandle;
     match window.window_handle().ok()?.as_raw() {
-        RawWindowHandle::Xlib(handle) => u64::try_from(handle.window).ok().filter(|&id| id != 0),
+        RawWindowHandle::Xlib(handle) => {
+            #[allow(clippy::unnecessary_cast)]
+            let id = handle.window as u64;
+            (id != 0).then_some(id)
+        }
         RawWindowHandle::Xcb(handle) => Some(u64::from(handle.window.get())),
         _ => None,
     }
