@@ -132,6 +132,7 @@ impl Server {
         let ring = Ring::new(capacity)?;
         let rt = runtime()?;
         let owner = ring.clone();
+        let mut recent = Recent::default();
         #[cfg(windows)]
         let worker = {
             let mut pipe = {
@@ -144,7 +145,7 @@ impl Server {
             };
             Worker::start(rt, async move {
                 while pipe.connect().await.is_ok() {
-                    let _ = send(&mut pipe, &owner).await;
+                    let _ = send(&mut pipe, &owner, &mut recent).await;
                     let _ = pipe.disconnect();
                 }
             })?
@@ -164,7 +165,7 @@ impl Server {
             (
                 Worker::start(rt, async move {
                     while let Ok((mut stream, _)) = listener.accept().await {
-                        let _ = send(&mut stream, &owner).await;
+                        let _ = send(&mut stream, &owner, &mut recent).await;
                     }
                 })?,
                 endpoint,
@@ -220,32 +221,61 @@ impl Server {
         self.ring.dropped.load(Ordering::Relaxed)
     }
 }
-async fn send(stream: &mut (impl AsyncWrite + Unpin), ring: &Ring) -> io::Result<()> {
+// Owned solely by the transport worker. An idle target need not render a new
+// frame when the observer reconnects or disconnects mid-snapshot.
+#[derive(Default)]
+struct Recent {
+    trees: std::collections::VecDeque<TreeSnapshot>,
+    frame: Option<Sample>,
+}
+async fn packet(stream: &mut (impl AsyncWrite + Unpin), mut line: Vec<u8>) -> io::Result<()> {
+    if line.len() >= 4096 {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    line.push(b'\n');
+    timeout(Duration::from_secs(1), stream.write_all(&line)).await??;
+    Ok(())
+}
+async fn send_tree(stream: &mut (impl AsyncWrite + Unpin), tree: &TreeSnapshot) -> io::Result<()> {
+    for page in tree.pages() {
+        packet(stream, serde_json::to_vec(&(PROTOCOL, page))?).await?;
+    }
+    Ok(())
+}
+async fn send(
+    stream: &mut (impl AsyncWrite + Unpin),
+    ring: &Ring,
+    recent: &mut Recent,
+) -> io::Result<()> {
+    if ring.frames.is_empty()
+        && let Some(frame) = &recent.frame
+    {
+        packet(stream, serde_json::to_vec(&(PROTOCOL, frame))?).await?;
+    }
+    for tree in &recent.trees {
+        send_tree(stream, tree).await?;
+    }
     loop {
         if let Ok(tree) = ring.trees.pop() {
-            for page in tree.pages() {
-                let mut line = serde_json::to_vec(&(PROTOCOL, page))?;
-                if line.len() >= 4096 {
-                    return Err(io::ErrorKind::InvalidData.into());
-                }
-                line.push(b'\n');
-                timeout(Duration::from_secs(1), stream.write_all(&line)).await??;
-            }
+            recent.trees.retain(|t| t.window != tree.window);
+            recent.trees.push_front(tree);
+            recent.trees.truncate(8);
+            send_tree(stream, &recent.trees[0]).await?;
         }
-        let mut line = if let Ok(mut sample) = ring.frames.pop() {
+        if let Ok(mut sample) = ring.frames.pop() {
             sample.dropped = ring.dropped.load(Ordering::Relaxed);
-            serde_json::to_vec(&(PROTOCOL, sample))?
-        } else {
-            if timeout(Duration::from_millis(500), ring.ready.notified())
+            packet(
+                stream,
+                serde_json::to_vec(&(PROTOCOL, recent.frame.insert(sample)))?,
+            )
+            .await?;
+        } else if ring.trees.is_empty()
+            && timeout(Duration::from_millis(500), ring.ready.notified())
                 .await
-                .is_ok()
-            {
-                continue;
-            }
-            Vec::new()
-        };
-        line.push(b'\n');
-        timeout(Duration::from_secs(1), stream.write_all(&line)).await??;
+                .is_err()
+        {
+            timeout(Duration::from_secs(1), stream.write_all(b"\n")).await??;
+        }
     }
 }
 /// A read-only subscriber. Closing drops queued frames and terminates its reader.
@@ -410,6 +440,40 @@ mod tests {
         let f = k.prepare_frame().unwrap();
         k.acknowledge_frame(f.token);
         TreeSnapshot::capture(&k, &f.trace).unwrap()
+    }
+    #[test]
+    fn idle_reconnect_replays_last_sample_and_complete_tree() {
+        let name = format!("idle-{}", std::process::id());
+        let server = Server::listen(&name, 2).unwrap();
+        let tree = snapshot(32);
+        server.observe(&FrameTraceRecord {
+            window: tree.window,
+            frame_id: tree.frame,
+            diagnostics: Default::default(),
+        });
+        server.ring.tree(tree);
+        for _ in 0..2 {
+            let c = (0..300)
+                .find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(5));
+                    Client::connect(&name, 8).ok()
+                })
+                .unwrap();
+            let t = (0..300)
+                .find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(5));
+                    c.try_tree()
+                })
+                .unwrap();
+            assert_eq!(t.rows.len(), 33);
+            let s = (0..300)
+                .find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(5));
+                    c.try_next()
+                })
+                .unwrap();
+            assert_eq!((s.window, s.frame), (t.window, t.frame));
+        }
     }
     fn packet(page: &TreeSnapshot) -> Vec<u8> {
         let mut line = serde_json::to_vec(&(PROTOCOL, page)).unwrap();
