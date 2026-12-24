@@ -71,14 +71,14 @@ impl<F: Fn(&CanvasInfo, &mut Painter<'_>) + 'static> UiElement for Canvas<F> {
         _: &LayoutNode,
         _: &mut (),
         info: &mut CanvasInfo,
-        _: &mut WindowContext,
+        window: &mut WindowContext,
         _: &mut AppContext,
         scene: &mut Scene,
     ) {
         let mut commands = Recording::default();
         commands
-            .painter(info.clip)
+            .painter_with_scale(info.clip, info.scale_factor)
             .with_clip(info.clip, |p| (self.draw)(info, p));
-        commands.play(scene);
+        commands.play_with_cache(scene, window.path_cache(), info.scale_factor);
     }
 }

@@ -24,8 +24,36 @@ use crate::runtime::element::{
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, ReadSignal, SharedString, Signal,
 };
+use crate::runtime::transaction::UiAction;
 
 type SpinBoxChangeCallback = Rc<RefCell<dyn FnMut(f64, &mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum SpinBoxChangeHandler {
+    Legacy(SpinBoxChangeCallback),
+    Action(UiAction<f64>),
+}
+
+impl SpinBoxChangeHandler {
+    fn invoke(
+        &self,
+        value: f64,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(value, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&value, false, control, window, cx);
+            }
+        }
+    }
+}
 
 const DEFAULT_SPIN_WIDTH: f32 = 140.0;
 const DEFAULT_SPIN_HEIGHT: f32 = 32.0;
@@ -260,7 +288,7 @@ pub struct SpinBox {
     width_full: bool,
     height: Pixels,
     disabled: bool,
-    on_change: Option<SpinBoxChangeCallback>,
+    on_change: Option<SpinBoxChangeHandler>,
 }
 
 impl SpinBox {
@@ -328,7 +356,13 @@ impl SpinBox {
         mut self,
         handler: impl FnMut(f64, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_change = Some(SpinBoxChangeHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked whenever the numeric value changes.
+    pub fn on_change_action(mut self, action: UiAction<f64>) -> Self {
+        self.on_change = Some(SpinBoxChangeHandler::Action(action));
         self
     }
 
@@ -379,11 +413,8 @@ impl SpinBox {
                         changed = m.decrement(cx);
                         next = m.value;
                     });
-                    if changed
-                        && let Some(cb) = dec_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(next, window, cx);
+                    if changed && let Some(cb) = dec_cb.as_ref() {
+                        cb.invoke(next, Some(control), window, cx);
                     }
                     control.stop_propagation();
                 });
@@ -427,11 +458,8 @@ impl SpinBox {
                         changed = m.increment(cx);
                         next = m.value;
                     });
-                    if changed
-                        && let Some(cb) = inc_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(next, window, cx);
+                    if changed && let Some(cb) = inc_cb.as_ref() {
+                        cb.invoke(next, Some(control), window, cx);
                     }
                     control.stop_propagation();
                 });
@@ -563,11 +591,8 @@ impl SpinBox {
                         }
                         _ => return false,
                     }
-                    if changed
-                        && let Some(cb) = a11y_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(next, window, cx);
+                    if changed && let Some(cb) = a11y_cb.as_ref() {
+                        cb.invoke(next, None, window, cx);
                     }
                     true
                 })
@@ -616,11 +641,8 @@ impl SpinBox {
                         }
                         _ => return,
                     }
-                    if changed
-                        && let Some(cb) = key_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(next, window, cx);
+                    if changed && let Some(cb) = key_cb.as_ref() {
+                        cb.invoke(next, Some(control), window, cx);
                     }
                     control.stop_propagation();
                     control.prevent_default();

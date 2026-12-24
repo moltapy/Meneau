@@ -22,8 +22,36 @@ use crate::runtime::element::{
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, ReadSignal, SharedString, Signal,
 };
+use crate::runtime::transaction::UiAction;
 
 type TabCallback = Rc<RefCell<dyn FnMut(usize, &mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum TabHandler {
+    Legacy(TabCallback),
+    Action(UiAction<usize>),
+}
+
+impl TabHandler {
+    fn invoke(
+        &self,
+        index: usize,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(index, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&index, false, control, window, cx);
+            }
+        }
+    }
+}
 
 /// Typed events emitted by [`TabBarModel`] via [`EventEmitter`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,8 +274,8 @@ pub struct TabBar {
     tabs: Vec<TabSpec>,
     height: Pixels,
     bg: Option<Color>,
-    on_select: Option<TabCallback>,
-    on_close: Option<TabCallback>,
+    on_select: Option<TabHandler>,
+    on_close: Option<TabHandler>,
 }
 
 impl TabBar {
@@ -299,7 +327,13 @@ impl TabBar {
         mut self,
         handler: impl FnMut(usize, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_select = Some(Rc::new(RefCell::new(handler)));
+        self.on_select = Some(TabHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked whenever a tab is selected.
+    pub fn on_select_action(mut self, action: UiAction<usize>) -> Self {
+        self.on_select = Some(TabHandler::Action(action));
         self
     }
 
@@ -308,7 +342,13 @@ impl TabBar {
         mut self,
         handler: impl FnMut(usize, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_close = Some(Rc::new(RefCell::new(handler)));
+        self.on_close = Some(TabHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked whenever a closable tab's close action fires.
+    pub fn on_close_action(mut self, action: UiAction<usize>) -> Self {
+        self.on_close = Some(TabHandler::Action(action));
         self
     }
 
@@ -385,11 +425,8 @@ impl TabBar {
                     click_model.update(cx, |m, cx| {
                         changed = m.select(index, click_id.clone(), cx);
                     });
-                    if changed
-                        && let Some(cb) = select_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(index, window, cx);
+                    if changed && let Some(cb) = select_cb.as_ref() {
+                        cb.invoke(index, Some(control), window, cx);
                     }
                     control.stop_propagation();
                 });
@@ -434,10 +471,8 @@ impl TabBar {
                                 });
                                 cx.notify();
                             });
-                            if let Some(cb) = close_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(index, window, cx);
+                            if let Some(cb) = close_cb.as_ref() {
+                                cb.invoke(index, Some(control), window, cx);
                             }
                             control.stop_propagation();
                         })
@@ -482,10 +517,8 @@ impl TabBar {
                         key_model.update(cx, |m, cx| {
                             next = m.move_next(&enabled_mask, &ids, cx);
                         });
-                        if let (Some(idx), Some(cb)) = (next, select_cb_key.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(idx, window, cx);
+                        if let (Some(idx), Some(cb)) = (next, select_cb_key.as_ref()) {
+                            cb.invoke(idx, Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -495,10 +528,8 @@ impl TabBar {
                         key_model.update(cx, |m, cx| {
                             prev = m.move_prev(&enabled_mask, &ids, cx);
                         });
-                        if let (Some(idx), Some(cb)) = (prev, select_cb_key.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(idx, window, cx);
+                        if let (Some(idx), Some(cb)) = (prev, select_cb_key.as_ref()) {
+                            cb.invoke(idx, Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -508,10 +539,8 @@ impl TabBar {
                         key_model.update(cx, |m, cx| {
                             first = m.move_first(&enabled_mask, &ids, cx);
                         });
-                        if let (Some(idx), Some(cb)) = (first, select_cb_key.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(idx, window, cx);
+                        if let (Some(idx), Some(cb)) = (first, select_cb_key.as_ref()) {
+                            cb.invoke(idx, Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -521,10 +550,8 @@ impl TabBar {
                         key_model.update(cx, |m, cx| {
                             last = m.move_last(&enabled_mask, &ids, cx);
                         });
-                        if let (Some(idx), Some(cb)) = (last, select_cb_key.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(idx, window, cx);
+                        if let (Some(idx), Some(cb)) = (last, select_cb_key.as_ref()) {
+                            cb.invoke(idx, Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -539,10 +566,8 @@ impl TabBar {
                                 cx.emit(TabBarEvent::Closed { index: idx, id });
                                 cx.notify();
                             });
-                            if let Some(cb) = close_cb_key.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(idx, window, cx);
+                            if let Some(cb) = close_cb_key.as_ref() {
+                                cb.invoke(idx, Some(control), window, cx);
                             }
                             control.stop_propagation();
                             control.prevent_default();

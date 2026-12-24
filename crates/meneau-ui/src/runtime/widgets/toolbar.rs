@@ -18,6 +18,7 @@ use crate::runtime::element::{
     text,
 };
 use crate::runtime::store::{AppContext, Entity, EntityContext, EventEmitter, SharedString};
+use crate::runtime::transaction::UiAction;
 
 /// One action button or visual separator inside a [`ToolbarModel`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -277,6 +278,14 @@ impl Toolbar {
         self
     }
 
+    /// Binds a view-scoped [`UiAction`] receiving [`ToolbarEvent`] emissions from the underlying [`ToolbarModel`].
+    pub fn on_event(self, action: UiAction<ToolbarEvent>) -> BoundToolbar {
+        BoundToolbar {
+            inner: self,
+            on_event: action,
+        }
+    }
+
     fn build_toolbar(&self, window: &WindowContext, cx: &AppContext) -> AnyElement {
         let theme = cx.theme();
         let Some((items, focused_index, focus_id)) = self
@@ -485,6 +494,83 @@ impl UiElement for Toolbar {
         scene: &mut Scene,
     ) {
         layout.inner.paint(bounds, node, window, cx, scene);
+    }
+}
+
+/// Action-bound [`Toolbar`] element returned by [`Toolbar::on_event`].
+#[must_use]
+pub struct BoundToolbar {
+    inner: Toolbar,
+    on_event: UiAction<ToolbarEvent>,
+}
+
+impl BoundToolbar {
+    /// Sets a stable identity for input and semantic automation.
+    pub fn key(mut self, key: impl Into<InteractKey>) -> Self {
+        self.inner = self.inner.key(key);
+        self
+    }
+
+    /// Sets the accessible name of the toolbar.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.inner = self.inner.label(label);
+        self
+    }
+
+    /// Switches the toolbar layout and arrow-key navigation to vertical orientation.
+    pub fn vertical(mut self) -> Self {
+        self.inner = self.inner.vertical();
+        self
+    }
+
+    /// Replaces the view-scoped [`UiAction`] receiving [`ToolbarEvent`] emissions.
+    pub fn on_event(mut self, action: UiAction<ToolbarEvent>) -> Self {
+        self.on_event = action;
+        self
+    }
+}
+
+impl UiElement for BoundToolbar {
+    type RequestLayoutState = ToolbarLayoutState;
+    type PrepaintState = ();
+
+    fn request_layout(
+        &mut self,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) -> (Element, Self::RequestLayoutState) {
+        self.inner.request_layout(window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        window.bind_model_event(
+            &self.inner.model,
+            self.inner.key.clone(),
+            self.on_event.clone(),
+            cx,
+        );
+        self.inner.prepaint(bounds, node, layout, window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+        scene: &mut Scene,
+    ) {
+        self.inner
+            .paint(bounds, node, layout, prepaint, window, cx, scene);
     }
 }
 

@@ -26,6 +26,7 @@ use super::rich_text::{RichSpan, rich_text};
 use super::selection::TextSelectionModel;
 use crate::runtime::element::{AnyElement, IntoUiElement, UiElement, WindowContext, div, text};
 use crate::runtime::store::{AppContext, Entity, SharedString};
+use crate::runtime::transaction::UiAction;
 
 use highlight::default_code_highlight_spans;
 use math::{render_latex_unicode, split_top_level_fraction, strip_latex_environments};
@@ -36,6 +37,12 @@ use parser::{inline_tokens_char_len, parse_markdown_blocks_cached};
 
 type LinkHandler = Rc<RefCell<dyn FnMut(&str, &mut WindowContext, &mut AppContext)>>;
 type CodeHighlighter = Rc<dyn Fn(&str, &str) -> Vec<TextStyleSpan>>;
+
+#[derive(Clone)]
+enum MarkdownLinkHandler {
+    Legacy(LinkHandler),
+    Action(UiAction<SharedString>),
+}
 
 /// Layout state for [`Markdown`].
 pub struct MarkdownLayoutState {
@@ -52,7 +59,7 @@ pub struct Markdown {
     body_weight: u16,
     block_gap: f32,
     width: Option<Pixels>,
-    on_link: Option<LinkHandler>,
+    on_link: Option<MarkdownLinkHandler>,
     selectable: Option<Entity<TextSelectionModel>>,
     code_highlighter: Option<CodeHighlighter>,
 }
@@ -119,7 +126,13 @@ impl Markdown {
         mut self,
         handler: impl FnMut(&str, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_link = Some(Rc::new(RefCell::new(handler)));
+        self.on_link = Some(MarkdownLinkHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked with the link URL when any Markdown link is clicked.
+    pub fn on_link_action(mut self, action: UiAction<SharedString>) -> Self {
+        self.on_link = Some(MarkdownLinkHandler::Action(action));
         self
     }
 
@@ -169,12 +182,19 @@ impl Markdown {
                 .iter()
                 .any(|token| matches!(token, InlineToken::Link { .. }))
         {
-            let shared = Rc::clone(handler);
-            rt = rt.on_link(move |url, window, cx| {
-                if let Ok(mut f) = shared.try_borrow_mut() {
-                    f(url, window, cx);
+            match handler {
+                MarkdownLinkHandler::Legacy(cb) => {
+                    let shared = Rc::clone(cb);
+                    rt = rt.on_link(move |url, window, cx| {
+                        if let Ok(mut f) = shared.try_borrow_mut() {
+                            f(url, window, cx);
+                        }
+                    });
                 }
-            });
+                MarkdownLinkHandler::Action(action) => {
+                    rt = rt.on_link_action(action.clone());
+                }
+            }
         }
         for token in tokens {
             match token {

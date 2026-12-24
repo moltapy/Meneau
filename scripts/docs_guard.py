@@ -8,7 +8,7 @@ import re
 import tomllib
 from urllib.parse import unquote, urlsplit
 
-from workspace_common import DOC_PAGES, ROOT, require
+from workspace_common import CRATES, DOC_PAGES, ROOT, public_version, require, workspace_version
 import prelude_guard
 
 DOCS = ROOT / "docs"
@@ -62,13 +62,27 @@ def manifest(path):
     return tomllib.loads(path.read_text(encoding="utf8"))
 
 
-def validate_block(kind, code, features):
+def validate_block(kind, code, features, *, require_version=False):
     if kind == "json":
         def invalid(value):
             raise ValueError(f"invalid JSON constant {value}")
         json.loads(code, parse_constant=invalid)
     elif kind == "toml":
-        dep = tomllib.loads(code).get("dependencies", {}).get("meneau")
+        deps = tomllib.loads(code).get("dependencies", {})
+        expected_version = None
+        for pkg_name, raw_spec in deps.items():
+            spec = {"version": raw_spec} if isinstance(raw_spec, str) else raw_spec
+            require(isinstance(spec, dict), f"expected a {pkg_name} dependency specification")
+            target_pkg = spec.get("package", pkg_name)
+            if target_pkg in CRATES:
+                require(not ({"path", "git", "registry", "registry-index", "workspace"} & spec.keys()),
+                        f"non-registry {target_pkg} dependency")
+                if "version" in spec or require_version:
+                    if expected_version is None:
+                        expected_version = public_version()
+                    require(spec.get("version") == expected_version,
+                            f"expected {target_pkg} version {expected_version}")
+        dep = deps.get("meneau")
         if dep is not None:
             if isinstance(dep, str):
                 dep = {"version": dep}
@@ -82,7 +96,7 @@ def validate_block(kind, code, features):
         require(re.search(r"\bfn\s+main\s*\(\s*\)", code), "expected a complete Rust program")
 
 
-def scan(path, title, features):
+def scan(path, title, features, *, require_version=False):
     source = path.read_text(encoding="utf8")
     if stale := STALE.search(source):
         line = source.count("\n", 0, stale.start()) + 1
@@ -123,7 +137,7 @@ def scan(path, title, features):
             code = "\n".join(lines[start:i]) + "\n"
             require(code.strip(), f"{where}: empty code")
             try:
-                dependency = validate_block(fence[1], code, features)
+                dependency = validate_block(fence[1], code, features, require_version=require_version)
                 if dependency is not None:
                     page.dependencies.append((current, dependency))
             except ValueError as error:
@@ -144,8 +158,8 @@ def scan(path, title, features):
 
 def navigation():
     nav = json.loads((DOCS / "nav.json").read_bytes())
-    version = manifest(ROOT / "Cargo.toml")["workspace"]["package"]["version"]
-    require(nav["version"] == version and nav["locales"] == list(LANGS), "version or locale drift")
+    version = public_version()
+    require(nav["version"] == version and nav["locales"] == list(LANGS), "public docs version or locale drift")
     require([p["id"] for p in nav["pages"]] == DOC_PAGES, "page inventory or order drift")
     for item in nav["pages"]:
         key = item["id"]
@@ -179,7 +193,7 @@ def sources():
         for item in items:
             key = item["id"]
             path = folder / (key + ".md")
-            page = pages[path] = scan(path, item["title"][lang], features)
+            page = pages[path] = scan(path, item["title"][lang], features, require_version=True)
             if key == "guide/getting-started":
                 check_feature_table(path, lang, facade)
             require(page.examples, f"{path}: no Rust example")
@@ -243,8 +257,16 @@ def children(folder):
 def check():
     children.cache_clear()
     pages = sources()
-    groups = json.loads(prelude_guard.ALLOWLIST.read_bytes())
-    prelude_guard.verify(prelude_guard.FACADE.read_text(encoding="utf8"), groups)
+    workspace_groups = json.loads(prelude_guard.ALLOWLIST.read_bytes())
+    prelude_guard.verify(prelude_guard.FACADE.read_text(encoding="utf8"), workspace_groups)
+    pub_ver, ws_ver = public_version(), workspace_version()
+    if pub_ver != ws_ver:
+        pub_allowlist = DOCS / "baselines" / pub_ver / "prelude_allowlist.json"
+        require(pub_allowlist.is_file(), f"missing public prelude baseline {pub_allowlist}")
+        public_groups = json.loads(pub_allowlist.read_bytes())
+        prelude_guard.verify_subset(public_groups, workspace_groups)
+    else:
+        public_groups = workspace_groups
     site = SITE / "docs"
     output = {path: Markup(path) for path in site.rglob("*.html")}
     expected = {site / path.relative_to(DOCS).with_suffix(".html") for path in pages} | {site / "index.html"}
@@ -252,7 +274,7 @@ def check():
     for path, page in pages.items():
         doc = output[site / path.relative_to(DOCS).with_suffix(".html")]
         require(all(key in doc.ids for _, key in page.headings), f"{path}: missing HTML headings")
-    expected_exports = [name for group in groups for name in group["names"]]
+    expected_exports = [name for group in public_groups for name in group["names"]]
     for lang in LANGS:
         path = site / lang / "api/prelude.html"
         table = path.read_text(encoding="utf8").partition('id="exports"')[2].partition("</table>")[0]

@@ -22,6 +22,7 @@ use crate::runtime::element::{AnyElement, IntoUiElement, UiElement, WindowContex
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, ReadSignal, SharedString, Signal,
 };
+use crate::runtime::transaction::UiAction;
 
 /// Stable identifier for a leaf pane inside a [`DockModel`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -442,6 +443,7 @@ pub struct Dock {
     model: Entity<DockModel>,
     render_content: PaneContentFn,
     handle_thickness: f32,
+    on_event: Option<UiAction<DockEvent>>,
 }
 
 /// Creates a new [`Dock`] bound to `model` with a `render_content` builder for
@@ -484,6 +486,7 @@ impl Dock {
             model,
             render_content: Rc::new(RefCell::new(render_content)),
             handle_thickness: 5.0,
+            on_event: None,
         }
     }
 
@@ -492,6 +495,12 @@ impl Dock {
         if thickness.is_finite() && thickness > 0.0 {
             self.handle_thickness = thickness;
         }
+        self
+    }
+
+    /// Binds a view-scoped [`UiAction`] receiving [`DockEvent`] emissions from the underlying [`DockModel`].
+    pub fn on_event(mut self, action: UiAction<DockEvent>) -> Self {
+        self.on_event = Some(action);
         self
     }
 
@@ -665,6 +674,9 @@ impl UiElement for Dock {
         window: &mut WindowContext,
         cx: &mut AppContext,
     ) {
+        if let Some(ref action) = self.on_event {
+            window.bind_model_event(&self.model, self.key.clone(), action.clone(), cx);
+        }
         state.inner.prepaint(bounds, node, window, cx);
     }
 

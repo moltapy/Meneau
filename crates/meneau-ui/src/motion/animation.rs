@@ -256,7 +256,7 @@ impl Animatable for Rect {
 /// number of passes. A loop or ping-pong animation without a repeat count is
 /// infinite; call [`Animation::finish`] or provide a count to stop it.
 ///
-/// A zero-duration animation starts complete. [`Animation::retarget`] starts a
+/// A zero-duration animation without a delay starts complete. [`Animation::retarget`] starts a
 /// new transition from the current interpolated value, which avoids a jump
 /// when an interaction reverses mid-flight. It skips a configured delay and
 /// resets repetition. Durations are fixed for the lifetime of one transition;
@@ -336,6 +336,14 @@ impl<T: Animatable> Animation<T> {
     pub fn with_delay(mut self, delay: Duration) -> Self {
         self.delay = delay;
         self.delay_elapsed = Duration::ZERO;
+        if self.repeat != AnimationRepeat::Once && self.repeat_count == Some(0) {
+            self.finish_empty_repeat();
+        } else {
+            self.finished = self.duration.is_zero() && delay.is_zero();
+            if self.finished {
+                self.final_value = self.to;
+            }
+        }
         self
     }
 
@@ -457,7 +465,13 @@ impl<T: Animatable> Animation<T> {
     /// For a reverse ping-pong pass this decreases from one to zero. A
     /// finished animation reports one.
     pub fn progress(&self) -> f32 {
-        if self.finished || self.duration.is_zero() {
+        if self.finished {
+            return 1.0;
+        }
+        if self.delay_elapsed < self.delay {
+            return 0.0;
+        }
+        if self.duration.is_zero() {
             return 1.0;
         }
         let phase =
@@ -522,6 +536,10 @@ impl<T: Animatable> Animation<T> {
             }
             self.delay_elapsed = self.delay;
             remaining -= needed;
+            if self.duration.is_zero() {
+                self.finish();
+                return true;
+            }
             if remaining.is_zero() {
                 return true;
             }
@@ -1367,5 +1385,40 @@ mod tests {
         assert_eq!(animation.value(), 100.0);
         assert!(!animation.apply_motion_preference(MotionPreference::Reduced));
         assert!(!animation.apply_motion_preference(MotionPreference::Full));
+    }
+
+    #[test]
+    fn delayed_zero_duration_animation_holds_start_until_delay_expires() {
+        let mut animation =
+            Animation::new(10.0_f32, 90.0, Duration::ZERO).with_delay(Duration::from_millis(120));
+        assert!(animation.is_running());
+        assert!(!animation.is_complete());
+        assert_eq!(animation.progress(), 0.0);
+        assert_eq!(animation.value(), 10.0);
+
+        assert!(!animation.advance(Duration::ZERO));
+        assert!(animation.is_running());
+        assert_eq!(animation.value(), 10.0);
+
+        assert!(animation.advance(Duration::from_millis(119)));
+        assert!(animation.is_running());
+        assert_eq!(animation.delay_remaining(), Duration::from_millis(1));
+        assert_eq!(animation.progress(), 0.0);
+        assert_eq!(animation.value(), 10.0);
+
+        assert!(animation.advance(Duration::from_millis(1)));
+        assert!(animation.is_complete());
+        assert!(!animation.is_running());
+        assert_eq!(animation.delay_remaining(), Duration::ZERO);
+        assert_eq!(animation.progress(), 1.0);
+        assert_eq!(animation.value(), 90.0);
+        assert!(!animation.advance(Duration::from_millis(10)));
+
+        let empty_repeat = Animation::new(10.0_f32, 90.0, Duration::ZERO)
+            .with_repeat(AnimationRepeat::Loop)
+            .with_repeat_count(0)
+            .with_delay(Duration::from_millis(120));
+        assert!(empty_repeat.is_complete());
+        assert_eq!(empty_repeat.value(), 10.0);
     }
 }

@@ -10,6 +10,7 @@ on:
       - "scripts/docs_assets/**"
       - "scripts/docs_guard.py"
       - "scripts/docs_consumer.py"
+      - "scripts/public_release.json"
       - "scripts/workspace_common.py"
       - "scripts/site-test.cjs"
       - "scripts/prelude_*.py"
@@ -39,9 +40,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Validate bilingual sources and offline site
         run: |
+          set -euo pipefail
           python3 -c 'import tomllib'
           python3 scripts/build_docs.py --check
           python3 scripts/docs_guard.py
@@ -51,17 +55,71 @@ jobs:
           if [ "$MODE" = "release" ]; then
             node scripts/site-test.cjs --release
           else
-            node scripts/site-test.cjs
+            node scripts/site-test.cjs --public
           fi
-      - name: Assemble site and Rust API reference
+      - name: Assemble site and stable Rust API reference
         run: |
+          set -euo pipefail
           cargo fetch --locked
           python3 scripts/docs_consumer.py
-          cargo doc --locked --workspace --all-features --no-deps
+          # Verify current workspace rustdoc builds cleanly with zero warnings.
+          RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --no-deps
+
+          eval "$(PYTHONPATH=scripts python3 -c '
+          import shlex, workspace_common as wc
+          pub = wc.public_release()
+          print("WORKSPACE_VERSION=" + shlex.quote(wc.workspace_version()))
+          print("PUBLIC_VERSION=" + shlex.quote(pub["version"]))
+          print("PUBLIC_TAG=" + shlex.quote(pub["tag"]))
+          print("PUBLIC_COMMIT=" + shlex.quote(pub["commit"]))
+          ')"
+          [[ "$PUBLIC_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "${PUBLIC_COMMIT}^{commit}"
+          test "$(git rev-parse "${PUBLIC_TAG}^{commit}")" = "$PUBLIC_COMMIT"
+
+          PUBLIC_TREE="$RUNNER_TEMP/public-release"
+          rm -rf "$PUBLIC_TREE"
+          git worktree add --detach "$PUBLIC_TREE" "$PUBLIC_COMMIT"
+          trap 'git worktree remove --force "$PUBLIC_TREE" >/dev/null 2>&1 || true' EXIT
+          test "$(git -C "$PUBLIC_TREE" rev-parse HEAD)" = "$PUBLIC_COMMIT"
+
+          (
+            cd "$PUBLIC_TREE"
+            cargo fetch --locked
+            CARGO_TARGET_DIR="$PUBLIC_TREE/target" RUSTDOCFLAGS="-D warnings" \
+              cargo doc --locked --workspace --all-features --no-deps
+          )
+
+          rm -rf target/pages
           cp -R site target/pages
-          cp -R target/doc target/pages/api
+          cp -R "$PUBLIC_TREE/target/doc" target/pages/api
+
+          assert_not_contains() {
+            local pattern="$1"
+            shift
+            local status=0
+            grep -Fq -- "$pattern" "$@" || status=$?
+            if [ "$status" -eq 0 ]; then
+              echo "Forbidden content '$pattern' found in: $*" >&2
+              exit 1
+            elif [ "$status" -ne 1 ]; then
+              echo "grep failed with status $status while checking '$pattern' in: $*" >&2
+              exit "$status"
+            fi
+          }
+
+          test -s target/pages/index.html
+          test -s target/pages/app.js
+          assert_not_contains 'NO-GO' target/pages/index.html target/pages/app.js
+          assert_not_contains '../Meneau/crates/' target/pages/index.html target/pages/app.js
           for crate in meneau meneau_{config,core,i18n,render,text,theme,ui,window}; do
-            test -s "target/pages/api/$crate/index.html"
+            page="target/pages/api/$crate/index.html"
+            test -s "$page"
+            grep -Fq "<span class=\"version\">$PUBLIC_VERSION</span>" "$page"
+            if [ "$WORKSPACE_VERSION" != "$PUBLIC_VERSION" ]; then
+              assert_not_contains "<span class=\"version\">$WORKSPACE_VERSION</span>" "$page"
+              assert_not_contains "$WORKSPACE_VERSION" "$page"
+            fi
           done
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

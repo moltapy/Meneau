@@ -127,7 +127,16 @@ def table(headers, rows):
             f'<tbody>{body}</tbody></table></div>')
 
 
-def render_page_source(page, lang):
+def _prelude_allowlist_for_version(doc_version):
+    manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+    ws_version = manifest["workspace"]["package"]["version"]
+    baseline = DOCS / "baselines" / doc_version / "prelude_allowlist.json"
+    if doc_version != ws_version and baseline.is_file():
+        return load(baseline)
+    return load(SCRIPTS / "prelude_allowlist.json")
+
+
+def render_page_source(page, lang, doc_version=None):
     tr = translate(lang)
     pid, title = page["id"], page["title"][lang]
     source = f"docs/{lang}/{pid}.md"
@@ -242,7 +251,12 @@ def render_page_source(page, lang):
     if pid == "api/prelude":
         section(2, "exports", tr("All prelude exports", "Prelude 全部导出"))
         rows = []
-        for entry in load(SCRIPTS / "prelude_allowlist.json"):
+        allowlist = (
+            _prelude_allowlist_for_version(doc_version)
+            if doc_version
+            else load(SCRIPTS / "prelude_allowlist.json")
+        )
+        for entry in allowlist:
             record(" ".join(entry["names"]))
             names = " ".join(f"<code>{escape(name)}</code>" for name in entry["names"])
             rows.append([escape(entry["group"]), escape(entry["source"]), escape(entry["feature"] or "—"), names])
@@ -325,7 +339,7 @@ def layout(nav, page, lang, content):
 
 def localized_page(nav, page, lang):
     tr = translate(lang)
-    body, headings, entries = render_page_source(page, lang)
+    body, headings, entries = render_page_source(page, lang, nav.get("version"))
     pages, group = nav["pages"], page["group"]
     base = "../" * page["id"].count("/")
 

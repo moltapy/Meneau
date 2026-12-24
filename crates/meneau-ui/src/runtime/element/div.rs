@@ -5,19 +5,21 @@ use std::collections::HashMap;
 
 use meneau_core::{
     A11yActionKind, Accessibility, AccessibilityRole, AlignItems, BoxShadow, Color, Corners,
-    CursorIcon, Edges, Element, FallbackReason, FlexWrap, Insets, JustifyContent, LayoutNode,
-    Length, Pixels, Point, Position, Rect, Scene, SceneCommand, Size,
+    CursorIcon, Edges, Element, FallbackReason, FlexWrap, Gradient, Insets, JustifyContent,
+    LayoutNode, Length, Pixels, Point, Position, Rect, Scene, SceneCommand, Size,
 };
 use meneau_theme::Theme;
 
-use crate::runtime::store::{AppContext, Reactive, SharedString};
+use crate::motion::spec::{Transition, TransitionProperty};
+use crate::runtime::animation::TransitionKey;
+use crate::runtime::store::{AppContext, Reactive, ReadSignal, SharedString};
 
 use super::any::{AnyElement, IntoUiElement, UiElement};
 use super::events::{
     ClickEvent, EventControl, FocusId, ImeUpdate, KeyAction, KeyDownEvent, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ScrollEvent, TextInputEvent,
 };
-use super::interaction::InteractKey;
+use super::interaction::{CaptureEndReason, InteractKey};
 use super::retained::PaintBinding;
 use super::text_element::text;
 use super::{
@@ -46,6 +48,51 @@ pub enum SizingPolicy {
     Icon,
 }
 
+enum DivBackground {
+    Solid(Reactive<Color>),
+    Gradient(Reactive<Gradient>),
+}
+
+enum DivHoverBackground {
+    Solid(Color),
+    Gradient(Gradient),
+}
+
+enum ResolvedBackground {
+    Solid(Color),
+    Gradient(Gradient),
+}
+
+impl ResolvedBackground {
+    fn is_opaque(&self) -> bool {
+        match self {
+            Self::Solid(color) => color.a == 255,
+            Self::Gradient(gradient) => {
+                let stops = gradient.stops();
+                !stops.is_empty() && stops.iter().all(|s| s.color.a == 255)
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+enum ShadowList {
+    #[default]
+    None,
+    One(BoxShadow),
+    Many(Vec<BoxShadow>),
+}
+
+impl ShadowList {
+    fn as_slice(&self) -> &[BoxShadow] {
+        match self {
+            Self::None => &[],
+            Self::One(shadow) => std::slice::from_ref(shadow),
+            Self::Many(list) => list.as_slice(),
+        }
+    }
+}
+
 /// Declarative, interactive, theme-friendly container element inspired by GPUI's `div()`.
 #[must_use]
 pub struct Div {
@@ -71,13 +118,14 @@ pub struct Div {
     inset: Insets,
     z_index: i32,
     clip: bool,
-    bg: Option<Reactive<Color>>,
-    hover_bg: Option<Color>,
+    bg: Option<DivBackground>,
+    hover_bg: Option<DivHoverBackground>,
     border_widths: Option<Edges>,
     border_color: Reactive<Color>,
     radii: Corners,
     opacity: Option<Reactive<f32>>,
-    shadow: Option<BoxShadow>,
+    shadows: ShadowList,
+    transition: Option<Transition>,
     cursor: Option<CursorIcon>,
     pub(super) meta: NodeMeta,
     focus_id: Option<FocusId>,
@@ -134,7 +182,8 @@ impl Div {
             border_color: Color::TRANSPARENT.into(),
             radii: Corners::ZERO,
             opacity: None,
-            shadow: None,
+            shadows: ShadowList::None,
+            transition: None,
             cursor: None,
             meta: Default::default(),
             focus_id: None,
@@ -367,9 +416,21 @@ impl Div {
         self
     }
 
-    /// Sets static or signal-bound background color.
+    /// Sets static or signal-bound solid background color, replacing any prior gradient background.
     pub fn bg(mut self, color: impl Into<Reactive<Color>>) -> Self {
-        self.bg = Some(color.into());
+        self.bg = Some(DivBackground::Solid(color.into()));
+        self
+    }
+
+    /// Sets a static gradient background, replacing any prior solid or gradient background.
+    pub fn bg_gradient(mut self, gradient: impl Into<Gradient>) -> Self {
+        self.bg = Some(DivBackground::Gradient(Reactive::Static(gradient.into())));
+        self
+    }
+
+    /// Binds a reactive [`ReadSignal<Gradient>`] background, replacing any prior solid or gradient background.
+    pub fn bg_gradient_signal(mut self, gradient: impl Into<ReadSignal<Gradient>>) -> Self {
+        self.bg = Some(DivBackground::Gradient(Reactive::ReadOnly(gradient.into())));
         self
     }
 
@@ -383,9 +444,14 @@ impl Div {
         self.sizing = policy;
         self
     }
-    /// Sets hover background override applied automatically when hovered.
+    /// Sets hover solid background override applied automatically when hovered.
     pub fn hover_bg(mut self, color: Color) -> Self {
-        self.hover_bg = Some(color);
+        self.hover_bg = Some(DivHoverBackground::Solid(color));
+        self
+    }
+    /// Sets hover gradient background override applied automatically when hovered.
+    pub fn hover_bg_gradient(mut self, gradient: impl Into<Gradient>) -> Self {
+        self.hover_bg = Some(DivHoverBackground::Gradient(gradient.into()));
         self
     }
 
@@ -421,9 +487,54 @@ impl Div {
         self
     }
 
-    /// Sets a drop shadow.
+    /// Replaces the element's shadow list with a single drop shadow.
     pub fn shadow(mut self, shadow: BoxShadow) -> Self {
-        self.shadow = Some(shadow);
+        self.shadows = ShadowList::One(shadow);
+        self
+    }
+
+    /// Replaces the element's shadow list with `shadows` (CSS stacking order: index 0 on top).
+    pub fn shadows(mut self, shadows: impl IntoIterator<Item = BoxShadow>) -> Self {
+        let mut iter = shadows.into_iter();
+        self.shadows = match (iter.next(), iter.next()) {
+            (None, _) => ShadowList::None,
+            (Some(only), None) => ShadowList::One(only),
+            (Some(first), Some(second)) => {
+                let mut list = Vec::with_capacity(2 + iter.size_hint().0);
+                list.push(first);
+                list.push(second);
+                list.extend(iter);
+                ShadowList::Many(list)
+            }
+        };
+        self
+    }
+
+    /// Appends an additional drop shadow behind any already configured shadows.
+    pub fn add_shadow(mut self, shadow: BoxShadow) -> Self {
+        self.shadows = match std::mem::take(&mut self.shadows) {
+            ShadowList::None => ShadowList::One(shadow),
+            ShadowList::One(first) => ShadowList::Many(vec![first, shadow]),
+            ShadowList::Many(mut list) => {
+                list.push(shadow);
+                ShadowList::Many(list)
+            }
+        };
+        self
+    }
+
+    /// Removes all configured drop shadows from this element.
+    pub fn clear_shadows(mut self) -> Self {
+        self.shadows = ShadowList::None;
+        self
+    }
+
+    /// Configures declarative transitions for static solid background, border color, and opacity changes.
+    ///
+    /// Requires a stable [`.key(...)`](Self::key) on this `Div`; unkeyed transitions snap immediately
+    /// to their target values and increment [`WindowContext::unkeyed_transition_count`].
+    pub fn transition(mut self, transition: Transition) -> Self {
+        self.transition = Some(transition);
         self
     }
 
@@ -543,6 +654,15 @@ impl Div {
         self
     }
 
+    /// Internal pointer-capture termination listener.
+    pub(crate) fn on_raw_capture_end(
+        mut self,
+        handler: impl Fn(CaptureEndReason, &mut WindowContext, &mut AppContext) + 'static,
+    ) -> Self {
+        self.meta.capture_end = Some(std::rc::Rc::new(handler));
+        self
+    }
+
     /// Internal click listener for built-in widgets.
     pub(crate) fn on_raw_click(
         mut self,
@@ -650,6 +770,7 @@ pub struct DivLayoutState {
 /// Prepaint state carried by [`Div`] into `paint`.
 pub struct DivPrepaintState {
     hit_index: Option<usize>,
+    element_key: Option<InteractKey>,
 }
 
 #[derive(Clone, Copy)]
@@ -700,22 +821,108 @@ impl ResolvedClip {
     }
 }
 impl Div {
-    fn effective_fill(&self, hovered: bool, cx: &AppContext) -> Option<Color> {
-        if hovered {
-            self.hover_bg
-                .or_else(|| self.bg.as_ref().map(|c| c.resolve(cx, Color::TRANSPARENT)))
-        } else {
-            self.bg.as_ref().map(|c| c.resolve(cx, Color::TRANSPARENT))
-        }
+    fn fallback_gradient() -> Gradient {
+        Gradient::from(meneau_core::LinearGradient::new(
+            Point::ZERO,
+            Point::new(1.0, 1.0),
+        ))
     }
 
-    fn resolve_clip(&self, bounds: Rect, hovered: bool, cx: &AppContext) -> ResolvedClip {
-        let border_color = self.border_color.resolve(cx, Color::TRANSPARENT);
+    fn effective_background(&self, hovered: bool, cx: &AppContext) -> Option<ResolvedBackground> {
+        if hovered && let Some(hover) = &self.hover_bg {
+            return Some(match hover {
+                DivHoverBackground::Solid(color) => ResolvedBackground::Solid(*color),
+                DivHoverBackground::Gradient(gradient) => {
+                    ResolvedBackground::Gradient(gradient.clone())
+                }
+            });
+        }
+        self.bg.as_ref().map(|bg| match bg {
+            DivBackground::Solid(color) => {
+                ResolvedBackground::Solid(color.resolve(cx, Color::TRANSPARENT))
+            }
+            DivBackground::Gradient(gradient) => {
+                ResolvedBackground::Gradient(gradient.resolve(cx, Self::fallback_gradient()))
+            }
+        })
+    }
+
+    fn resolve_clip(
+        &self,
+        bounds: Rect,
+        hovered: bool,
+        element_key: Option<&InteractKey>,
+        window: &WindowContext,
+        cx: &AppContext,
+    ) -> ResolvedClip {
+        let active_transition = self.transition.filter(|t| !t.is_empty());
+        let transition_id = active_transition.and_then(|tr| {
+            let win_key = window.active_window_key()?;
+            let mount = window.extensions.owner?;
+            let elem_key = element_key?;
+            Some((tr, win_key, mount, elem_key))
+        });
+
+        let raw_border_color = self.border_color.resolve(cx, Color::TRANSPARENT);
+        let border_color = if let Some((tr, win_key, mount, elem_key)) = transition_id
+            && tr.has_property(TransitionProperty::BorderColor)
+            && self.border_color.signal_id().is_none()
+            && self.border_widths.is_some_and(|w| !w.is_zero())
+        {
+            window.transitions().peek_color(
+                &TransitionKey {
+                    window: win_key,
+                    mount,
+                    element: elem_key.clone(),
+                    property: TransitionProperty::BorderColor,
+                },
+                raw_border_color,
+                tr.spec(),
+                cx,
+            )
+        } else {
+            raw_border_color
+        };
+
         let border_stroke = self
             .border_widths
             .filter(|w| !w.is_zero() && border_color.a > 0);
         let radii = self.radii.clamped(Size::new(bounds.width, bounds.height));
-        let fill_opaque = self.effective_fill(hovered, cx).is_some_and(|c| c.a == 255);
+        let raw_bg = self.effective_background(hovered, cx);
+        let fill_opaque = if let Some((tr, win_key, mount, elem_key)) = transition_id
+            && tr.has_property(TransitionProperty::Background)
+            && (self.bg.is_some() || self.hover_bg.is_some())
+            && if hovered && self.hover_bg.is_some() {
+                matches!(self.hover_bg, Some(DivHoverBackground::Solid(_)))
+            } else {
+                match &self.bg {
+                    Some(DivBackground::Solid(c)) => c.signal_id().is_none(),
+                    Some(DivBackground::Gradient(_)) => false,
+                    None => true,
+                }
+            } {
+            let target_bg = match raw_bg {
+                Some(ResolvedBackground::Solid(c)) => c,
+                _ => Color::TRANSPARENT,
+            };
+            window
+                .transitions()
+                .peek_color(
+                    &TransitionKey {
+                        window: win_key,
+                        mount,
+                        element: elem_key.clone(),
+                        property: TransitionProperty::Background,
+                    },
+                    target_bg,
+                    tr.spec(),
+                    cx,
+                )
+                .a
+                == 255
+        } else {
+            raw_bg.as_ref().is_some_and(ResolvedBackground::is_opaque)
+        };
         let (clip_rect, clip_radii) = if let Some(w) = border_stroke
             && (fill_opaque || border_color.a == 255)
             && radii.to_array().iter().any(|r| *r > 0.0)
@@ -878,6 +1085,7 @@ impl UiElement for Div {
         window: &mut WindowContext,
         cx: &mut AppContext,
     ) -> Self::PrepaintState {
+        let element_key = self.meta.key.clone();
         let hit_index = if self.needs_hit_node() {
             let parent = window.hit_parent();
             let active_clip = window.current_clip();
@@ -914,7 +1122,9 @@ impl UiElement for Div {
             None
         };
         let hovered = hit_index.is_some_and(|idx| window.is_node_hovered(idx));
-        let clip = self.clip.then(|| self.resolve_clip(bounds, hovered, cx));
+        let clip = self
+            .clip
+            .then(|| self.resolve_clip(bounds, hovered, element_key.as_ref(), window, cx));
         if let Some(clip) = clip {
             window.rounded.push(clip);
             window.push_clip(clip.rect);
@@ -972,7 +1182,10 @@ impl UiElement for Div {
         if hit_index.is_some() {
             window.pop_hit_node();
         }
-        DivPrepaintState { hit_index }
+        DivPrepaintState {
+            hit_index,
+            element_key,
+        }
     }
 
     fn paint(
@@ -985,24 +1198,116 @@ impl UiElement for Div {
         cx: &mut AppContext,
         scene: &mut Scene,
     ) {
+        if let Some(DivBackground::Gradient(gradient)) = &self.bg
+            && let Some(id) = gradient.signal_id()
+        {
+            window.bind_layout(id, FallbackReason::UnsupportedBinding);
+        }
         if bounds.is_empty() {
             return;
         }
         let active_clip = window.current_clip();
         let cull_margin = 48.0;
-        let self_visible = bounds.right() >= active_clip.x - cull_margin
-            && bounds.x <= active_clip.right() + cull_margin
-            && bounds.bottom() >= active_clip.y - cull_margin
-            && bounds.y <= active_clip.bottom() + cull_margin;
+        let (mut min_x, mut max_x, mut min_y, mut max_y) =
+            (bounds.x, bounds.right(), bounds.y, bounds.bottom());
+        for shadow in self.shadows.as_slice() {
+            if shadow.is_visible() {
+                let pad = shadow.effective_blur() + shadow.effective_spread().max(0.0);
+                let ox = if shadow.offset.x.is_finite() {
+                    shadow.offset.x
+                } else {
+                    0.0
+                };
+                let oy = if shadow.offset.y.is_finite() {
+                    shadow.offset.y
+                } else {
+                    0.0
+                };
+                min_x = min_x.min(bounds.x + ox - pad);
+                max_x = max_x.max(bounds.right() + ox + pad);
+                min_y = min_y.min(bounds.y + oy - pad);
+                max_y = max_y.max(bounds.bottom() + oy + pad);
+            }
+        }
+        let self_visible = max_x >= active_clip.x - cull_margin
+            && min_x <= active_clip.right() + cull_margin
+            && max_y >= active_clip.y - cull_margin
+            && min_y <= active_clip.bottom() + cull_margin;
         if !self_visible && (self.clip || self.children.is_empty()) {
             return;
         }
-        let opacity = self
-            .opacity
-            .as_ref()
-            .map(|o| o.resolve(cx, 1.0).clamp(0.0, 1.0))
-            .unwrap_or(1.0);
-        let live_opacity = if let Some(s) = self.opacity.as_ref().and_then(Reactive::binding) {
+        let hovered = prepaint
+            .hit_index
+            .is_some_and(|idx| window.is_node_hovered(idx));
+
+        let active_transition = self.transition.filter(|t| !t.is_empty());
+        let transition_opacity_eligible = active_transition
+            .is_some_and(|t| t.has_property(TransitionProperty::Opacity))
+            && self
+                .opacity
+                .as_ref()
+                .is_none_or(|o| o.signal_id().is_none());
+        let transition_border_eligible = active_transition
+            .is_some_and(|t| t.has_property(TransitionProperty::BorderColor))
+            && self.border_color.signal_id().is_none()
+            && self.border_widths.is_some_and(|w| !w.is_zero());
+        let transition_bg_eligible = active_transition
+            .is_some_and(|t| t.has_property(TransitionProperty::Background))
+            && (self.bg.is_some() || self.hover_bg.is_some())
+            && if hovered && self.hover_bg.is_some() {
+                matches!(self.hover_bg, Some(DivHoverBackground::Solid(_)))
+            } else {
+                match &self.bg {
+                    Some(DivBackground::Solid(c)) => c.signal_id().is_none(),
+                    Some(DivBackground::Gradient(_)) => false,
+                    None => true,
+                }
+            };
+
+        let any_transition_eligible =
+            transition_opacity_eligible || transition_border_eligible || transition_bg_eligible;
+        let transition_identity = if any_transition_eligible {
+            match (window.extensions.owner, prepaint.element_key.clone()) {
+                (Some(mount), Some(elem_key)) => Some((window.window_key(cx), mount, elem_key)),
+                _ => {
+                    window.transitions_mut().record_unkeyed();
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
+        let (opacity, opacity_signal) = if transition_opacity_eligible
+            && let (Some(tr), Some((win_key, mount, elem_key))) =
+                (active_transition, &transition_identity)
+        {
+            let target = self
+                .opacity
+                .as_ref()
+                .map_or(1.0, |o| o.resolve(cx, 1.0))
+                .clamp(0.0, 1.0);
+            let (val, sig) = window.transitions_mut().resolve_f32(
+                TransitionKey {
+                    window: *win_key,
+                    mount: *mount,
+                    element: elem_key.clone(),
+                    property: TransitionProperty::Opacity,
+                },
+                target,
+                tr.spec(),
+                cx,
+            );
+            (val.clamp(0.0, 1.0), Some(sig))
+        } else {
+            let val = self
+                .opacity
+                .as_ref()
+                .map(|o| o.resolve(cx, 1.0).clamp(0.0, 1.0))
+                .unwrap_or(1.0);
+            (val, self.opacity.as_ref().and_then(Reactive::binding))
+        };
+        let live_opacity = if let Some(s) = opacity_signal {
             window.paint_slots.push((
                 scene.len(),
                 window.extensions.owner,
@@ -1016,8 +1321,30 @@ impl UiElement for Div {
             scene.push(SceneCommand::PushOpacity { alpha: opacity });
         }
 
-        let border_color = self.border_color.resolve(cx, Color::TRANSPARENT);
-        let live_border = self.border_color.signal_id().is_some();
+        let (border_color, border_signal) = if transition_border_eligible
+            && let (Some(tr), Some((win_key, mount, elem_key))) =
+                (active_transition, &transition_identity)
+        {
+            let target = self.border_color.resolve(cx, Color::TRANSPARENT);
+            let (val, sig) = window.transitions_mut().resolve_color(
+                TransitionKey {
+                    window: *win_key,
+                    mount: *mount,
+                    element: elem_key.clone(),
+                    property: TransitionProperty::BorderColor,
+                },
+                target,
+                tr.spec(),
+                cx,
+            );
+            (val, Some(sig))
+        } else {
+            (
+                self.border_color.resolve(cx, Color::TRANSPARENT),
+                self.border_color.binding(),
+            )
+        };
+        let live_border = border_signal.is_some();
         let border_stroke = self
             .border_widths
             .filter(|w| !w.is_zero() && (live_border || border_color.a > 0));
@@ -1036,44 +1363,52 @@ impl UiElement for Div {
             });
         let bg_affects_clip_opacity =
             self.clip && has_radii && self.border_widths.is_some_and(|w| !w.is_zero());
-        let hovered = prepaint
-            .hit_index
-            .is_some_and(|idx| window.is_node_hovered(idx));
         if self_visible {
-            if let Some(shadow) = self.shadow
-                && shadow.is_visible()
-            {
-                let r = radii.uniform_radius().unwrap_or(0.0);
-                scene.push(SceneCommand::ShadowRect {
-                    rect: bounds,
-                    color: shadow.color,
-                    radius: [r, r],
-                    offset: shadow.offset,
-                    blur: shadow.effective_blur(),
-                    spread: shadow.effective_spread(),
-                });
+            let r = radii.uniform_radius().unwrap_or(0.0);
+            for shadow in self.shadows.as_slice().iter().rev() {
+                if shadow.is_visible() {
+                    scene.push(SceneCommand::ShadowRect {
+                        rect: bounds,
+                        color: shadow.color,
+                        radius: [r, r],
+                        offset: shadow.offset,
+                        blur: shadow.effective_blur(),
+                        spread: shadow.effective_spread(),
+                    });
+                }
             }
 
-            let fill = self.effective_fill(hovered, cx);
-            let live_fill = if let Some(s) = self.bg.as_ref().and_then(Reactive::binding)
-                && !(hovered && self.hover_bg.is_some())
+            let (resolved_bg, bg_signal) = if transition_bg_eligible
+                && let (Some(tr), Some((win_key, mount, elem_key))) =
+                    (active_transition, &transition_identity)
             {
-                window.paint_slots.push((
-                    scene.len(),
-                    window.extensions.owner,
-                    PaintBinding::Background {
-                        signal: s,
-                        affects_clip_opacity: bg_affects_clip_opacity,
-                        last_opaque: fill.is_some_and(|c| c.a == 255),
+                let target = match self.effective_background(hovered, cx) {
+                    Some(ResolvedBackground::Solid(c)) => c,
+                    _ => Color::TRANSPARENT,
+                };
+                let (val, sig) = window.transitions_mut().resolve_color(
+                    TransitionKey {
+                        window: *win_key,
+                        mount: *mount,
+                        element: elem_key.clone(),
+                        property: TransitionProperty::Background,
                     },
-                ));
-                true
+                    target,
+                    tr.spec(),
+                    cx,
+                );
+                (Some(ResolvedBackground::Solid(val)), Some(sig))
             } else {
-                false
+                let direct_sig = match &self.bg {
+                    Some(DivBackground::Solid(c)) if !(hovered && self.hover_bg.is_some()) => {
+                        c.binding()
+                    }
+                    _ => None,
+                };
+                (self.effective_background(hovered, cx), direct_sig)
             };
-            if let Some(color) = fill
-                && (live_fill || color.a > 0)
-            {
+
+            if let Some(bg) = resolved_bg {
                 // When an opaque uniform rounded border wraps the fill, inset
                 // the fill by 0.5px so background color never bleeds out behind
                 // the border's antialiased outer corner edge.
@@ -1108,18 +1443,51 @@ impl UiElement for Div {
                 } else {
                     radii
                 };
-                if let Some(uniform) = fill_radii.uniform_radius() {
-                    scene.push(SceneCommand::FillRect {
-                        rect: fill_rect,
-                        color,
-                        radius: [uniform, uniform],
-                    });
-                } else {
-                    scene.push(SceneCommand::FillCornersRect {
-                        rect: fill_rect,
-                        color,
-                        radii: fill_radii,
-                    });
+                match bg {
+                    ResolvedBackground::Solid(color) => {
+                        let live_fill = if let Some(s) = bg_signal {
+                            window.paint_slots.push((
+                                scene.len(),
+                                window.extensions.owner,
+                                PaintBinding::Background {
+                                    signal: s,
+                                    affects_clip_opacity: bg_affects_clip_opacity,
+                                    last_opaque: color.a == 255,
+                                },
+                            ));
+                            true
+                        } else {
+                            false
+                        };
+                        if live_fill || color.a > 0 {
+                            if let Some(uniform) = fill_radii.uniform_radius() {
+                                scene.push(SceneCommand::FillRect {
+                                    rect: fill_rect,
+                                    color,
+                                    radius: [uniform, uniform],
+                                });
+                            } else {
+                                scene.push(SceneCommand::FillCornersRect {
+                                    rect: fill_rect,
+                                    color,
+                                    radii: fill_radii,
+                                });
+                            }
+                        }
+                    }
+                    ResolvedBackground::Gradient(gradient) => {
+                        let visible = !gradient.stops().is_empty()
+                            && gradient.stops().iter().any(|s| s.color.a > 0);
+                        if visible {
+                            if let Some(uniform) = fill_radii.uniform_radius() {
+                                scene.push_gradient(fill_rect, [uniform, uniform], gradient);
+                            } else {
+                                scene.push_rounded_clip(fill_rect, fill_radii);
+                                scene.push_gradient(fill_rect, [0.0, 0.0], gradient);
+                                scene.pop_clip();
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1131,7 +1499,7 @@ impl UiElement for Div {
             if !self.clip
                 && let Some(widths) = border_stroke
             {
-                if let Some(s) = self.border_color.binding() {
+                if let Some(s) = border_signal.clone() {
                     window.paint_slots.push((
                         scene.len(),
                         window.extensions.owner,
@@ -1151,7 +1519,9 @@ impl UiElement for Div {
             }
         }
 
-        let clip = self.clip.then(|| self.resolve_clip(bounds, hovered, cx));
+        let clip = self
+            .clip
+            .then(|| self.resolve_clip(bounds, hovered, prepaint.element_key.as_ref(), window, cx));
         if let Some(clip) = clip {
             scene.push_rounded_clip(clip.rect, clip.corners);
             window.push_clip(clip.rect);
@@ -1167,7 +1537,7 @@ impl UiElement for Div {
             window.pop_clip();
             scene.pop_clip();
             if self_visible && let Some(widths) = border_stroke {
-                if let Some(s) = self.border_color.binding() {
+                if let Some(s) = border_signal {
                     window.paint_slots.push((
                         scene.len(),
                         window.extensions.owner,

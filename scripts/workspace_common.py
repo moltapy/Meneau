@@ -4,9 +4,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+PUBLIC_RELEASE = ROOT / "scripts/public_release.json"
 CRATES = ["meneau-" + n for n in "config core i18n text theme ui render window".split()] + ["meneau"]
 RELEASE_ORDER = list(CRATES)
 DOC_PAGES = """index guide/why-meneau guide/getting-started guide/views guide/reactivity
@@ -20,6 +23,43 @@ cookbook/paint-only""".split()
 def require(ok, detail):
     if not ok:
         raise ValueError(detail)
+
+
+def workspace_version(root=ROOT) -> str:
+    manifest = tomllib.loads((Path(root) / "Cargo.toml").read_text(encoding="utf-8"))
+    version = manifest.get("workspace", {}).get("package", {}).get("version")
+    require(isinstance(version, str) and bool(re.fullmatch(r"\d+\.\d+\.\d+", version)),
+            f"invalid workspace version {version!r}")
+    return version
+
+
+def validate_public_release(data: dict) -> dict:
+    require(isinstance(data, dict), "public_release.json must be a JSON object")
+    require(type(data.get("schema_version")) is int and data["schema_version"] == 1,
+            "invalid public_release.json schema_version")
+    version = data.get("version")
+    require(isinstance(version, str) and bool(re.fullmatch(r"\d+\.\d+\.\d+", version)),
+            f"invalid public_release.json version {version!r}")
+    require(data.get("tag") == f"v{version}", "public_release.json tag drift")
+    commit = data.get("commit")
+    require(isinstance(commit, str) and bool(re.fullmatch(r"[0-9a-f]{40}", commit)) and len(set(commit)) >= 4,
+            "invalid public_release.json commit")
+    rust_ver = data.get("rust_version")
+    require(isinstance(rust_ver, str) and bool(re.fullmatch(r"\d+\.\d+(?:\.\d+)?", rust_ver)),
+            "invalid public_release.json rust_version")
+    date_rel = data.get("date_released")
+    require(isinstance(date_rel, str) and bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_rel)),
+            "invalid public_release.json date_released")
+    return data
+
+
+def public_release(path=None) -> dict:
+    target = Path(path) if path is not None else PUBLIC_RELEASE
+    return validate_public_release(json.loads(target.read_text(encoding="utf-8")))
+
+
+def public_version(path=None) -> str:
+    return public_release(path)["version"]
 
 
 def atomic(path, obj):

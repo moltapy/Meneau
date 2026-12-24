@@ -26,7 +26,9 @@ fn busy_ctrl_click_handler_skips_only_the_reentrant_press() {
         .w_full()
         .h_full()
         .on_ctrl_click(move |_, _, _, _| count.set(count.get() + 1));
-    let callback = area.on_ctrl_click.clone().unwrap();
+    let Some(AreaCtrlClickHandler::Legacy(callback)) = area.on_ctrl_click.clone() else {
+        panic!("expected legacy ctrl-click callback");
+    };
     let root = AnyView::from_view(app.new_entity(|_| Editor(RefCell::new(Some(area)))));
     let _ = window.render_root(&root, &mut app, &mut MonospaceEstimateMeasurer);
     window.dispatch_input(InputEvent::ModifiersChanged(Modifiers::CONTROL), &mut app);

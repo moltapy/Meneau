@@ -3,7 +3,9 @@
 use std::any::Any;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use meneau_core::{ClickCount, InputKey, Modifiers, Point, PointerButton, ScrollDelta};
+use meneau_core::{
+    ClickCount, FileDropEvent, InputKey, Modifiers, Point, PointerButton, Rect, ScrollDelta,
+};
 
 /// Typed keyboard/command action dispatched along the focused element ancestor chain.
 ///
@@ -57,12 +59,27 @@ impl EventControl {
     }
 }
 
+#[inline]
+const fn relative_point(position: Point, bounds: Rect) -> Point {
+    Point::new(position.x - bounds.x, position.y - bounds.y)
+}
+
+#[inline]
+fn point_inside_bounds(position: Point, bounds: Rect) -> bool {
+    !bounds.is_empty() && bounds.contains(position.x, position.y)
+}
+
 /// Logical-pixel mouse button press event.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
 #[non_exhaustive]
 pub struct MouseDownEvent {
     /// Pointer position in logical window pixels.
     pub position: Point,
+    /// Pointer position relative to the current listener's `bounds`.
+    pub local_position: Point,
+    /// Unclipped logical-pixel layout bounds of the current listener.
+    pub bounds: Rect,
     /// Which button was pressed.
     pub button: PointerButton,
     /// Multi-click count (single/double/triple).
@@ -72,8 +89,7 @@ pub struct MouseDownEvent {
 }
 
 impl MouseDownEvent {
-    /// Creates a logical-pixel mouse button press event.
-    #[must_use]
+    /// Creates a logical-pixel mouse button press event anchored at the window origin.
     pub const fn new(
         position: Point,
         button: PointerButton,
@@ -82,40 +98,99 @@ impl MouseDownEvent {
     ) -> Self {
         Self {
             position,
+            local_position: position,
+            bounds: Rect::ZERO,
             button,
             click_count,
             modifiers,
         }
     }
+
+    /// Returns a copy of this event localized to `bounds`.
+    pub const fn with_bounds(mut self, bounds: Rect) -> Self {
+        self.local_position = relative_point(self.position, bounds);
+        self.bounds = bounds;
+        self
+    }
+
+    /// Returns the pointer position relative to [`Self::bounds`].
+    pub const fn local_position(&self) -> Point {
+        self.local_position
+    }
+
+    /// Returns the unclipped layout bounds of the current listener.
+    pub const fn bounds(&self) -> Rect {
+        self.bounds
+    }
+
+    /// Returns whether [`Self::position`] lies inside [`Self::bounds`].
+    #[must_use]
+    pub fn is_inside(&self) -> bool {
+        point_inside_bounds(self.position, self.bounds)
+    }
 }
 
 /// Logical-pixel mouse move event.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
 #[non_exhaustive]
 pub struct MouseMoveEvent {
     /// Pointer position in logical window pixels.
     pub position: Point,
+    /// Pointer position relative to the current listener's `bounds`.
+    pub local_position: Point,
+    /// Unclipped logical-pixel layout bounds of the current listener.
+    pub bounds: Rect,
     /// Active keyboard modifiers.
     pub modifiers: Modifiers,
 }
 
 impl MouseMoveEvent {
-    /// Creates a logical-pixel mouse move event.
-    #[must_use]
+    /// Creates a logical-pixel mouse move event anchored at the window origin.
     pub const fn new(position: Point, modifiers: Modifiers) -> Self {
         Self {
             position,
+            local_position: position,
+            bounds: Rect::ZERO,
             modifiers,
         }
+    }
+
+    /// Returns a copy of this event localized to `bounds`.
+    pub const fn with_bounds(mut self, bounds: Rect) -> Self {
+        self.local_position = relative_point(self.position, bounds);
+        self.bounds = bounds;
+        self
+    }
+
+    /// Returns the pointer position relative to [`Self::bounds`].
+    pub const fn local_position(&self) -> Point {
+        self.local_position
+    }
+
+    /// Returns the unclipped layout bounds of the current listener.
+    pub const fn bounds(&self) -> Rect {
+        self.bounds
+    }
+
+    /// Returns whether [`Self::position`] lies inside [`Self::bounds`].
+    #[must_use]
+    pub fn is_inside(&self) -> bool {
+        point_inside_bounds(self.position, self.bounds)
     }
 }
 
 /// Logical-pixel mouse button release event.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
 #[non_exhaustive]
 pub struct MouseUpEvent {
     /// Pointer position in logical window pixels.
     pub position: Point,
+    /// Pointer position relative to the current listener's `bounds`.
+    pub local_position: Point,
+    /// Unclipped logical-pixel layout bounds of the current listener.
+    pub bounds: Rect,
     /// Which button was released.
     pub button: PointerButton,
     /// Active keyboard modifiers.
@@ -123,23 +198,52 @@ pub struct MouseUpEvent {
 }
 
 impl MouseUpEvent {
-    /// Creates a logical-pixel mouse button release event.
-    #[must_use]
+    /// Creates a logical-pixel mouse button release event anchored at the window origin.
     pub const fn new(position: Point, button: PointerButton, modifiers: Modifiers) -> Self {
         Self {
             position,
+            local_position: position,
+            bounds: Rect::ZERO,
             button,
             modifiers,
         }
+    }
+
+    /// Returns a copy of this event localized to `bounds`.
+    pub const fn with_bounds(mut self, bounds: Rect) -> Self {
+        self.local_position = relative_point(self.position, bounds);
+        self.bounds = bounds;
+        self
+    }
+
+    /// Returns the pointer position relative to [`Self::bounds`].
+    pub const fn local_position(&self) -> Point {
+        self.local_position
+    }
+
+    /// Returns the unclipped layout bounds of the current listener.
+    pub const fn bounds(&self) -> Rect {
+        self.bounds
+    }
+
+    /// Returns whether [`Self::position`] lies inside [`Self::bounds`].
+    #[must_use]
+    pub fn is_inside(&self) -> bool {
+        point_inside_bounds(self.position, self.bounds)
     }
 }
 
 /// Logical-pixel click event (press + release inside the same element).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
 #[non_exhaustive]
 pub struct ClickEvent {
     /// Release position in logical window pixels.
     pub position: Point,
+    /// Release position relative to the current listener's `bounds`.
+    pub local_position: Point,
+    /// Unclipped logical-pixel layout bounds of the current listener.
+    pub bounds: Rect,
     /// Which button completed the click.
     pub button: PointerButton,
     /// Multi-click count.
@@ -149,8 +253,7 @@ pub struct ClickEvent {
 }
 
 impl ClickEvent {
-    /// Creates a logical-pixel click event.
-    #[must_use]
+    /// Creates a logical-pixel click event anchored at the window origin.
     pub const fn new(
         position: Point,
         button: PointerButton,
@@ -159,19 +262,49 @@ impl ClickEvent {
     ) -> Self {
         Self {
             position,
+            local_position: position,
+            bounds: Rect::ZERO,
             button,
             click_count,
             modifiers,
         }
     }
+
+    /// Returns a copy of this event localized to `bounds`.
+    pub const fn with_bounds(mut self, bounds: Rect) -> Self {
+        self.local_position = relative_point(self.position, bounds);
+        self.bounds = bounds;
+        self
+    }
+
+    /// Returns the pointer position relative to [`Self::bounds`].
+    pub const fn local_position(&self) -> Point {
+        self.local_position
+    }
+
+    /// Returns the unclipped layout bounds of the current listener.
+    pub const fn bounds(&self) -> Rect {
+        self.bounds
+    }
+
+    /// Returns whether [`Self::position`] lies inside [`Self::bounds`].
+    #[must_use]
+    pub fn is_inside(&self) -> bool {
+        point_inside_bounds(self.position, self.bounds)
+    }
 }
 
 /// Logical-pixel scroll wheel event.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
 #[non_exhaustive]
 pub struct ScrollEvent {
     /// Pointer position in logical window pixels.
     pub position: Point,
+    /// Pointer position relative to the current listener's `bounds`.
+    pub local_position: Point,
+    /// Unclipped logical-pixel layout bounds of the current listener.
+    pub bounds: Rect,
     /// Scroll delta.
     pub delta: ScrollDelta,
     /// Active keyboard modifiers.
@@ -179,14 +312,97 @@ pub struct ScrollEvent {
 }
 
 impl ScrollEvent {
-    /// Creates a logical-pixel scroll wheel event.
-    #[must_use]
+    /// Creates a logical-pixel scroll wheel event anchored at the window origin.
     pub const fn new(position: Point, delta: ScrollDelta, modifiers: Modifiers) -> Self {
         Self {
             position,
+            local_position: position,
+            bounds: Rect::ZERO,
             delta,
             modifiers,
         }
+    }
+
+    /// Returns a copy of this event localized to `bounds`.
+    pub const fn with_bounds(mut self, bounds: Rect) -> Self {
+        self.local_position = relative_point(self.position, bounds);
+        self.bounds = bounds;
+        self
+    }
+
+    /// Returns the pointer position relative to [`Self::bounds`].
+    pub const fn local_position(&self) -> Point {
+        self.local_position
+    }
+
+    /// Returns the unclipped layout bounds of the current listener.
+    pub const fn bounds(&self) -> Rect {
+        self.bounds
+    }
+
+    /// Returns whether [`Self::position`] lies inside [`Self::bounds`].
+    #[must_use]
+    pub fn is_inside(&self) -> bool {
+        point_inside_bounds(self.position, self.bounds)
+    }
+}
+
+/// Native file drop event paired with listener-relative geometry when cursor coordinates are known.
+#[derive(Clone, Debug, PartialEq)]
+#[must_use]
+#[non_exhaustive]
+pub struct LocalFileDropEvent {
+    /// Underlying file drop event payload.
+    pub event: FileDropEvent,
+    /// Last known logical window cursor position, if available.
+    pub position: Option<Point>,
+    /// Cursor position relative to [`Self::bounds`], if [`Self::position`] is available.
+    pub local_position: Option<Point>,
+    /// Unclipped logical-pixel layout bounds of the current listener.
+    pub bounds: Rect,
+}
+
+impl LocalFileDropEvent {
+    /// Wraps a [`FileDropEvent`] with optional window cursor position and listener `bounds`.
+    pub fn new(event: FileDropEvent, position: Option<Point>, bounds: Rect) -> Self {
+        let local_position = position.map(|pos| relative_point(pos, bounds));
+        Self {
+            event,
+            position,
+            local_position,
+            bounds,
+        }
+    }
+
+    /// Returns a copy of this event localized to `bounds`.
+    pub fn with_bounds(mut self, bounds: Rect) -> Self {
+        self.local_position = self.position.map(|pos| relative_point(pos, bounds));
+        self.bounds = bounds;
+        self
+    }
+
+    /// Returns the window cursor position, if known.
+    #[must_use]
+    pub const fn position(&self) -> Option<Point> {
+        self.position
+    }
+
+    /// Returns the cursor position relative to [`Self::bounds`], if known.
+    #[must_use]
+    pub const fn local_position(&self) -> Option<Point> {
+        self.local_position
+    }
+
+    /// Returns the unclipped layout bounds of the current listener.
+    pub const fn bounds(&self) -> Rect {
+        self.bounds
+    }
+
+    /// Returns whether a known cursor position lies inside [`Self::bounds`].
+    #[must_use]
+    pub fn is_inside(&self) -> bool {
+        self.position
+            .is_some_and(|pos| point_inside_bounds(pos, self.bounds))
     }
 }
 

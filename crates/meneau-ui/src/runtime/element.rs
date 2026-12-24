@@ -46,7 +46,7 @@ pub use div::{
 };
 pub use events::{
     ClickEvent, EventControl, EventPhase, FocusId, ImeUpdate, KeyAction, KeyDownEvent,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollEvent, TextInputEvent,
+    LocalFileDropEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollEvent, TextInputEvent,
 };
 pub(crate) use extensions::ViewMountId;
 pub use interaction::{CaptureEndReason, InteractKey, PointerCaptureLease};
@@ -145,6 +145,8 @@ struct WrappedShape {
 
 type Listener<T> = Box<dyn FnMut(&T, &mut EventControl, &mut WindowContext, &mut AppContext)>;
 type SemanticHandler = Box<dyn FnMut(&A11yActionKind, &mut WindowContext, &mut AppContext) -> bool>;
+pub(super) type CaptureEndHandler =
+    std::rc::Rc<dyn Fn(CaptureEndReason, &mut WindowContext, &mut AppContext)>;
 
 #[derive(Default)]
 pub(crate) struct NodeMeta {
@@ -170,6 +172,8 @@ pub(crate) struct NodeMeta {
     restore_focus: Option<FocusId>,
     up: Option<Listener<KeyUpEvent>>,
     drop_file: Option<Listener<FileDropEvent>>,
+    pub(super) drop_file_local: Option<Listener<LocalFileDropEvent>>,
+    pub(super) capture_end: Option<CaptureEndHandler>,
 }
 impl NodeMeta {
     pub(crate) fn key(mut self, key: Option<InteractKey>) -> Self {
@@ -184,6 +188,8 @@ impl NodeMeta {
             || self.semantic != Accessibility::default()
             || self.up.is_some()
             || self.drop_file.is_some()
+            || self.drop_file_local.is_some()
+            || self.capture_end.is_some()
             || self.action.is_some()
     }
     pub(crate) fn model(id: SlotId) -> Self {
@@ -271,6 +277,7 @@ struct CompositionRoute {
 /// Per-window runtime state shared across frame rebuilds.
 pub struct WindowContext {
     extensions: extensions::ExtensionFrameState,
+    path_cache: crate::runtime::path::PathRasterCache,
     lease: Option<super::store::WindowLease>,
     pub(super) last_action_error: Option<(SlotId, super::ActionError)>,
     views_rebuilt: u64,
@@ -323,7 +330,8 @@ pub struct WindowContext {
     identities: IdentityMap,
     tree: Option<A11yTree>,
     rounded: Vec<ResolvedClip>,
-    clipboard: Box<dyn Clipboard>,
+    clipboard: std::rc::Rc<std::cell::RefCell<Box<dyn Clipboard>>>,
+    env: std::rc::Rc<super::desktop::WindowEnv>,
     line_shape_requests: Vec<LineShapeRequest>,
     shaped_lines: Vec<Option<Arc<ShapedLine>>>,
     wrapped_shapes: HashMap<WrappedShapeBucketKey, Vec<WrappedShape>>,
@@ -350,10 +358,34 @@ impl WindowContext {
     /// Binds this context to a host-managed lifetime.
     pub fn bind_scope(&mut self, scope: super::WindowScope) {
         self.task_scope = Some(scope);
+        self.extensions.set_window_scope(Some(scope));
     }
     /// Scope for window-bound local tasks and background results.
     pub fn task_scope(&self) -> Option<super::TaskScope> {
         self.task_scope.map(super::TaskScope::Window)
+    }
+    pub(crate) const fn window_scope(&self) -> Option<super::WindowScope> {
+        self.task_scope
+    }
+    pub(crate) fn sync_window_env(&self, cx: &mut AppContext) {
+        if let Some(scope) = self.task_scope {
+            cx.set_window_env(scope, std::rc::Rc::clone(&self.env));
+        }
+    }
+    pub(crate) fn active_window_key(&self) -> Option<super::dependency::WindowKey> {
+        self.lease.as_ref().map(|l| l.key)
+    }
+    pub(crate) fn path_cache(&mut self) -> &mut crate::runtime::path::PathRasterCache {
+        &mut self.path_cache
+    }
+    pub(crate) fn window_key(&mut self, cx: &mut AppContext) -> super::dependency::WindowKey {
+        self.lease
+            .get_or_insert_with(|| cx.window_lease(self.task_scope))
+            .key
+    }
+    /// Number of declarative [`Div::transition`] evaluations skipped because `.key(...)` was omitted.
+    pub fn unkeyed_transition_count(&self) -> u64 {
+        self.extensions.transitions.unkeyed_count()
     }
     /// Layout and paint (including prepaint) measured during the last build.
     pub fn build_times(&self) -> (std::time::Duration, std::time::Duration) {
@@ -367,11 +399,19 @@ impl WindowContext {
         } else {
             1.0
         };
+        let clipboard: std::rc::Rc<std::cell::RefCell<Box<dyn Clipboard>>> =
+            std::rc::Rc::new(std::cell::RefCell::new(Box::new(MemoryClipboard::new())));
+        let env = std::rc::Rc::new(super::desktop::WindowEnv::new(
+            viewport,
+            scale,
+            std::rc::Rc::clone(&clipboard),
+        ));
         Self {
             viewport,
             scale_factor: scale,
             task_scope: None,
             extensions: Default::default(),
+            path_cache: Default::default(),
             layout_time: std::time::Duration::ZERO,
             paint_time: std::time::Duration::ZERO,
             layout_engine: LayoutEngine::new(),
@@ -403,7 +443,8 @@ impl WindowContext {
             identities: Default::default(),
             tree: None,
             rounded: Vec::new(),
-            clipboard: Box::new(MemoryClipboard::new()),
+            clipboard,
+            env,
             line_shape_requests: Vec::new(),
             shaped_lines: Vec::new(),
             wrapped_shapes: HashMap::new(),
@@ -444,6 +485,7 @@ impl WindowContext {
         if scale_factor.is_finite() && scale_factor > 0.0 {
             self.scale_factor = scale_factor;
         }
+        self.env.set_metrics(self.viewport, self.scale_factor);
     }
 
     /// Returns the logical viewport size.
@@ -560,19 +602,19 @@ impl WindowContext {
 
     /// Replaces the window's clipboard implementation (defaults to [`MemoryClipboard`]).
     pub fn set_clipboard(&mut self, clipboard: Box<dyn Clipboard>) {
-        self.clipboard = clipboard;
+        *self.clipboard.borrow_mut() = clipboard;
     }
 
     /// Reads text without discarding platform failures.
     pub fn read_clipboard_text_result(
         &mut self,
     ) -> Result<Option<String>, meneau_core::DesktopError> {
-        self.clipboard.read_text_result()
+        self.clipboard.borrow_mut().read_text_result()
     }
 
     /// Reads UTF-8 text from the window clipboard, if available.
     pub fn read_clipboard_text(&mut self) -> Option<String> {
-        self.clipboard.read_text()
+        self.clipboard.borrow_mut().read_text()
     }
 
     /// Publishes text and reports contention or backend failures.
@@ -580,12 +622,55 @@ impl WindowContext {
         &mut self,
         text: &str,
     ) -> Result<(), meneau_core::DesktopError> {
-        self.clipboard.write_text_result(text)
+        self.clipboard.borrow_mut().write_text_result(text)
     }
 
     /// Writes UTF-8 text to the window clipboard.
     pub fn write_clipboard_text(&mut self, text: &str) {
-        self.clipboard.write_text(text);
+        self.clipboard.borrow_mut().write_text(text);
+    }
+
+    /// Reads an RGBA image from the window clipboard without discarding platform errors.
+    pub fn read_clipboard_image_result(
+        &mut self,
+    ) -> Result<Option<meneau_core::ImageData>, meneau_core::DesktopError> {
+        self.clipboard.borrow_mut().read_image_result()
+    }
+
+    /// Publishes an RGBA image to the window clipboard and reports platform failures.
+    pub fn write_clipboard_image_result(
+        &mut self,
+        image: &meneau_core::ImageData,
+    ) -> Result<(), meneau_core::DesktopError> {
+        self.clipboard.borrow_mut().write_image_result(image)
+    }
+
+    /// Reads copied file paths from the window clipboard without discarding platform errors.
+    pub fn read_clipboard_files_result(
+        &mut self,
+    ) -> Result<Vec<std::path::PathBuf>, meneau_core::DesktopError> {
+        self.clipboard.borrow_mut().read_files_result()
+    }
+
+    /// Publishes file paths to the window clipboard and reports platform failures.
+    pub fn write_clipboard_files_result(
+        &mut self,
+        paths: &[std::path::PathBuf],
+    ) -> Result<(), meneau_core::DesktopError> {
+        self.clipboard.borrow_mut().write_files_result(paths)
+    }
+
+    /// Publishes a combined clipboard payload without silently discarding unsupported formats.
+    pub fn write_clipboard_content_result(
+        &mut self,
+        content: &meneau_core::ClipboardContent,
+    ) -> Result<(), meneau_core::DesktopError> {
+        self.clipboard.borrow_mut().write_content_result(content)
+    }
+
+    /// Clears the window clipboard and reports platform failures.
+    pub fn clear_clipboard_result(&mut self) -> Result<(), meneau_core::DesktopError> {
+        self.clipboard.borrow_mut().clear_result()
     }
 
     /// Records that the press that started the current click landed on the
@@ -793,7 +878,9 @@ impl WindowContext {
         cx: &mut AppContext,
         measurer: &mut dyn TextMeasurer,
     ) -> Option<(ViewMountId, Scene)> {
+        self.sync_window_env(cx);
         self.begin_extension_frame();
+        self.path_cache.begin_frame();
         self.staged = Default::default();
         self.layout_frames += 1;
         let composition = self.take_composition_route();
@@ -808,6 +895,7 @@ impl WindowContext {
         let layout_start = crate::runtime::metrics::PerformanceClock::now();
         let (mut layout_element, reads) =
             cx.track_reads_mut(|app| root_el.request_layout(self, app));
+        self.register_pending_mounts(cx);
         self.staged.layout_reads = reads;
         if self.fixed_measure_cache.len() > 8192 {
             self.fixed_measure_cache.clear();

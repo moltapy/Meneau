@@ -12,6 +12,7 @@ impl TestSession {
             .ok_or(TestError::WindowClosed)?
             .context
             .dispatch_input(event, &mut self.core.app);
+        self.drain_desktop_commands()?;
         Ok(())
     }
     /// Delivers an input-method event to the current composition target.
@@ -21,6 +22,7 @@ impl TestSession {
             .ok_or(TestError::WindowClosed)?
             .context
             .dispatch_ime(update, &mut self.core.app);
+        self.drain_desktop_commands()?;
         Ok(())
     }
     /// Chooses the next keyboard and IME target.
@@ -129,7 +131,13 @@ impl TestSession {
             .ok_or(TestError::WindowClosed)?
             .context
             .drive(action, &mut self.core.app)?;
-        if receipt.needs_frame {
+        self.tick();
+        self.take_dialog_error()?;
+        let needs_redraw = self
+            .windows
+            .get(&id)
+            .is_some_and(|w| self.core.app.window_needs_redraw(w.scope));
+        if self.windows.contains_key(&id) && (receipt.needs_frame || needs_redraw) {
             self.pump(id)?;
         }
         Ok(receipt)

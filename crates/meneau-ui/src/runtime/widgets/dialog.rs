@@ -11,7 +11,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use meneau_core::{Element, LayoutNode, Pixels, Rect, Scene, px};
+use meneau_core::{BoxShadow, Element, Gradient, LayoutNode, Pixels, Rect, Scene, px};
 
 use super::modal::modal;
 use crate::runtime::element::{
@@ -22,6 +22,27 @@ use crate::runtime::transaction::UiAction;
 use crate::runtime::view::IntoNode;
 
 type DialogCloseCallback = Rc<RefCell<dyn FnMut(&mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum DialogCloseHandler {
+    Legacy(DialogCloseCallback),
+    Action(UiAction<()>),
+}
+
+impl DialogCloseHandler {
+    fn invoke(&self, window: &mut WindowContext, cx: &mut AppContext) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&(), false, None, window, cx);
+            }
+        }
+    }
+}
 
 /// Creates an open [`Dialog`] overlay with `title`.
 ///
@@ -47,8 +68,10 @@ pub struct Dialog {
     show_close_button: bool,
     z_index: i32,
     focus_id: Option<FocusId>,
+    panel_bg_gradient: Option<Gradient>,
+    panel_shadows: Option<Vec<BoxShadow>>,
     on_dismiss: Option<UiAction<()>>,
-    on_close: Option<DialogCloseCallback>,
+    on_close: Option<DialogCloseHandler>,
 }
 
 impl Dialog {
@@ -68,6 +91,8 @@ impl Dialog {
             show_close_button: true,
             z_index: 100,
             focus_id: None,
+            panel_bg_gradient: None,
+            panel_shadows: None,
             on_dismiss: None,
             on_close: None,
         }
@@ -150,6 +175,18 @@ impl Dialog {
         self
     }
 
+    /// Overrides the dialog card panel background with a [`Gradient`].
+    pub fn panel_bg_gradient(mut self, gradient: impl Into<Gradient>) -> Self {
+        self.panel_bg_gradient = Some(gradient.into());
+        self
+    }
+
+    /// Overrides the dialog card panel drop-shadow stack.
+    pub fn panel_shadows(mut self, shadows: impl IntoIterator<Item = BoxShadow>) -> Self {
+        self.panel_shadows = Some(shadows.into_iter().collect());
+        self
+    }
+
     /// Registers a [`UiAction`] invoked when the dialog is dismissed via backdrop,
     /// `Escape`, or the header close button.
     pub fn on_dismiss(mut self, action: UiAction<()>) -> Self {
@@ -162,7 +199,15 @@ impl Dialog {
         mut self,
         handler: impl FnMut(&mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_close = Some(Rc::new(RefCell::new(handler)));
+        self.on_close = Some(DialogCloseHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when the dialog is dismissed.
+    ///
+    /// Coexists with [`Self::on_dismiss`] in the same slot as [`Self::on_close`].
+    pub fn on_close_action(mut self, action: UiAction<()>) -> Self {
+        self.on_close = Some(DialogCloseHandler::Action(action));
         self
     }
 
@@ -180,6 +225,12 @@ impl Dialog {
         }
         if let Some(fid) = self.focus_id {
             overlay = overlay.track_focus(fid);
+        }
+        if let Some(ref gradient) = self.panel_bg_gradient {
+            overlay = overlay.panel_bg_gradient(gradient.clone());
+        }
+        if let Some(ref shadows) = self.panel_shadows {
+            overlay = overlay.panel_shadows(shadows.iter().copied());
         }
 
         match (self.width, self.max_width) {
@@ -241,12 +292,10 @@ impl Dialog {
             let close_cb = self.on_close.clone();
             overlay = overlay.on_close(move |window, cx| {
                 if let Some(action) = dismiss_action.as_ref() {
-                    let _ = action.dispatch(&(), window, cx);
+                    action.dispatch_widget(&(), false, None, window, cx);
                 }
-                if let Some(cb) = close_cb.as_ref()
-                    && let Ok(mut f) = cb.try_borrow_mut()
-                {
-                    f(window, cx);
+                if let Some(cb) = close_cb.as_ref() {
+                    cb.invoke(window, cx);
                 }
             });
         }

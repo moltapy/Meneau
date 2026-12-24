@@ -34,11 +34,11 @@ impl CancellationToken {
     }
 }
 
-pub(super) struct Slot<T> {
+pub(crate) struct Slot<T> {
     outcome: Option<Result<T, TaskError>>,
     waiter: Option<Waker>,
 }
-pub(super) type Completion<T> = Rc<RefCell<Slot<T>>>;
+pub(crate) type Completion<T> = Rc<RefCell<Slot<T>>>;
 
 pub(super) fn complete<T>(slot: &Completion<T>, outcome: Result<T, TaskError>) {
     let waiter = {

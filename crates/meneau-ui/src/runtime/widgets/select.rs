@@ -26,9 +26,59 @@ use crate::runtime::element::{
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, ReadSignal, SharedString, Signal,
 };
+use crate::runtime::transaction::UiAction;
 
 type SelectChangeCallback =
     Rc<RefCell<dyn FnMut(usize, &SharedString, &mut WindowContext, &mut AppContext)>>;
+
+/// Payload delivered to [`Select::on_change_action`] when a new option is chosen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SelectChange {
+    /// Zero-based index of the chosen option.
+    pub index: usize,
+    /// Value string of the chosen option.
+    pub value: SharedString,
+}
+
+impl SelectChange {
+    /// Creates a [`SelectChange`] for `index` and `value`.
+    #[must_use]
+    pub fn new(index: usize, value: impl Into<SharedString>) -> Self {
+        Self {
+            index,
+            value: value.into(),
+        }
+    }
+}
+
+#[derive(Clone)]
+enum SelectChangeHandler {
+    Legacy(SelectChangeCallback),
+    Action(UiAction<SelectChange>),
+}
+
+impl SelectChangeHandler {
+    fn invoke(
+        &self,
+        index: usize,
+        value: &SharedString,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(index, value, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                let change = SelectChange::new(index, value.clone());
+                action.dispatch_widget(&change, false, None, window, cx);
+            }
+        }
+    }
+}
 
 /// Typed events emitted by [`SelectModel`] via [`EventEmitter`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -202,7 +252,7 @@ pub struct Select {
     height: Pixels,
     disabled: bool,
     z_index: i32,
-    on_change: Option<SelectChangeCallback>,
+    on_change: Option<SelectChangeHandler>,
 }
 
 impl Select {
@@ -283,7 +333,13 @@ impl Select {
         mut self,
         handler: impl FnMut(usize, &SharedString, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_change = Some(SelectChangeHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when a new option is chosen.
+    pub fn on_change_action(mut self, action: UiAction<SelectChange>) -> Self {
+        self.on_change = Some(SelectChangeHandler::Action(action));
         self
     }
 
@@ -428,11 +484,8 @@ impl Select {
                         select_model.update(cx, |m, cx| {
                             changed = m.select(idx, value.clone(), window, cx);
                         });
-                        if changed
-                            && let Some(cb) = change_cb.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(idx, &value, window, cx);
+                        if changed && let Some(cb) = change_cb.as_ref() {
+                            cb.invoke(idx, &value, window, cx);
                         }
                     })
             })

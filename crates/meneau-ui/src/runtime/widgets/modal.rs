@@ -13,16 +13,43 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use meneau_core::{
-    BoxShadow, Color, CursorIcon, Edges, Element, InputKey, Insets, LayoutNode, Pixels, Point,
-    PointerButton, Rect, Scene, px,
+    BoxShadow, Color, CursorIcon, Edges, Element, Gradient, InputKey, Insets, LayoutNode, Pixels,
+    Point, PointerButton, Rect, Scene, px,
 };
 
 use crate::runtime::element::{
     AnyElement, Div, FocusId, IntoUiElement, KeyDownEvent, UiElement, WindowContext, div, text,
 };
 use crate::runtime::store::{AppContext, Reactive, SharedString};
+use crate::runtime::transaction::UiAction;
 
 type CloseCallback = Rc<RefCell<dyn FnMut(&mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum ModalCloseHandler {
+    Legacy(CloseCallback),
+    Action(UiAction<()>),
+}
+
+impl ModalCloseHandler {
+    fn invoke(
+        &self,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&(), false, control, window, cx);
+            }
+        }
+    }
+}
 
 /// Creates an interactive [`Modal`] overlay element.
 ///
@@ -52,7 +79,9 @@ pub struct Modal {
     opacity: Option<Reactive<f32>>,
     restore: Option<FocusId>,
     focus_id: Option<FocusId>,
-    on_close: Option<CloseCallback>,
+    panel_bg_gradient: Option<Gradient>,
+    panel_shadows: Option<Vec<BoxShadow>>,
+    on_close: Option<ModalCloseHandler>,
 }
 
 impl Modal {
@@ -82,6 +111,8 @@ impl Modal {
             opacity: None,
             restore: None,
             focus_id: None,
+            panel_bg_gradient: None,
+            panel_shadows: None,
             on_close: None,
         }
     }
@@ -164,12 +195,30 @@ impl Modal {
         self
     }
 
+    /// Overrides the modal dialog panel background with a [`Gradient`].
+    pub fn panel_bg_gradient(mut self, gradient: impl Into<Gradient>) -> Self {
+        self.panel_bg_gradient = Some(gradient.into());
+        self
+    }
+
+    /// Overrides the modal dialog panel drop-shadow stack.
+    pub fn panel_shadows(mut self, shadows: impl IntoIterator<Item = BoxShadow>) -> Self {
+        self.panel_shadows = Some(shadows.into_iter().collect());
+        self
+    }
+
     /// Registers the dismissal callback invoked by backdrop click, `×` button, or `Escape`.
     pub fn on_close(
         mut self,
         handler: impl FnMut(&mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_close = Some(Rc::new(RefCell::new(handler)));
+        self.on_close = Some(ModalCloseHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked by backdrop click, `×` button, or `Escape`.
+    pub fn on_close_action(mut self, action: UiAction<()>) -> Self {
+        self.on_close = Some(ModalCloseHandler::Action(action));
         self
     }
 
@@ -231,10 +280,8 @@ impl Modal {
                         if ev.button != PointerButton::Left {
                             return;
                         }
-                        if let Some(cb) = close_btn_cb.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(window, cx);
+                        if let Some(cb) = close_btn_cb.as_ref() {
+                            cb.invoke(Some(control), window, cx);
                         }
                         control.stop_propagation();
                     })
@@ -268,6 +315,12 @@ impl Modal {
             })
             .child(header);
 
+        if let Some(ref gradient) = self.panel_bg_gradient {
+            card = card.bg_gradient(gradient.clone());
+        }
+        if let Some(ref shadows) = self.panel_shadows {
+            card = card.shadows(shadows.iter().copied());
+        }
         if let Some(max_w) = self.max_width {
             card = card.max_w(max_w);
         }
@@ -314,9 +367,8 @@ impl Modal {
                     && dismiss_backdrop
                     && started_on_scrim
                     && let Some(cb) = backdrop_cb.as_ref()
-                    && let Ok(mut f) = cb.try_borrow_mut()
                 {
-                    f(window, cx);
+                    cb.invoke(Some(control), window, cx);
                 }
                 control.stop_propagation();
             })
@@ -325,10 +377,8 @@ impl Modal {
                     return;
                 }
                 if dismiss_esc && ev.key == InputKey::Escape {
-                    if let Some(cb) = esc_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(window, cx);
+                    if let Some(cb) = esc_cb.as_ref() {
+                        cb.invoke(Some(control), window, cx);
                     }
                     control.stop_propagation();
                     control.prevent_default();

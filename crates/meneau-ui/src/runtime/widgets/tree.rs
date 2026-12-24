@@ -20,6 +20,7 @@ use crate::runtime::element::{
     text,
 };
 use crate::runtime::store::{AppContext, Entity, EntityContext, EventEmitter, SharedString};
+use crate::runtime::transaction::UiAction;
 
 const DEFAULT_INDENT: f32 = 16.0;
 
@@ -552,6 +553,19 @@ impl Tree {
         self
     }
 
+    /// Stretches tree width and height to 100% of parent.
+    pub fn size_full(self) -> Self {
+        self.w_full().h_full()
+    }
+
+    /// Binds a view-scoped [`UiAction`] receiving [`TreeEvent`] emissions from the underlying [`TreeModel`].
+    pub fn on_event(self, action: UiAction<TreeEvent>) -> BoundTree {
+        BoundTree {
+            inner: self,
+            on_event: action,
+        }
+    }
+
     fn build_tree(&self, cx: &AppContext) -> AnyElement {
         let theme = cx.theme();
         let Some((items, selected, focus_id, visible_indices, occurrence_ranks)) =
@@ -873,6 +887,113 @@ impl UiElement for Tree {
         scene: &mut Scene,
     ) {
         layout.inner.paint(bounds, node, window, cx, scene);
+    }
+}
+
+/// Action-bound [`Tree`] element returned by [`Tree::on_event`].
+#[must_use]
+pub struct BoundTree {
+    inner: Tree,
+    on_event: UiAction<TreeEvent>,
+}
+
+impl BoundTree {
+    /// Sets a stable identity for input and semantic automation.
+    pub fn key(mut self, key: impl Into<InteractKey>) -> Self {
+        self.inner = self.inner.key(key);
+        self
+    }
+
+    /// Sets the accessible name of the tree.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.inner = self.inner.label(label);
+        self
+    }
+
+    /// Sets horizontal indentation per nesting level in logical pixels (defaults to `16.0`).
+    pub fn indent(mut self, indent: f32) -> Self {
+        self.inner = self.inner.indent(indent);
+        self
+    }
+
+    /// Sets a fixed logical width for the tree.
+    pub fn w(mut self, width: impl Into<Pixels>) -> Self {
+        self.inner = self.inner.w(width);
+        self
+    }
+
+    /// Sets a fixed logical height for the tree.
+    pub fn h(mut self, height: impl Into<Pixels>) -> Self {
+        self.inner = self.inner.h(height);
+        self
+    }
+
+    /// Stretches tree width to 100% of parent.
+    pub fn w_full(mut self) -> Self {
+        self.inner = self.inner.w_full();
+        self
+    }
+
+    /// Stretches tree height to 100% of parent.
+    pub fn h_full(mut self) -> Self {
+        self.inner = self.inner.h_full();
+        self
+    }
+
+    /// Stretches tree width and height to 100% of parent.
+    pub fn size_full(mut self) -> Self {
+        self.inner = self.inner.size_full();
+        self
+    }
+
+    /// Replaces the view-scoped [`UiAction`] receiving [`TreeEvent`] emissions.
+    pub fn on_event(mut self, action: UiAction<TreeEvent>) -> Self {
+        self.on_event = action;
+        self
+    }
+}
+
+impl UiElement for BoundTree {
+    type RequestLayoutState = TreeLayoutState;
+    type PrepaintState = ();
+
+    fn request_layout(
+        &mut self,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) -> (Element, Self::RequestLayoutState) {
+        self.inner.request_layout(window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        window.bind_model_event(
+            &self.inner.model,
+            self.inner.key.clone(),
+            self.on_event.clone(),
+            cx,
+        );
+        self.inner.prepaint(bounds, node, layout, window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+        scene: &mut Scene,
+    ) {
+        self.inner
+            .paint(bounds, node, layout, prepaint, window, cx, scene);
     }
 }
 

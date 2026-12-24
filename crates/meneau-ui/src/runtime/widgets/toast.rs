@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 use meneau_core::{
     Accessibility, AccessibilityLive, AccessibilityRole, BoxShadow, Color, CursorIcon, Element,
-    LayoutNode, Pixels, Point, PointerButton, Rect, Scene, px,
+    Gradient, LayoutNode, Pixels, Point, PointerButton, Rect, Scene, px,
 };
 use meneau_theme::Theme;
 
@@ -91,6 +91,8 @@ pub struct Toast {
     on_dismiss_cb: Option<ToastCallback>,
     max_width: Pixels,
     z_index: i32,
+    panel_bg_gradient: Option<Gradient>,
+    panel_shadows: Option<Vec<BoxShadow>>,
 }
 
 impl Toast {
@@ -107,6 +109,8 @@ impl Toast {
             on_dismiss_cb: None,
             max_width: px(DEFAULT_TOAST_MAX_WIDTH),
             z_index: 150,
+            panel_bg_gradient: None,
+            panel_shadows: None,
         }
     }
 
@@ -166,6 +170,18 @@ impl Toast {
     /// Sets the stacking `z_index` of the toast card (defaults to `150`).
     pub fn z_index(mut self, z: i32) -> Self {
         self.z_index = z;
+        self
+    }
+
+    /// Overrides the toast card background with a [`Gradient`].
+    pub fn panel_bg_gradient(mut self, gradient: impl Into<Gradient>) -> Self {
+        self.panel_bg_gradient = Some(gradient.into());
+        self
+    }
+
+    /// Overrides the toast card drop-shadow stack.
+    pub fn panel_shadows(mut self, shadows: impl IntoIterator<Item = BoxShadow>) -> Self {
+        self.panel_shadows = Some(shadows.into_iter().collect());
         self
     }
 
@@ -234,6 +250,12 @@ impl Toast {
             .child(accent_bar)
             .child(text_col);
 
+        if let Some(ref gradient) = self.panel_bg_gradient {
+            card = card.bg_gradient(gradient.clone());
+        }
+        if let Some(ref shadows) = self.panel_shadows {
+            card = card.shadows(shadows.iter().copied());
+        }
         if let Some(key) = self.key.clone() {
             card = card.key(key);
         }
@@ -259,7 +281,7 @@ impl Toast {
                             return;
                         }
                         if let Some(act) = action.as_ref() {
-                            let _ = act.dispatch(&(), window, cx);
+                            act.dispatch_widget(&(), false, Some(control), window, cx);
                         }
                         control.stop_propagation();
                     })
@@ -293,7 +315,7 @@ impl Toast {
                             return;
                         }
                         if let Some(act) = dismiss_action.as_ref() {
-                            let _ = act.dispatch(&(), window, cx);
+                            act.dispatch_widget(&(), false, Some(control), window, cx);
                         }
                         if let Some(cb) = dismiss_cb.as_ref()
                             && let Ok(mut f) = cb.try_borrow_mut()

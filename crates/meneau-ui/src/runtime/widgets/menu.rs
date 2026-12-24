@@ -23,8 +23,35 @@ use crate::runtime::element::{
     offset_layout_node, text,
 };
 use crate::runtime::store::{AppContext, Entity, EntityContext, EventEmitter, SharedString};
+use crate::runtime::transaction::UiAction;
 
 type SelectCallback = Rc<RefCell<dyn FnMut(&mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum MenuActionHandler {
+    Legacy(SelectCallback),
+    Action(UiAction<()>),
+}
+
+impl MenuActionHandler {
+    fn invoke(
+        &self,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&(), false, control, window, cx);
+            }
+        }
+    }
+}
 
 /// Typed events emitted by [`MenuModel`] via [`EventEmitter`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -148,7 +175,7 @@ enum MenuItemKind {
         shortcut: Option<SharedString>,
         checked: Option<bool>,
         disabled: bool,
-        on_select: Option<SelectCallback>,
+        on_select: Option<MenuActionHandler>,
     },
     Separator,
 }
@@ -228,7 +255,21 @@ impl MenuItemSpec {
             on_select: slot, ..
         } = &mut self.kind
         {
-            *slot = Some(Rc::new(RefCell::new(handler)));
+            *slot = Some(MenuActionHandler::Legacy(Rc::new(RefCell::new(handler))));
+        }
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked on click or `Enter`/`Space`.
+    ///
+    /// Activation also dismisses the menu and invokes [`Menu::on_close`] /
+    /// [`Menu::on_close_action`].
+    pub fn on_select_action(mut self, action: UiAction<()>) -> Self {
+        if let MenuItemKind::Action {
+            on_select: slot, ..
+        } = &mut self.kind
+        {
+            *slot = Some(MenuActionHandler::Action(action));
         }
         self
     }
@@ -284,7 +325,7 @@ pub struct Menu {
     radius: f32,
     z_index: i32,
     anchor: Option<(Rect, PopupPlacement)>,
-    on_close: Option<SelectCallback>,
+    on_close: Option<MenuActionHandler>,
 }
 
 impl Menu {
@@ -367,7 +408,13 @@ impl Menu {
         mut self,
         handler: impl FnMut(&mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_close = Some(Rc::new(RefCell::new(handler)));
+        self.on_close = Some(MenuActionHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when the menu is dismissed.
+    pub fn on_close_action(mut self, action: UiAction<()>) -> Self {
+        self.on_close = Some(MenuActionHandler::Action(action));
         self
     }
 
@@ -382,7 +429,7 @@ impl Menu {
         let enabled_mask: Vec<bool> = self.items.iter().map(MenuItemSpec::is_enabled).collect();
 
         // Collect per-item activation info for Enter/Space keyboard dispatch.
-        let mut item_actions: Vec<Option<(Option<SharedString>, Option<SelectCallback>)>> =
+        let mut item_actions: Vec<Option<(Option<SharedString>, Option<MenuActionHandler>)>> =
             Vec::with_capacity(self.items.len());
         let mut rows: Vec<AnyElement> = Vec::with_capacity(self.items.len());
         // Activation dismisses the menu, exactly like `Select` closes in
@@ -458,19 +505,15 @@ impl Menu {
                                 });
                                 cx.notify();
                             });
-                            if let Some(cb) = click_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(window, cx);
+                            if let Some(cb) = click_cb.as_ref() {
+                                cb.invoke(Some(control), window, cx);
                             }
                             click_model.update(cx, |_m, cx| {
                                 cx.emit(MenuEvent::Closed);
                                 cx.notify();
                             });
-                            if let Some(cb) = click_close_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(window, cx);
+                            if let Some(cb) = click_close_cb.as_ref() {
+                                cb.invoke(Some(control), window, cx);
                             }
                             control.stop_propagation();
                         });
@@ -567,20 +610,16 @@ impl Menu {
                             });
                             cx.notify();
                         });
-                        if let Some(cb) = cb_clone
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(window, cx);
+                        if let Some(cb) = cb_clone {
+                            cb.invoke(Some(control), window, cx);
                         }
                         // Activation dismisses the menu, matching `Select`.
                         key_model.update(cx, |_m, cx| {
                             cx.emit(MenuEvent::Closed);
                             cx.notify();
                         });
-                        if let Some(cb) = close_cb.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(window, cx);
+                        if let Some(cb) = close_cb.as_ref() {
+                            cb.invoke(Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -591,10 +630,8 @@ impl Menu {
                         cx.emit(MenuEvent::Closed);
                         cx.notify();
                     });
-                    if let Some(cb) = close_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(window, cx);
+                    if let Some(cb) = close_cb.as_ref() {
+                        cb.invoke(Some(control), window, cx);
                     }
                     // Escape always belongs to the menu. Stopping it here keeps a
                     // wrapping popover from closing underneath a menu that has no

@@ -4,10 +4,24 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const { createHash } = require("node:crypto");
 const { inflateSync } = require("node:zlib");
-const structure = process.argv[2] === "--structure";
-const release = process.argv[2] === "--release";
-assert.equal(process.argv.length, structure || release ? 3 : 2, "expected [--structure | --release]");
+const flag = process.argv[2];
+const structure = flag === "--structure";
+const publicMode = flag === undefined || flag === "--public" || flag === "--release";
+assert.ok(
+  process.argv.length === 2 || (process.argv.length === 3 && (structure || publicMode)),
+  "expected [--public | --release | --structure]"
+);
 const read = file => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+const publicRelease = JSON.parse(read("scripts/public_release.json"));
+assert.equal(publicRelease.schema_version, 1, "public_release.json schema_version");
+assert.match(publicRelease.version, /^\d+\.\d+\.\d+$/, "public_release.json version");
+assert.equal(publicRelease.tag, "v" + publicRelease.version, "public_release.json tag");
+assert.match(publicRelease.commit, /^[0-9a-f]{40}$/, "public_release.json commit");
+assert.match(publicRelease.rust_version, /^\d+\.\d+$/, "public_release.json rust_version");
+const pubVer = publicRelease.version;
+const escapedPubVer = pubVer.replaceAll(".", "\\.");
+const workspaceVersion = read("Cargo.toml").match(/^\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m)?.[1];
+assert.ok(workspaceVersion, "missing workspace.package.version in Cargo.toml");
 const html = read("site/index.html");
 const css = read("site/styles.css");
 const app = read("site/app.js");
@@ -118,14 +132,16 @@ for (const name of [...Object.keys(captures), "demo-evidence.json"]) {
   const attr = name.endsWith(".png") ? "src" : "href";
   assert.ok(html.includes(attr + '="assets/' + name + '"'), name);
 }
-if (release) {
-  assert.doesNotMatch(html + app, /NO-GO|unreleased candidate|0\.3\.0 candidate|\.\.\/Meneau\/crates\//i);
-} else {
-  assert.match(html, />0\.3\.0 candidate<\/span>/);
-  for (const fact of ["VERIFIED-HARDWARE", "RTX 5080", "VERIFIED-SOFTWARE"]) {
-    assert.ok(html.includes(fact) && app.split(fact).length >= 3, fact);
-  }
+assert.doesNotMatch(
+  html + "\n" + app,
+  /NO-GO|unreleased candidate|未发布候选版|\d+\.\d+\.\d+\s+candidate|\.\.\/Meneau\/crates\//i
+);
+if (workspaceVersion !== pubVer) {
+  assert.ok(!html.includes(workspaceVersion) && !app.includes(workspaceVersion),
+    `unreleased workspace version ${workspaceVersion} leaked into public site`);
 }
+assert.ok(html.includes(`<title>Meneau ${pubVer} · `), "HTML title version");
+assert.ok(html.includes(`<span class="version-pill">${publicRelease.tag}</span>`), "version pill");
 assert.match(html, /default-src 'none'/);
 assert.doesNotMatch(html, /\b(?:srcset|poster|style|on\w+)\s*=|<(?:base|iframe|object|embed|style)\b|badge\.svg/i);
 assert.doesNotMatch(app, /\b(?:fetch|import|WebSocket|XMLHttpRequest|sendBeacon|EventSource|Worker)\s*\(/);
@@ -269,14 +285,13 @@ const document = {
     }));
   },
 };
-for (const key of ["install", "code-output", "crate-desc"]) {
+for (const key of ["install", "code-output", "crate-desc", "crate-snippet"]) {
   id(key).textContent = plain(html.match(new RegExp('id="' + key + '">([^<]+)<'))[1]);
 }
-if (release) {
-  assert.match(id("install").textContent, /^\[dependencies\]\nmeneau = (?:"0\.3\.0"|\{ version = "0\.3\.0" \})$/);
-} else {
-  assert.equal(id("install").textContent, '[dependencies]\nmeneau = { path = "../Meneau/crates/meneau" }');
-}
+assert.match(
+  id("install").textContent,
+  new RegExp(`^\\[dependencies\\]\\nmeneau = (?:"${escapedPubVer}"|\\{ version = "${escapedPubVer}" \\})$`)
+);
 assert.match(id("code-output").textContent, /fn main/);
 assert.ok(id("crate-desc").textContent.length > 30);
 assert.equal(new Set(attr("id").map(el => el.id)).size, attr("id").length);
@@ -330,11 +345,21 @@ for (const lang of ["en", "zh-CN"]) {
   for (const el of attr("data-alt")) assert.ok(el.alt);
   const content = attr("data-i18n").map(el => el.textContent).join(" ");
   for (const key of ["10,000", "100,000", "F12", "FrameReport", "TestSession", "HTML", "LayoutChanged",
-                     "Linux X11", "Linux Wayland", "macOS",
-                     ...(release ? [] : ["NO-GO"])]) {
+                     "Linux X11", "Linux Wayland", "macOS"]) {
     assert.ok(content.includes(key), key);
   }
-  if (!release) assert.match(content, lang === "en" ? /experimental/ : /实验性/);
+  assert.ok(!content.includes("NO-GO"), "NO-GO forbidden in public site copy");
+  assert.match(content, lang === "en" ? /experimental/i : /实验性/);
+  assert.ok(document.title.startsWith(`Meneau ${pubVer} · `), `${lang} document.title version`);
+  for (const el of elements.filter(node => node.attrs.property === "og:title")) {
+    assert.ok(el.content.startsWith(`Meneau ${pubVer} · `), `${lang} og:title version`);
+  }
+  const eyebrow = elements.find(node => node.dataset.i18n === "hero.eyebrow");
+  assert.ok(eyebrow?.textContent.startsWith(`${publicRelease.tag} · Rust ${publicRelease.rust_version}+`),
+    `${lang} hero.eyebrow version`);
+  const releaseLine = elements.find(node => node.dataset.i18n === "release");
+  assert.ok(releaseLine?.textContent.startsWith(`${publicRelease.tag} · `) && releaseLine.textContent.includes("GO"),
+    `${lang} release footer version`);
   if (lang === "zh-CN") {
     assert.match(document.title, /Rust 原生桌面 UI/);
     for (const el of attr("data-aria")) assert.match(el.attrs["aria-label"], /\p{Script=Han}/u);
@@ -354,7 +379,14 @@ for (const lang of ["en", "zh-CN"]) {
   for (const node of attr("data-crate")) {
     node.click();
     assert.equal(node.attrs["aria-pressed"], "true");
-    if (node.dataset.crate === "meneau") {
+    const crateName = node.dataset.crate;
+    const snippet = id("crate-snippet").textContent;
+    assert.ok(
+      snippet === `${crateName} = "${pubVer}"` ||
+      (snippet.startsWith(`${crateName} = { version = "${pubVer}"`) && !/\b(?:path|git)\b/.test(snippet)),
+      `unexpected crate install snippet for ${crateName}: ${snippet}`
+    );
+    if (crateName === "meneau") {
       assert.equal(id("crate-deps").textContent.split("?").length, 3);
       assert.match(id("crate-external").textContent, /toml/);
     }
@@ -383,6 +415,7 @@ assert.equal(id("menu-toggle").attrs["aria-expanded"], "true");
 
 // Every offline page must be useful before the enhancement script runs.
 const nav = JSON.parse(read("docs/nav.json"));
+assert.equal(nav.version, pubVer, "docs/nav.json version must match publicRelease.version");
 const docsScript = read("site/docs/assets/docs.js");
 const docsSheet = read("site/docs/assets/docs.css");
 const indexScript = read("site/docs/assets/search-index.js");
@@ -398,7 +431,12 @@ function checkPage(lang, page) {
   allDocs.push(body);
   assert.ok(body.includes('<html lang="' + lang + '"'), file);
   assert.ok(body.includes('<meta http-equiv="Content-Security-Policy" content="' + policy + '">'), file);
-  assert.match(body, /<title>[^<]+<\/title>/);
+  assert.match(body, new RegExp(`<title>[^<]*Meneau ${escapedPubVer}</title>`), file);
+  assert.ok(body.includes(`>${pubVer}</a>`), `${file}: docs nav version pill`);
+  assert.doesNotMatch(body, /NO-GO|unreleased candidate|未发布候选版|\.\.\/Meneau\/crates\//i, file);
+  if (workspaceVersion !== pubVer) {
+    assert.ok(!body.includes(`Meneau ${workspaceVersion}`), `${file}: leaked ${workspaceVersion}`);
+  }
   assert.match(body, /<main id="main">|<main id="main" /);
   assert.match(body, /<nav\b/);
   assert.doesNotMatch(body, /<(?:base|iframe|object|embed|style)\b|<[^>]*\s(?:style|srcset|poster|on\w+)\s*=/i);

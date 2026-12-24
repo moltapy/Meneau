@@ -1,4 +1,5 @@
-"""Exercise workspace_common and verify documentation contracts without changing reviewed files."""
+"""Exercise workspace_common, public/workspace version governance, and verify contracts."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -8,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import docs_guard
 import verify
 import workspace_common as common
 
@@ -21,12 +23,55 @@ def replace_text(path, before, after):
     return patch.object(verify, "read", lambda p: changed if Path(p) == Path(path) else original(p))
 
 
+@contextmanager
+def with_development_changelog_if_pending():
+    """Allow unit tests to pass both before and after Wave 3 adds ## [0.3.1] - Unreleased."""
+    original = verify.read
+    changelog = original("CHANGELOG.md")
+    header = f"## [{verify.WORKSPACE_VERSION}] - Unreleased"
+    if header in changelog:
+        yield
+        return
+    marker = f"## [{verify.PUBLIC_VERSION}]"
+    patched = changelog.replace(marker, f"{header}\n\n- Active development.\n\n{marker}", 1)
+    with patch.object(verify, "read", lambda p: patched if Path(p) == Path("CHANGELOG.md") else original(p)):
+        yield
+
+
 class WorkspaceCommonTests(unittest.TestCase):
     def test_release_order_matches_crates(self):
         self.assertEqual(len(common.CRATES), 9)
         self.assertEqual(common.RELEASE_ORDER, common.CRATES)
         self.assertEqual(common.RELEASE_ORDER[0], "meneau-config")
         self.assertEqual(common.RELEASE_ORDER[-1], "meneau")
+
+    def test_workspace_and_public_versions_are_decoupled(self):
+        ws_ver = common.workspace_version()
+        self.assertRegex(ws_ver, r"^\d+\.\d+\.\d+$")
+        pub = common.public_release()
+        common.validate_public_release(pub)
+        self.assertEqual(common.public_version(), pub["version"])
+        self.assertEqual(pub["tag"], f"v{pub['version']}")
+        self.assertEqual(pub["rust_version"], "1.89")
+        tag_commit = subprocess.check_output(["git", "rev-parse", f"{pub['tag']}^{{commit}}"], text=True).strip()
+        self.assertEqual(tag_commit, pub["commit"])
+        with patch.object(common, "public_release", return_value=pub | {"version": "0.3.0", "tag": "v0.3.0"}):
+            self.assertEqual(common.public_version(), "0.3.0")
+
+    def test_validate_public_release_rejects_malformed_records(self):
+        valid = common.public_release()
+        for bad in [
+            valid | {"schema_version": True},
+            valid | {"schema_version": 2},
+            valid | {"version": "0.3"},
+            valid | {"tag": "0.3.0"},
+            valid | {"commit": "0" * 40},
+            valid | {"commit": "abc123"},
+            valid | {"rust_version": ""},
+            valid | {"date_released": "2026/12/23"},
+        ]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                common.validate_public_release(bad)
 
     def test_atomic_and_exclusive(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -81,18 +126,207 @@ def checked_release():
 
 class DocumentationTests(unittest.TestCase):
     def test_checked_in_contracts(self):
-        if verify.documentation_mode() == "release":
-            checked_release()
+        self.assertRegex(verify.WORKSPACE_VERSION, r"^\d+\.\d+\.\d+$")
+        self.assertRegex(verify.PUBLIC_VERSION, r"^\d+\.\d+\.\d+$")
+        self.assertEqual(verify.SIGNOFF, Path(f"docs/verification/{verify.WORKSPACE_VERSION}-gate-signoff.md"))
+        self.assertEqual(verify.MATRIX, Path(f"docs/verification/{verify.WORKSPACE_VERSION}-matrix.md"))
+        mode = verify.documentation_mode()
+        self.assertIn(mode, ("development", "release"))
+
+        # Historical 0.3.0 release records must remain immutable and untouched.
+        hist_signoff = verify.record(Path("docs/verification/0.3.0-gate-signoff.md"), "signoff")
+        self.assertEqual(hist_signoff["version"], "0.3.0")
+        self.assertIs(hist_signoff["release_authorized"], True)
+        self.assertEqual(hist_signoff["release_status"], "GO")
+        hist_rows = verify.record(Path("docs/verification/0.3.0-matrix.md"), "matrix")
+        self.assertEqual(len(hist_rows), 14)
+
+        rows = verify.record(verify.MATRIX, "matrix")
+        self.assertEqual(len(rows), 14)
+        if mode == "development":
+            hist_digests = {r["evidence_digest"] for r in hist_rows if r["evidence_digest"]}
+            hist_identities = {r["candidate_identity"] for r in hist_rows if r["candidate_identity"]}
+            for row in rows:
+                self.assertNotIn(row["evidence_digest"], hist_digests)
+                self.assertNotIn(row["candidate_identity"], hist_identities)
+            with with_development_changelog_if_pending():
+                verify.documentation()
         else:
-            verify.documentation()
+            signoff = verify.record(verify.SIGNOFF, "signoff")
+            self.assertEqual(signoff["version"], verify.WORKSPACE_VERSION)
+            self.assertIs(signoff["release_authorized"], True)
+            self.assertEqual(signoff["release_status"], "GO")
+            self.assertEqual(verify.PUBLIC_VERSION, verify.WORKSPACE_VERSION)
+            self.assertTrue(all(r["evidence_digest"] and r["candidate_identity"] for r in rows))
+
+        verify.action_pins()
+        verify.references()
         paths = verify.markdown_paths()
-        for path in (verify.SIGNOFF, verify.MATRIX, Path("docs/verification.md")):
+        for path in (verify.SIGNOFF, verify.MATRIX,
+                     Path("docs/verification/0.3.0-gate-signoff.md"),
+                     Path("docs/verification/0.3.0-matrix.md"),
+                     Path("docs/verification.md")):
             self.assertIn(path, paths)
+
+    def test_resolve_mode_and_fail_closed_documentation_mode(self):
+        expected_auto_mode = verify.documentation_mode()
+        self.assertEqual(verify.resolve_mode(None), expected_auto_mode)
+        self.assertEqual(verify.resolve_mode("candidate"), "development")
+        self.assertEqual(verify.resolve_mode("development"), "development")
+        self.assertEqual(verify.resolve_mode("release"), "release")
+        with patch.object(verify, "record", return_value={
+            "version": verify.WORKSPACE_VERSION,
+            "release_authorized": False,
+            "release_status": "NO-GO",
+        }):
+            self.assertEqual(verify.documentation_mode(), "development")
+            self.assertEqual(verify.resolve_mode(None), "development")
+        with patch.object(verify, "record", return_value={
+            "version": verify.WORKSPACE_VERSION,
+            "release_authorized": True,
+            "release_status": "GO",
+        }):
+            self.assertEqual(verify.documentation_mode(), "release")
+            self.assertEqual(verify.resolve_mode(None), "release")
+        for bad in [
+            {"version": "0.0.0", "release_authorized": False, "release_status": "NO-GO"},
+            {"version": verify.WORKSPACE_VERSION, "release_authorized": 1, "release_status": "GO"},
+            {"version": verify.WORKSPACE_VERSION, "release_authorized": None, "release_status": "NO-GO"},
+            {"version": verify.WORKSPACE_VERSION, "release_authorized": False, "release_status": "GO"},
+            {"version": verify.WORKSPACE_VERSION, "release_authorized": True, "release_status": "NO-GO"},
+        ]:
+            with self.subTest(bad=bad), patch.object(verify, "record", return_value=bad):
+                with self.assertRaises(ValueError):
+                    verify.documentation_mode()
+
+    def _dev_signoff_markdown(self) -> str:
+        gates = {g: "PENDING" for g in "ABCDEFG"}
+        table = "\n".join(f"| {g} | PENDING | `python scripts/verify.py` | Development gate {g}. |" for g in "ABCDEFG")
+        payload = json.dumps({
+            "schema_version": 1,
+            "version": verify.WORKSPACE_VERSION,
+            "production_fingerprint": None,
+            "release_status": "NO-GO",
+            "release_authorized": False,
+            "gates": gates,
+        }, indent=2)
+        return (
+            f"# {verify.WORKSPACE_VERSION} development gate register\n\n"
+            f"Workspace development record (`NO-GO`) for Meneau `{verify.WORKSPACE_VERSION}`.\n\n"
+            f"<!-- verification-signoff -->\n```json\n{payload}\n```\n\n"
+            "| Gate | State | Command | Scope |\n| --- | --- | --- | --- |\n"
+            f"{table}\n"
+        )
+
+    def _dev_matrix_markdown(self) -> str:
+        dev_rows = [
+            dict(row, os_build=None, adapter=None, driver=None, device_type=None,
+                 dpi=None, input_method=None, assistive_technology=None,
+                 candidate_identity=None, timestamp_utc=None, evidence_digest=None,
+                 result="EXPERIMENTAL" if row["platform"] in verify.TIER2_EXPERIMENTAL_PLATFORMS
+                 else ("PENDING-CI" if row["check"] == "Cross check" else "PENDING-HARDWARE"))
+            for row in verify.record(Path("docs/verification/0.3.0-matrix.md"), "matrix")
+        ]
+        payload = json.dumps(dev_rows, indent=2)
+        return (
+            f"# {verify.WORKSPACE_VERSION} development platform matrix\n\n"
+            f"Workspace development record (`NO-GO`) for `{verify.WORKSPACE_VERSION}`. "
+            "Windows x64, macOS, Windows ARM64, and Linux ARM64 checks are pending while "
+            "Linux X11 and Linux Wayland remain EXPERIMENTAL.\n\n"
+            f"<!-- verification-matrix -->\n```json\n{payload}\n```\n"
+        )
+
+    def test_changelog_development_and_release_contracts(self):
+        pub = common.public_release()
+        pub_ver = pub["version"]
+        pub_date = pub["date_released"]
+        dev_signoff = self._dev_signoff_markdown()
+        dev_matrix = self._dev_matrix_markdown()
+        base = f"## [{pub_ver}] - {pub_date}\n\n- Published {pub_ver} release.\n\n## [0.2.0] - 2026-12-20\n"
+        original = verify.read
+
+        def mock_dev_read(changelog_text):
+            def _reader(p):
+                path = Path(p)
+                if path == Path("CHANGELOG.md"):
+                    return changelog_text
+                if path == verify.SIGNOFF:
+                    return dev_signoff
+                if path == verify.MATRIX:
+                    return dev_matrix
+                return original(p)
+            return _reader
+
+        with patch.object(verify, "read", mock_dev_read(base)):
+            with self.assertRaisesRegex(ValueError, "Unreleased"):
+                verify.verify_development_records(pub)
+        valid_dev = f"## [{verify.WORKSPACE_VERSION}] - Unreleased\n\n- Added development work.\n\n" + base
+        with patch.object(verify, "read", mock_dev_read(valid_dev)):
+            data, rows = verify.verify_development_records(pub)
+            self.assertEqual(data["release_status"], "NO-GO")
+            self.assertEqual(len(rows), 14)
+
+    def test_public_portal_isolation_during_development(self):
+        pub = common.public_release()
+        pub_ver = pub["version"]
+        pub_date = pub["date_released"]
+        unreleased_ver = "9.9.9" if verify.WORKSPACE_VERSION == pub_ver else verify.WORKSPACE_VERSION
+        with patch.object(verify, "WORKSPACE_VERSION", unreleased_ver):
+            for path, before, after in [
+                ("README.md", f'meneau = "{pub_ver}"', 'meneau = { path = "../Meneau/crates/meneau" }'),
+                ("README.md", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
+                ("README.md", f"`v{pub_ver}`", f"`v{pub_ver}` NO-GO"),
+                ("README.zh-CN.md", f"`v{pub_ver}`", f"`v{pub_ver}` 未发布候选版"),
+                ("crates/meneau/README.md", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
+                ("docs/getting-started.md", f'meneau = "{pub_ver}"', 'meneau = { path = "../Meneau/crates/meneau" }'),
+                ("CITATION.cff", f'date-released: "{pub_date}"\n', ""),
+                ("CITATION.cff", f"version: {pub_ver}", f"version: {unreleased_ver}"),
+                ("site/index.html", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
+                ("site/index.html", f"v{pub_ver}", f"v{pub_ver} NO-GO"),
+                ("site/app.js", f'meneau = \\"{pub_ver}\\"', 'meneau = { path = \\"../Meneau/crates/meneau\\" }'),
+            ]:
+                with self.subTest(path=path, after=after), replace_text(path, before, after):
+                    with self.assertRaises(ValueError):
+                        verify.verify_public_portal()
+
+    def test_docs_guard_public_version_and_registry_blocks(self):
+        pub_ver = common.public_version()
+        unreleased_ver = "9.9.9" if verify.WORKSPACE_VERSION == pub_ver else verify.WORKSPACE_VERSION
+        pages = docs_guard.navigation()
+        self.assertEqual(len(pages), len(common.DOC_PAGES))
+        docs_guard.validate_block("toml", f'[dependencies]\nmeneau = "{pub_ver}"\n', {"software"}, require_version=True)
+        docs_guard.validate_block(
+            "toml",
+            f'[dependencies]\nmeneau = {{ version = "{pub_ver}", default-features = false, features = ["software"] }}\n',
+            {"software"},
+            require_version=True,
+        )
+        for bad_toml in [
+            '[dependencies]\nmeneau = { features = ["software"] }\n',
+            f'[dependencies]\nmeneau = "{unreleased_ver}"\n',
+            f'[dependencies]\nmeneau = {{ path = "../Meneau/crates/meneau", version = "{pub_ver}" }}\n',
+            f'[dependencies]\nmeneau = {{ git = "https://github.com/moltapy/Meneau", version = "{pub_ver}" }}\n',
+            '[dependencies]\nmeneau = { workspace = true }\n',
+        ]:
+            with self.subTest(bad_toml=bad_toml), self.assertRaises(ValueError):
+                docs_guard.validate_block("toml", bad_toml, {"software"}, require_version=True)
+
+    def test_pages_workflow_pins_public_release_commit_for_api_docs(self):
+        pages_yml = verify.read(".github/workflows/pages.yml")
+        self.assertIn("fetch-depth: 0", pages_yml)
+        self.assertIn("node scripts/site-test.cjs --public", pages_yml)
+        self.assertIn('git worktree add --detach "$PUBLIC_TREE" "$PUBLIC_COMMIT"', pages_yml)
+        self.assertIn('test "$(git rev-parse "${PUBLIC_TAG}^{commit}")" = "$PUBLIC_COMMIT"', pages_yml)
+        self.assertIn('cp -R "$PUBLIC_TREE/target/doc" target/pages/api', pages_yml)
+        self.assertIn('<span class=\\"version\\">$PUBLIC_VERSION</span>', pages_yml)
 
     def test_workflow_release_inputs(self):
         ci = verify.read(".github/workflows/ci.yml")
         release = verify.read(".github/workflows/release.yml")
         package, publish = release.split("\n  publish:\n")
+        self.assertIn("node scripts/site-test.cjs --public", ci)
+        self.assertIn("python3 scripts/verify.py --mode development --examples", ci)
+        self.assertIn('python3 scripts/msrv_consumer.py --toolchain "${{ steps.toolchain.outputs.name }}"', ci)
         for workflow in (ci, release):
             self.assertIn("vars.MENEAU_EVIDENCE_ARTIFACT_ID", workflow)
             self.assertIn("vars.MENEAU_EVIDENCE_SHA256", workflow)
@@ -105,6 +339,24 @@ class DocumentationTests(unittest.TestCase):
                 self.assertIn(f'--mode release --expected-sha "{sha}" --evidence-dir "$MENEAU_EVIDENCE_DIR"',
                               job[export:])
 
+    def test_readme_examples_rewrites_to_local_path_in_development_and_candidate(self):
+        for mode, expect_path in [("development", True), ("candidate", True), ("release", False)]:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                with patch.object(verify.subprocess, "run") as mocked_run, patch("builtins.print"):
+                    verify.readme_examples(folder, mode)
+                    self.assertEqual(mocked_run.call_count, 9)
+                facade_toml = (folder / "meneau/Cargo.toml").read_text(encoding="utf-8")
+                import tomllib
+
+                dep = tomllib.loads(facade_toml)["dependencies"]["meneau"]
+                if expect_path:
+                    self.assertIn("path", dep)
+                    self.assertNotIn("version", dep)
+                else:
+                    self.assertEqual(dep["version"], verify.WORKSPACE_VERSION)
+                    self.assertNotIn("path", dep)
+
     def test_untracked_nested_guides(self):
         with patch.object(verify.subprocess, "check_output", return_value=b""):
             paths = verify.markdown_paths()
@@ -112,14 +364,17 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn(verify.MATRIX, paths)
 
     def test_release_rejects_candidate_and_local_installation(self):
+        pub_ver = common.public_version()
         with patch.object(verify, "record", return_value={"gates": {"F": "PENDING"}}):
             with self.assertRaisesRegex(ValueError, "A-G"):
                 verify.release_documentation()
-        local = '```toml\n[dependencies]\nmeneau = { path = "../local", version = "0.3.0" }\n```'
+        local = f'```toml\n[dependencies]\nmeneau = {{ path = "../local", version = "{pub_ver}" }}\n```'
         with patch.object(verify, "read", return_value=local), self.assertRaisesRegex(ValueError, "crates.io"):
             verify.registry_dependencies("README.md", "meneau")
-        with patch.object(verify, "read", return_value='```toml\n[dependencies]\nmeneau = "0.3.0"\n```'):
+        with patch.object(verify, "read", return_value=f'```toml\n[dependencies]\nmeneau = "{verify.PUBLIC_VERSION}"\n```'):
             verify.registry_dependencies("README.md", "meneau")
+        with patch.object(verify, "read", return_value=f'```toml\n[dependencies]\nmeneau = "{verify.WORKSPACE_VERSION}"\n```'):
+            verify.registry_dependencies("README.md", "meneau", version=verify.WORKSPACE_VERSION)
 
     def test_release_needs_unanimous_explicit_authority(self):
         gates = dict.fromkeys("ABCDEFG", "PASS")
@@ -137,7 +392,7 @@ class DocumentationTests(unittest.TestCase):
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         fp = verify.production_fingerprint()
         signed = dict(gates=gates, release_authorized=True, release_status="GO",
-                      production_fingerprint=fp, schema_version=1, version=verify.VERSION)
+                      production_fingerprint=fp, schema_version=1, version=verify.WORKSPACE_VERSION)
         rows = completed_rows()
         read = verify.read
 
@@ -145,14 +400,16 @@ class DocumentationTests(unittest.TestCase):
             return f"\n<!-- verification-{label} -->\n```json\n{json.dumps(data)}\n```"
 
         def fixture(path):
-            if path == verify.SIGNOFF:
+            if Path(path) == verify.SIGNOFF:
                 return "\n".join(f"| {g} | PASS |" for g in gates) + block("signoff", signed)
-            if path == verify.MATRIX:
+            if Path(path) == verify.MATRIX:
                 return block("matrix", rows)
+            if Path(path) == Path("CHANGELOG.md"):
+                return f"## [{verify.WORKSPACE_VERSION}] - 2026-12-30\n\n- Released.\n\n## [0.2.0] - 2026-12-20\n"
             if str(path).endswith("Cargo.toml"):
                 return read(path)
             name = Path(path).parent.name if str(path).startswith("crates") else "meneau"
-            return f'```toml\n[dependencies]\n{name} = "0.3.0"\n```'
+            return f'```toml\n[dependencies]\n{name} = "{verify.WORKSPACE_VERSION}"\n```'
 
         with tempfile.TemporaryDirectory() as ev_dir:
             bundle(Path(ev_dir), rows)
@@ -162,6 +419,16 @@ class DocumentationTests(unittest.TestCase):
                     checked_release()
                 with patch.dict(os.environ, GITHUB_SHA="0" * 40, MENEAU_EVIDENCE_DIR=ev_dir):
                     with self.assertRaisesRegex(ValueError, "commit drift"):
+                        checked_release()
+            # Unreleased marker in CHANGELOG.md must fail in release mode.
+            unreleased_cl = f"## [{verify.WORKSPACE_VERSION}] - Unreleased\n\n## [0.2.0] - 2026-12-20\n"
+            with patch.object(
+                verify,
+                "read",
+                side_effect=lambda p: unreleased_cl if Path(p) == Path("CHANGELOG.md") else fixture(p),
+            ):
+                with patch.dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir):
+                    with self.assertRaisesRegex(ValueError, "Unreleased"):
                         checked_release()
         # Missing external expected_sha / CANDIDATE must be rejected in release mode.
         with patch.object(verify, "read", side_effect=fixture), \
@@ -178,22 +445,20 @@ class DocumentationTests(unittest.TestCase):
 
     def test_release_revision_is_locked_across_dispatches(self):
         sha = "a" * 40
-        manifest = {f"{name}@{verify.VERSION}": sha for name in verify.CRATES}
+        manifest = {f"{name}@{verify.WORKSPACE_VERSION}": sha for name in verify.CRATES}
         with patch.object(verify, "published_revision", return_value=sha) as published:
             verify.release_identity("meneau", manifest, sha)
             self.assertEqual(published.call_count, 8)
             published.return_value = "b" * 40
             with self.assertRaisesRegex(ValueError, "registry SHA"):
                 verify.release_identity("meneau-core", manifest, sha)
-        manifest["meneau@0.3.0"] = "b" * 40
+        manifest[f"meneau@{verify.WORKSPACE_VERSION}"] = "b" * 40
         with self.assertRaisesRegex(ValueError, "nine-package"):
             verify.release_identity("meneau-config", manifest, sha)
 
-    def test_no_release_promotion_in_candidate_mode(self):
-        if verify.documentation_mode() == "release":
-            with self.assertRaises(ValueError):
-                verify.signoff()
-            return
+    def test_no_release_promotion_in_development_mode(self):
+        dev_fixture = self._dev_signoff_markdown()
+        original = verify.read
         for before, after in [
             ('"release_authorized": false', '"release_authorized": true'),
             ('"release_status": "NO-GO"', '"release_status": "GO"'),
@@ -201,15 +466,27 @@ class DocumentationTests(unittest.TestCase):
             ('"schema_version": 1', '"schema_version": 1, "status": "PASS"'),
             ('"F": "PENDING"', '"F": "INVALID"'),
         ]:
-            with self.subTest(before=before), replace_text(verify.SIGNOFF, before, after):
+            mutated = dev_fixture.replace(before, after)
+            self.assertNotEqual(mutated, dev_fixture)
+            with self.subTest(before=before), patch.object(
+                verify,
+                "read",
+                lambda p, m=mutated: m if Path(p) == verify.SIGNOFF else original(p),
+            ):
                 with self.assertRaises(ValueError):
                     verify.signoff()
 
     def test_stale_or_inconsistent_guides(self):
-        if verify.documentation_mode() == "release":
-            with replace_text("README.md", "0.3.0", "0.2.0"), self.assertRaises(ValueError):
-                checked_release()
-            return
+        pub = common.public_release()
+        pub_ver = pub["version"]
+        pub_date = pub["date_released"]
+        dev_signoff = self._dev_signoff_markdown()
+        dev_matrix = self._dev_matrix_markdown()
+        dev_changelog = (
+            f"## [{verify.WORKSPACE_VERSION}] - Unreleased\n\n- Active development.\n\n"
+            f"## [{pub_ver}] - {pub_date}\n\n- Released {pub_ver}.\n"
+        )
+        original = verify.read
         for path, before, after in [
             ("docs/architecture.md", "Application::run_view", "Application::run"),
             ("docs/migration-0.2.md", "Historical guide", "Current guide"),
@@ -217,11 +494,27 @@ class DocumentationTests(unittest.TestCase):
             ("README.md", "EXPERIMENTAL", "SUPPORTED"),
             ("README.md", "Linux Wayland", "Linux desktop"),
             ("README.md", "`editing`, `testing`", "`editing`"),
-            ("CITATION.cff", "version: 0.3.0", 'version: 0.3.0\ndate-released: "2026-12-22"'),
-            ("crates/meneau-ui/README.md", "0.3.0", "0.2.0"),
+            ("CITATION.cff", f'date-released: "{pub_date}"', 'date-released: "2020-01-01"'),
+            ("crates/meneau-ui/README.md", pub_ver, "0.2.0"),
             ("docs/RELEASING.md", "1. `meneau-config`", "1. `meneau-ui`"),
         ]:
-            with self.subTest(path=path, before=before), replace_text(path, before, after):
+            source = original(path)
+            self.assertIn(before, source)
+            changed = source.replace(before, after)
+
+            def _reader(p, target=Path(path), replacement=changed):
+                candidate = Path(p)
+                if candidate == target:
+                    return replacement
+                if candidate == verify.SIGNOFF:
+                    return dev_signoff
+                if candidate == verify.MATRIX:
+                    return dev_matrix
+                if candidate == Path("CHANGELOG.md"):
+                    return dev_changelog
+                return original(p)
+
+            with self.subTest(path=path, before=before), patch.object(verify, "read", _reader):
                 with self.assertRaises(ValueError):
                     verify.documentation()
 
@@ -385,13 +678,14 @@ class DocumentationTests(unittest.TestCase):
         import tarfile
 
         sha = "1234567890abcdef" * 2 + "12345678"
+        ver = verify.WORKSPACE_VERSION
         with tempfile.TemporaryDirectory() as directory:
             pkg_dir = Path(directory)
             for name in verify.RELEASE_ORDER:
-                key = f"{name}-{verify.VERSION}"
+                key = f"{name}-{ver}"
                 with tarfile.open(pkg_dir / f"{key}.crate", "w:gz") as tar:
                     files = {
-                        f"{key}/Cargo.toml": f'[package]\nname = "{name}"\nversion = "{verify.VERSION}"\n',
+                        f"{key}/Cargo.toml": f'[package]\nname = "{name}"\nversion = "{ver}"\n',
                         f"{key}/src/lib.rs": "// lib\n",
                         f"{key}/README.md": "# readme\n",
                         f"{key}/LICENSE-MIT": "MIT\n",
@@ -424,10 +718,10 @@ class DocumentationTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, error):
                         verify.published_revision(name)
             # Dirty package must fail.
-            key = f"meneau-{verify.VERSION}"
+            key = f"meneau-{ver}"
             with tarfile.open(pkg_dir / f"{key}.crate", "w:gz") as tar:
                 for member, content in {
-                    f"{key}/Cargo.toml": f'[package]\nname = "meneau"\nversion = "{verify.VERSION}"\n',
+                    f"{key}/Cargo.toml": f'[package]\nname = "meneau"\nversion = "{ver}"\n',
                     f"{key}/src/lib.rs": "// lib\n",
                     f"{key}/README.md": "# readme\n",
                     f"{key}/LICENSE-MIT": "MIT\n",
@@ -443,7 +737,7 @@ class DocumentationTests(unittest.TestCase):
             # Symlink member and empty src/lib.rs must fail.
             with tarfile.open(pkg_dir / f"{key}.crate", "w:gz") as tar:
                 for member, content in {
-                    f"{key}/Cargo.toml": f'[package]\nname = "meneau"\nversion = "{verify.VERSION}"\n',
+                    f"{key}/Cargo.toml": f'[package]\nname = "meneau"\nversion = "{ver}"\n',
                     f"{key}/src/lib.rs": "// lib\n",
                     f"{key}/README.md": "# readme\n",
                     f"{key}/LICENSE-MIT": "MIT\n",
@@ -463,7 +757,7 @@ class DocumentationTests(unittest.TestCase):
             # Empty {} .cargo_vcs_info.json must fail even without explicit expected_sha.
             with tarfile.open(pkg_dir / f"{key}.crate", "w:gz") as tar:
                 for member, content in {
-                    f"{key}/Cargo.toml": f'[package]\nname = "meneau"\nversion = "{verify.VERSION}"\n',
+                    f"{key}/Cargo.toml": f'[package]\nname = "meneau"\nversion = "{ver}"\n',
                     f"{key}/src/lib.rs": "// lib\n",
                     f"{key}/README.md": "# readme\n",
                     f"{key}/LICENSE-MIT": "MIT\n",

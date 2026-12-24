@@ -385,10 +385,7 @@ impl WindowContext {
         match event {
             PointerEvent::Moved { position, .. } => {
                 self.cursor_position = Some(position);
-                let ev = MouseMoveEvent {
-                    position,
-                    modifiers: self.modifiers,
-                };
+                let ev = MouseMoveEvent::new(position, self.modifiers);
                 if self.capture_move(pointer_id, &ev, cx) {
                     return true;
                 }
@@ -409,19 +406,21 @@ impl WindowContext {
                         if self.is_disabled_node(idx) {
                             continue;
                         }
+                        let bounds = self.hit_nodes.get(idx).map_or(Rect::ZERO, |n| n.bounds);
                         if let Some(handler) = self
                             .hit_nodes
                             .get_mut(idx)
                             .and_then(|n| n.on_mouse_move.take())
                         {
                             handled = true;
+                            let local_ev = ev.with_bounds(bounds);
                             self.with_node_handler(
                                 idx,
                                 handler,
                                 |node, handler| {
                                     node.on_mouse_move = Some(handler);
                                 },
-                                |handler, w| handler(&ev, &mut control, w, cx),
+                                |handler, w| handler(&local_ev, &mut control, w, cx),
                             );
                             if self.hit_tree_generation != generation {
                                 break;
@@ -466,12 +465,7 @@ impl WindowContext {
                         .get(idx)
                         .map(|n| PressTarget::of(n, pointer_id, button))
                 });
-                let ev = MouseDownEvent {
-                    position,
-                    button,
-                    click_count,
-                    modifiers: self.modifiers,
-                };
+                let ev = MouseDownEvent::new(position, button, click_count, self.modifiers);
                 let mut control = EventControl::default();
                 let mut handled = false;
                 let generation = self.hit_tree_generation;
@@ -484,13 +478,17 @@ impl WindowContext {
                     if self.is_disabled_node(idx) {
                         continue;
                     }
+                    let (node_gen, bounds) = self
+                        .hit_nodes
+                        .get(idx)
+                        .map_or((None, Rect::ZERO), |n| (Some(n.meta.generation), n.bounds));
                     if let Some(handler) = self
                         .hit_nodes
                         .get_mut(idx)
                         .and_then(|n| n.on_mouse_down_capture.take())
                     {
                         handled = true;
-                        let node_gen = self.hit_nodes.get(idx).map(|n| n.meta.generation);
+                        let local_ev = ev.with_bounds(bounds);
                         let old = self
                             .capture
                             .source
@@ -503,7 +501,7 @@ impl WindowContext {
                                     idx,
                                     handler,
                                     |node, h| node.on_mouse_down_capture = Some(h),
-                                    |h, w| h(&ev, &mut control, w, cx),
+                                    |h, w| h(&local_ev, &mut control, w, cx),
                                 )
                             },
                         );
@@ -524,13 +522,17 @@ impl WindowContext {
                         if self.is_disabled_node(idx) {
                             continue;
                         }
+                        let (node_gen, bounds) = self
+                            .hit_nodes
+                            .get(idx)
+                            .map_or((None, Rect::ZERO), |n| (Some(n.meta.generation), n.bounds));
                         if let Some(handler) = self
                             .hit_nodes
                             .get_mut(idx)
                             .and_then(|n| n.on_mouse_down.take())
                         {
                             handled = true;
-                            let node_gen = self.hit_nodes.get(idx).map(|n| n.meta.generation);
+                            let local_ev = ev.with_bounds(bounds);
                             let old =
                                 self.capture
                                     .source
@@ -543,7 +545,7 @@ impl WindowContext {
                                         idx,
                                         handler,
                                         |node, h| node.on_mouse_down = Some(h),
-                                        |h, w| h(&ev, &mut control, w, cx),
+                                        |h, w| h(&local_ev, &mut control, w, cx),
                                     )
                                 },
                             );
@@ -584,11 +586,7 @@ impl WindowContext {
                 let pressed = self
                     .pressed_target
                     .take_if(|p| p.pointer_id == pointer_id && p.button == button);
-                let up_ev = MouseUpEvent {
-                    position,
-                    button,
-                    modifiers: self.modifiers,
-                };
+                let up_ev = MouseUpEvent::new(position, button, self.modifiers);
                 if self.capture_up(pointer_id, &up_ev, cx) {
                     self.interactive_resizing = false;
                     self.refresh_hover();
@@ -609,19 +607,21 @@ impl WindowContext {
                     if self.is_disabled_node(idx) {
                         continue;
                     }
+                    let bounds = self.hit_nodes.get(idx).map_or(Rect::ZERO, |n| n.bounds);
                     if let Some(handler) = self
                         .hit_nodes
                         .get_mut(idx)
                         .and_then(|n| n.on_mouse_up.take())
                     {
                         handled = true;
+                        let local_up = up_ev.with_bounds(bounds);
                         self.with_node_handler(
                             idx,
                             handler,
                             |node, handler| {
                                 node.on_mouse_up = Some(handler);
                             },
-                            |handler, w| handler(&up_ev, &mut control, w, cx),
+                            |handler, w| handler(&local_up, &mut control, w, cx),
                         );
                         if self.hit_tree_generation != generation {
                             break;
@@ -635,12 +635,7 @@ impl WindowContext {
                     && self.hit_tree_generation == generation
                     && let Some(target) = pressed
                 {
-                    let ev = ClickEvent {
-                        position,
-                        button,
-                        click_count,
-                        modifiers: self.modifiers,
-                    };
+                    let ev = ClickEvent::new(position, button, click_count, self.modifiers);
                     // Resolve the press by identity: the hit tree was rebuilt
                     // since the press, so an index would name whatever moved into
                     // that slot. Walk the release chain from the target outward to
@@ -661,17 +656,19 @@ impl WindowContext {
                             if self.is_disabled_node(idx) {
                                 continue;
                             }
+                            let bounds = self.hit_nodes.get(idx).map_or(Rect::ZERO, |n| n.bounds);
                             if let Some(handler) =
                                 self.hit_nodes.get_mut(idx).and_then(|n| n.on_click.take())
                             {
                                 handled = true;
+                                let local_click = ev.with_bounds(bounds);
                                 self.with_node_handler(
                                     idx,
                                     handler,
                                     |node, handler| {
                                         node.on_click = Some(handler);
                                     },
-                                    |handler, w| handler(&ev, &mut control, w, cx),
+                                    |handler, w| handler(&local_click, &mut control, w, cx),
                                 );
                                 if self.hit_tree_generation != generation {
                                     break;
@@ -696,11 +693,7 @@ impl WindowContext {
             return false;
         };
         let path = self.hit_chain_at(position);
-        let ev = ScrollEvent {
-            position,
-            delta,
-            modifiers: self.modifiers,
-        };
+        let ev = ScrollEvent::new(position, delta, self.modifiers);
         let mut control = EventControl::default();
         // Only ancestor widgets still ahead on the bubble route have a
         // scroll default. User listeners continue to receive prevented events.
@@ -721,15 +714,17 @@ impl WindowContext {
             if self.is_disabled_node(idx) {
                 continue;
             }
+            let bounds = self.hit_nodes.get(idx).map_or(Rect::ZERO, |n| n.bounds);
             if let Some(handler) = self.hit_nodes.get_mut(idx).and_then(|n| n.on_scroll.take()) {
                 handled = true;
+                let local_ev = ev.with_bounds(bounds);
                 self.with_node_handler(
                     idx,
                     handler,
                     |node, handler| {
                         node.on_scroll = Some(handler);
                     },
-                    |handler, w| handler(&ev, &mut control, w, cx),
+                    |handler, w| handler(&local_ev, &mut control, w, cx),
                 );
                 if self.hit_tree_generation != generation {
                     break;

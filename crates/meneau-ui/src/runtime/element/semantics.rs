@@ -432,12 +432,14 @@ impl WindowContext {
             }
             A11yActionKind::Click if node.clickable => {
                 let r = node.rect;
-                let ev = ClickEvent {
-                    position: Point::new(r.x + r.width * 0.5, r.y + r.height * 0.5),
-                    button: PointerButton::Left,
-                    click_count: ClickCount::SINGLE,
-                    modifiers: Modifiers::NONE,
-                };
+                let listener_bounds = self.hit_nodes.get(idx).map_or(r, |n| n.bounds);
+                let ev = ClickEvent::new(
+                    Point::new(r.x + r.width * 0.5, r.y + r.height * 0.5),
+                    PointerButton::Left,
+                    ClickCount::SINGLE,
+                    Modifiers::NONE,
+                )
+                .with_bounds(listener_bounds);
                 let Some(f) = self.hit_nodes.get_mut(idx).and_then(|n| n.on_click.take()) else {
                     return false;
                 };

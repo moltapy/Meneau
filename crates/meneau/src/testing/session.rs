@@ -8,7 +8,7 @@ use meneau_ui::runtime::{
     WindowContext, WindowScope,
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     hash::{DefaultHasher, Hash, Hasher},
     path::PathBuf,
     sync::{
@@ -120,6 +120,9 @@ pub enum TestError {
     /// CPU rendering or encoding failed.
     #[error(transparent)]
     Capture(#[from] super::CaptureError),
+    /// A desktop dialog request or injected response failed validation.
+    #[error(transparent)]
+    Dialog(#[from] meneau_core::desktop::DesktopError),
     /// A direct text or frame-counter assertion failed.
     #[error("assertion failed: {0}")]
     CheckFailed(String),
@@ -135,11 +138,14 @@ pub enum TestError {
 
 pub(super) struct TestWindow {
     pub context: WindowContext,
-    scope: WindowScope,
+    pub(super) scope: WindowScope,
     root: AnyView,
     pub pipeline: FramePipeline,
     pub serial: u64,
     pub presented: bool,
+    pub(super) title: Option<String>,
+    pub(super) active_dialog: Option<super::dialog::TestDialogRequest>,
+    pub(super) queued_dialog_responses: VecDeque<meneau_core::desktop::DesktopDialogResponse>,
 }
 
 /// Deterministic adapter over the production app, scheduler and frame pipeline.
@@ -153,6 +159,7 @@ pub struct TestSession {
     clock: VirtualClock,
     wake: Arc<AtomicBool>,
     close_policy: Box<dyn FnMut(CloseRequest) -> CloseDecision>,
+    pub(super) dialog_error: Option<meneau_core::desktop::DesktopError>,
 }
 
 impl TestSession {
@@ -206,6 +213,7 @@ impl TestSession {
             clock,
             wake,
             close_policy: Box::new(|_| CloseDecision::Allow),
+            dialog_error: None,
         })
     }
 
@@ -245,6 +253,7 @@ impl TestSession {
         };
         let mut context = WindowContext::new(self.options.viewport, self.options.scale_factor);
         let scope = self.core.open(id);
+        self.core.app.attach_desktop_window(scope);
         context.bind_scope(scope);
         context.set_clipboard(Box::new(MemoryClipboard::new()));
         let root = AnyView::from_view(build(&mut self.core.app));
@@ -257,6 +266,9 @@ impl TestSession {
                 pipeline: FramePipeline::default(),
                 serial: 0,
                 presented: false,
+                title: None,
+                active_dialog: None,
+                queued_dialog_responses: VecDeque::new(),
             },
         );
         if let Err(error) = self.pump(id) {
@@ -308,13 +320,22 @@ impl TestSession {
         accepted
     }
 
+    pub(super) fn clock_now(&self) -> Instant {
+        self.clock.now()
+    }
+
     fn remove(&mut self, id: TestWindowId) {
         if let Some(mut window) = self.windows.remove(&id) {
             self.core.close(id, window.scope, &mut window.context);
         }
     }
-    fn tick(&mut self) {
+    pub(super) fn tick(&mut self) {
         self.wake.store(false, Ordering::Release);
+        if let Err(TestError::Dialog(err)) = self.drain_desktop_commands()
+            && self.dialog_error.is_none()
+        {
+            self.dialog_error = Some(err);
+        }
         for id in self.windows.keys().copied().collect::<Vec<_>>() {
             if let Some(request) = self.core.handle.begin(id, None) {
                 let decision = (self.close_policy)(request);
@@ -328,6 +349,23 @@ impl TestSession {
             }
         }
         self.core.app.update_foreground(self.clock.now());
+        if let Err(TestError::Dialog(err)) = self.drain_desktop_commands()
+            && self.dialog_error.is_none()
+        {
+            self.dialog_error = Some(err);
+        }
+        for id in self.windows.keys().copied().collect::<Vec<_>>() {
+            if let Some(request) = self.core.handle.begin(id, None) {
+                let decision = (self.close_policy)(request);
+                self.core.handle.resolve_close(request.ticket, decision);
+            }
+            if matches!(
+                self.core.handle.finish(id, None),
+                Some(CloseDecision::Allow)
+            ) {
+                self.remove(id);
+            }
+        }
     }
 
     /// Access the live task scope for window-bound test work.
@@ -345,6 +383,7 @@ impl TestSession {
     /// Simulates either presentation or a failed acquisition that must retry.
     pub fn present(&mut self, id: TestWindowId, success: bool) -> Result<FrameReport, TestError> {
         self.tick();
+        self.take_dialog_error()?;
         let window = self.windows.get_mut(&id).ok_or(TestError::WindowClosed)?;
         let mut fixed = MonospaceEstimateMeasurer;
         let fonts: &mut dyn meneau_ui::runtime::TextMeasurer = match self.fonts.as_deref_mut() {
@@ -362,14 +401,18 @@ impl TestSession {
         if window.pipeline.token.is_none() {
             return Err(TestError::FrameUnavailable);
         }
-        if self
+        let committed = self
             .core
-            .present(&mut window.context, &mut window.pipeline, success)
-        {
+            .present(&mut window.context, &mut window.pipeline, success);
+        if committed {
             window.serial += 1;
             window.presented = true;
         }
-        Ok(window.pipeline.report.clone())
+        let report = window.pipeline.report.clone();
+        if committed {
+            self.prune_and_pull_desktop_commands();
+        }
+        Ok(report)
     }
 
     /// Last report without running another frame.
@@ -381,6 +424,7 @@ impl TestSession {
     pub fn run_until_idle(&mut self, max_steps: usize) -> Result<(), TestError> {
         for _ in 0..max_steps {
             self.tick();
+            self.take_dialog_error()?;
             let pending: Vec<_> = self
                 .windows
                 .iter()

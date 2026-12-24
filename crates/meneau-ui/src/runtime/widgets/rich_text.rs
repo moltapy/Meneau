@@ -22,8 +22,36 @@ use meneau_text::WrappedLine;
 use super::selection::{TextSelectionModel, paint_selection_highlights, push_selectable_hit_node};
 use crate::runtime::element::{ClickEvent, HitNode, UiElement, WindowContext};
 use crate::runtime::store::{AppContext, Entity, SharedString};
+use crate::runtime::transaction::UiAction;
 
 type LinkHandler = Rc<RefCell<dyn FnMut(&str, &mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum RichLinkHandler {
+    Legacy(LinkHandler),
+    Action(UiAction<SharedString>),
+}
+
+impl RichLinkHandler {
+    fn invoke(
+        &self,
+        url: &SharedString,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(url.as_str(), window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(url, false, control, window, cx);
+            }
+        }
+    }
+}
 
 /// One styled inline text segment inside a [`RichText`] element.
 #[derive(Clone, Debug, PartialEq)]
@@ -163,7 +191,7 @@ pub struct RichText {
     weight: u16,
     italic: bool,
     wrap: bool,
-    on_link: Option<LinkHandler>,
+    on_link: Option<RichLinkHandler>,
     selectable: Option<Entity<TextSelectionModel>>,
 }
 
@@ -298,7 +326,13 @@ impl RichText {
         mut self,
         handler: impl FnMut(&str, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_link = Some(Rc::new(RefCell::new(handler)));
+        self.on_link = Some(RichLinkHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked with the link target when a link span is clicked.
+    pub fn on_link_action(mut self, action: UiAction<SharedString>) -> Self {
+        self.on_link = Some(RichLinkHandler::Action(action));
         self
     }
 
@@ -487,7 +521,7 @@ impl UiElement for RichText {
                 continue;
             }
             let url = segment.url;
-            let handler = Rc::clone(&handler);
+            let handler = handler.clone();
             let hit = HitNode {
                 meta: crate::runtime::element::NodeMeta::default()
                     .key(
@@ -512,9 +546,7 @@ impl UiElement for RichText {
                 on_mouse_up: None,
                 on_click: Some(Box::new(move |ev: &ClickEvent, control, window, cx| {
                     if ev.button == PointerButton::Left {
-                        if let Ok(mut f) = handler.try_borrow_mut() {
-                            f(url.as_str(), window, cx);
-                        }
+                        handler.invoke(&url, Some(control), window, cx);
                         control.stop_propagation();
                     }
                 })),

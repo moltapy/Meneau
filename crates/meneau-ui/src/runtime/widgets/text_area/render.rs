@@ -11,16 +11,16 @@ use meneau_core::{
 use meneau_text::{LineLayout, TextSelection};
 
 use crate::runtime::element::{
-    FocusId, HitNode, ImeUpdate, KeyDownEvent, LineShapeKey, MouseDownEvent, MouseMoveEvent,
-    ScrollEvent, TextInputEvent, UiElement, WindowContext,
+    EventControl, FocusId, HitNode, ImeUpdate, KeyDownEvent, LineShapeKey, MouseDownEvent,
+    MouseMoveEvent, ScrollEvent, TextInputEvent, UiElement, WindowContext,
 };
 use crate::runtime::store::{AppContext, SharedString};
 
 use super::model::AreaScrollbarGeometry;
 use super::{
-    CachedVisibleLine, PAD_X, PAD_Y, PendingScrollY, SCROLLBAR_ACTIVE_WIDTH, SCROLLBAR_INSET,
-    SCROLLBAR_VISUAL_WIDTH, SMOOTH_DECAY_RATE, SMOOTH_SNAP_EPSILON, SoftWrapRow, TextArea,
-    TextAreaEditOpts, TextAreaModel,
+    AreaKeyInterceptHandler, CachedVisibleLine, PAD_X, PAD_Y, PendingScrollY,
+    SCROLLBAR_ACTIVE_WIDTH, SCROLLBAR_INSET, SCROLLBAR_VISUAL_WIDTH, SMOOTH_DECAY_RATE,
+    SMOOTH_SNAP_EPSILON, SoftWrapRow, TextArea, TextAreaEditOpts, TextAreaModel,
 };
 
 impl SoftWrapRow {
@@ -222,6 +222,9 @@ impl UiElement for TextArea {
         window: &mut WindowContext,
         cx: &mut AppContext,
     ) -> Self::PrepaintState {
+        if let Some(ref action) = self.on_event {
+            window.bind_model_event(&self.model, self.key.clone(), action.clone(), cx);
+        }
         let font_size = layout.font_size;
         let digits = layout.total_lines.max(1).to_string().len().max(2);
         let gutter_width = if self.line_numbers {
@@ -520,9 +523,8 @@ impl UiElement for TextArea {
                         if let Some(committed) = committed
                             && committed.as_str() != before.as_str()
                             && let Some(cb) = &change
-                            && let Ok(mut f) = cb.try_borrow_mut()
                         {
-                            f(&committed, w, cx);
+                            cb.invoke(&committed, None, w, cx);
                         }
                         true
                     })
@@ -559,9 +561,8 @@ impl UiElement for TextArea {
                     {
                         if let Some((line, col)) =
                             model_down.read(cx).map(TextAreaModel::cursor_line_col)
-                            && let Ok(mut f) = cb.try_borrow_mut()
                         {
-                            f(line, col, window, cx);
+                            cb.invoke(line, col, Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -585,21 +586,16 @@ impl UiElement for TextArea {
             on_mouse_move: if disabled || (!enable_ctrl_link && on_hover.is_none()) {
                 None
             } else {
-                Some(Box::new(
-                    move |ev: &MouseMoveEvent, _control, window, cx| {
-                        let ctrl = ev.modifiers.control || ev.modifiers.meta;
-                        let mut hover_pos = None;
-                        model_move.update(cx, |m, mcx| {
-                            hover_pos =
-                                m.update_ctrl_hover(ev.position, enable_ctrl_link && ctrl, mcx);
-                        });
-                        if let Some(cb) = on_hover.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(hover_pos, ctrl, window, cx);
-                        }
-                    },
-                ))
+                Some(Box::new(move |ev: &MouseMoveEvent, control, window, cx| {
+                    let ctrl = ev.modifiers.control || ev.modifiers.meta;
+                    let mut hover_pos = None;
+                    model_move.update(cx, |m, mcx| {
+                        hover_pos = m.update_ctrl_hover(ev.position, enable_ctrl_link && ctrl, mcx);
+                    });
+                    if let Some(cb) = on_hover.as_ref() {
+                        cb.invoke(hover_pos, ctrl, Some(control), window, cx);
+                    }
+                }))
             },
             on_mouse_up: None,
             on_click: None,
@@ -634,13 +630,35 @@ impl UiElement for TextArea {
                     if control.is_default_prevented() {
                         return;
                     }
-                    if let Some(cb) = on_key_intercept.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                        && f(ev, window, cx)
-                    {
-                        control.stop_propagation();
-                        control.prevent_default();
-                        return;
+                    if let Some(intercept) = on_key_intercept.as_ref() {
+                        match intercept {
+                            AreaKeyInterceptHandler::Legacy(cb) => {
+                                if let Ok(mut f) = cb.try_borrow_mut()
+                                    && f(ev, window, cx)
+                                {
+                                    control.stop_propagation();
+                                    control.prevent_default();
+                                    return;
+                                }
+                            }
+                            AreaKeyInterceptHandler::Action(action) => {
+                                let mut intercept_control = EventControl::default();
+                                action.dispatch_widget(
+                                    ev,
+                                    true,
+                                    Some(&mut intercept_control),
+                                    window,
+                                    cx,
+                                );
+                                if intercept_control.is_stopped() {
+                                    control.stop_propagation();
+                                }
+                                if intercept_control.is_default_prevented() {
+                                    control.prevent_default();
+                                    return;
+                                }
+                            }
+                        }
                     }
                     let mut result = (false, None);
                     let opts = TextAreaEditOpts {
@@ -655,10 +673,8 @@ impl UiElement for TextArea {
                     if result.0 {
                         control.stop_propagation();
                         control.prevent_default();
-                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_key.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(val, window, cx);
+                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_key.as_ref()) {
+                            cb.invoke(val, Some(control), window, cx);
                         }
                     }
                 }))
@@ -680,10 +696,8 @@ impl UiElement for TextArea {
                     }
                     if let Some(val) = emitted {
                         control.stop_propagation();
-                        if let Some(cb) = on_change_text.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(&val, window, cx);
+                        if let Some(cb) = on_change_text.as_ref() {
+                            cb.invoke(&val, Some(control), window, cx);
                         }
                     }
                 }))
@@ -701,10 +715,8 @@ impl UiElement for TextArea {
                     });
                     if result.0 {
                         control.stop_propagation();
-                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_ime.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(val, window, cx);
+                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_ime.as_ref()) {
+                            cb.invoke(val, Some(control), window, cx);
                         }
                     }
                 }))

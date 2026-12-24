@@ -17,7 +17,10 @@ pub struct HitRegion {
 }
 
 impl HitRegion {
-    /// Creates a region with stable identity, clipped to the surface.
+    /// Creates a region with stable identity and logical window bounds.
+    ///
+    /// Hit-testing is clipped to the enclosing surface, while delivered pointer
+    /// events calculate `local_position` relative to the unclipped `bounds`.
     pub fn new(key: impl Into<InteractKey>, bounds: Rect) -> Self {
         Self {
             key: key.into(),

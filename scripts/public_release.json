@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "version": "0.3.0",
+  "tag": "v0.3.0",
+  "commit": "6cc146ee17b78fbbf54fffb781c9569c3debbf37",
+  "rust_version": "1.89",
+  "date_released": "2026-12-23"
+}

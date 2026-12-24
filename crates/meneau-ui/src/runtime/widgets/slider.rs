@@ -25,8 +25,36 @@ use crate::runtime::element::{
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, ReadSignal, SharedString, Signal,
 };
+use crate::runtime::transaction::UiAction;
 
 type SliderChangeCallback = Rc<RefCell<dyn FnMut(f32, &mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum SliderChangeHandler {
+    Legacy(SliderChangeCallback),
+    Action(UiAction<f32>),
+}
+
+impl SliderChangeHandler {
+    fn invoke(
+        &self,
+        value: f32,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(value, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&value, false, control, window, cx);
+            }
+        }
+    }
+}
 
 const DEFAULT_SLIDER_WIDTH: f32 = 200.0;
 const SLIDER_HEIGHT: f32 = 20.0;
@@ -295,7 +323,7 @@ pub struct Slider {
     width: Option<Pixels>,
     width_full: bool,
     disabled: bool,
-    on_change: Option<SliderChangeCallback>,
+    on_change: Option<SliderChangeHandler>,
 }
 
 impl Slider {
@@ -356,7 +384,13 @@ impl Slider {
         mut self,
         handler: impl FnMut(f32, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_change = Some(SliderChangeHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked whenever the value changes.
+    pub fn on_change_action(mut self, action: UiAction<f32>) -> Self {
+        self.on_change = Some(SliderChangeHandler::Action(action));
         self
     }
 
@@ -452,11 +486,8 @@ impl Slider {
                         }
                         _ => return false,
                     }
-                    if changed
-                        && let Some(cb) = a11y_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(updated, window, cx);
+                    if changed && let Some(cb) = a11y_cb.as_ref() {
+                        cb.invoke(updated, None, window, cx);
                     }
                     true
                 })
@@ -475,11 +506,8 @@ impl Slider {
                             cx.notify();
                         }
                     });
-                    if changed
-                        && let Some(cb) = drag_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(updated, window, cx);
+                    if changed && let Some(cb) = drag_cb.as_ref() {
+                        cb.invoke(updated, Some(control), window, cx);
                     }
 
                     let move_model = drag_model.clone();
@@ -493,11 +521,8 @@ impl Slider {
                                 moved = m.update_from_pointer(move_ev.position.x, cx);
                                 next_val = m.value;
                             });
-                            if moved
-                                && let Some(cb) = move_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(next_val, window, cx);
+                            if moved && let Some(cb) = move_cb.as_ref() {
+                                cb.invoke(next_val, None, window, cx);
                             }
                         },
                         move |_reason, cx| {
@@ -555,11 +580,8 @@ impl Slider {
                         }
                         _ => return,
                     }
-                    if changed
-                        && let Some(cb) = key_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(updated, window, cx);
+                    if changed && let Some(cb) = key_cb.as_ref() {
+                        cb.invoke(updated, Some(control), window, cx);
                     }
                     control.stop_propagation();
                     control.prevent_default();

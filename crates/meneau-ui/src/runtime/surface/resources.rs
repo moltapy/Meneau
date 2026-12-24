@@ -10,11 +10,14 @@ pub(super) fn prepare<S: Surface>(
     clip: Rect,
 ) -> Result<Recording, SurfaceError> {
     let prepared = description.prepare(state, cx)?;
+    let scale = cx.scale_factor();
     let mut recording = Recording::default();
     let mut result = Ok(());
-    recording.painter(clip).with_clip(clip, |p| {
-        result = description.draw(&prepared, p);
-    });
+    recording
+        .painter_with_scale(clip, scale)
+        .with_clip(clip, |p| {
+            result = description.draw(&prepared, p);
+        });
     result?;
     Ok(recording)
 }

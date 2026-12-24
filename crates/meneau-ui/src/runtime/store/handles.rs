@@ -608,6 +608,12 @@ impl<T> From<Signal<T>> for ReadSignal<T> {
     }
 }
 
+impl<T: PartialEq + Clone> From<Memo<T>> for ReadSignal<T> {
+    fn from(value: Memo<T>) -> Self {
+        value.signal()
+    }
+}
+
 impl<T> Clone for ReadSignal<T> {
     fn clone(&self) -> Self {
         Self(self.0.clone())

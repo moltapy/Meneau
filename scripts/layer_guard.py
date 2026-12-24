@@ -35,8 +35,15 @@ DEV = {
     (UI, UI): {"editing", "testing"},
     (WINDOW, CONFIG): set(),
 }
-GPU = {"wgpu", "winit", WINDOW}
-UI_FORBIDDEN = frozenset(GPU | {RENDER})
+GPU = {"wgpu", "winit", "rfd", "raw-window-handle", WINDOW}
+UI_FORBIDDEN = frozenset({
+    "wgpu",
+    "winit",
+    "rfd",
+    "raw-window-handle",
+    WINDOW,
+    RENDER,
+})
 
 
 def check_layers(metadata: dict) -> list[Violation]:
@@ -64,7 +71,8 @@ def check_layers(metadata: dict) -> list[Violation]:
             # Inspect the canonical declaration before filtering by platform,
             # dependency kind, alias or membership in the resolved graph.
             if name == UI and target in UI_FORBIDDEN:
-                errors.append(Violation("layer", name, target, "UI cannot depend on GPU/window/render"))
+                errors.append(Violation("layer", name, target,
+                                        "UI cannot depend on GPU/window/render/native-dialog/handle"))
             if target in ids:
                 if (dep["source"] is not None or not dep.get("path")
                         or Path(dep["path"]).resolve() != (root / "crates" / target).resolve()):
@@ -146,7 +154,7 @@ def check_headless_features(workspace_root: Path) -> list[Violation]:
             "-e", "normal", "--prefix", "none", "--color", "never",
         ], cwd=workspace_root, encoding="utf-8")
         names = {line.split()[0] for line in output.splitlines() if line.strip()}
-        forbidden = GPU | {RENDER} if name == UI or flags[-1] == "asset-reload" else GPU
+        forbidden = UI_FORBIDDEN if name == UI else (GPU | {RENDER} if flags[-1] == "asset-reload" else GPU)
         for target in sorted(names & forbidden):
             errors.append(Violation("headless", name, target, " ".join(flags)))
         if name not in names or ({"software","automation","ui-testing"}.intersection(flags[-1].split(",")) and RENDER not in names):
@@ -265,11 +273,15 @@ def _event_api(root):
     return api, flagged
 
 
-def check_domain_purity(workspace_root: Path, baseline: dict) -> list[Violation]:
+def check_domain_purity(workspace_root: Path, baseline: dict, expected_version: str | None = None) -> list[Violation]:
     errors = []
-    if (baseline.get("schema_version") != 1 or baseline.get("version") != "0.3.0"
+    ver = baseline.get("version")
+    version_ok = isinstance(ver, str) and bool(re.fullmatch(r"\d+\.\d+\.\d+", ver)) and (
+        expected_version is None or ver == expected_version
+    )
+    if (baseline.get("schema_version") != 1 or not version_ok
             or baseline.get("legacy_product_helpers") != {}):
-        errors.append(Violation("budget", UI, None, "0.3.0 baseline must allow zero product helpers"))
+        errors.append(Violation("budget", UI, None, "domain-purity baseline must match version and allow zero product helpers"))
     api, policies = _event_api(workspace_root)
     for owner, method in sorted(policies):
         errors.append(Violation("policy", owner, method, "product-specific helper forbidden"))
@@ -281,11 +293,35 @@ def check_domain_purity(workspace_root: Path, baseline: dict) -> list[Violation]
     return errors
 
 
+def check_domain_purity_subset(public_baseline: dict, current_baseline: dict) -> list[Violation]:
+    errors = []
+    pub_methods = public_baseline.get("public_event_methods", {})
+    cur_methods = current_baseline.get("public_event_methods", {})
+    for owner, methods in sorted(pub_methods.items()):
+        if owner not in cur_methods:
+            errors.append(Violation("compat", owner, None, "removed public event type from published baseline"))
+            continue
+        missing = sorted(set(methods) - set(cur_methods[owner]))
+        if missing:
+            errors.append(Violation("compat", owner, None, f"removed published event method(s): {missing}"))
+    return errors
+
+
 def verify(metadata: dict, workspace_root: Path) -> None:
-    path = workspace_root / "docs/baselines/0.3.0/domain-purity.json"
+    from workspace_common import public_version, workspace_version
+    ws_ver = workspace_version(workspace_root)
+    pub_ver = public_version(workspace_root / "scripts/public_release.json")
+    path = workspace_root / "docs/baselines" / ws_ver / "domain-purity.json"
     baseline = json.loads(path.read_text(encoding="utf-8"))
+    compat_errors = []
+    if pub_ver != ws_ver:
+        pub_path = workspace_root / "docs/baselines" / pub_ver / "domain-purity.json"
+        pub_baseline = json.loads(pub_path.read_text(encoding="utf-8"))
+        compat_errors = check_domain_purity_subset(pub_baseline, baseline)
     errors = (check_layers(metadata) + check_unsafe(metadata, workspace_root)
-              + check_headless_features(workspace_root) + check_domain_purity(workspace_root, baseline))
+              + check_headless_features(workspace_root)
+              + check_domain_purity(workspace_root, baseline, expected_version=ws_ver)
+              + compat_errors)
     if errors:
         for error in errors:
             print(error, file=sys.stderr)

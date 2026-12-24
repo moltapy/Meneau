@@ -1,33 +1,78 @@
 //! Logical-coordinate drawing, recorded separately from the destination scene.
 
 use meneau_core::{
-    BoxShadow, Color, Corners, Edges, Gradient, ImageData, ImageFit, Rect, Scene, SceneCommand,
-    SceneTextRun, Size,
+    BoxShadow, Color, Corners, Edges, Gradient, ImageData, ImageFit, Point, Rect, Scene,
+    SceneCommand, SceneTextRun, Size,
 };
 
-// Image, gradient, and text identifiers are local to a Scene. Keep their
-// payloads until paint so publication can allocate identifiers in the
+use super::icon::Icon;
+use super::path::{
+    FillRule, Path, PathRasterCache, RasterRequest, SanitizedStroke, StrokeStyle, VectorOp,
+    expand_bounds_for_op,
+};
+
+struct VectorDraw {
+    path: Path,
+    op: VectorOp,
+    color: Color,
+    clip: Rect,
+}
+
+// Image, gradient, text, and rasterized vector identifiers are local to a Scene.
+// Keep their payloads until paint so publication can allocate identifiers in the
 // destination namespace.
 enum Draw {
     Shape(SceneCommand),
     Gradient(Rect, [f32; 2], Gradient),
     Image(Rect, [f32; 2], ImageData, ImageFit),
     Text(Box<SceneTextRun>),
+    Vector(VectorDraw),
 }
 
-#[derive(Default)]
-pub(super) struct Recording(Vec<Draw>);
+pub(crate) struct Recording {
+    commands: Vec<Draw>,
+    scale_factor: f32,
+}
+
+impl Default for Recording {
+    fn default() -> Self {
+        Self {
+            commands: Vec::new(),
+            scale_factor: 1.0,
+        }
+    }
+}
+
+#[inline]
+fn sanitize_scale(scale_factor: f32) -> f32 {
+    if scale_factor.is_finite() && scale_factor > 0.0 {
+        scale_factor
+    } else {
+        1.0
+    }
+}
 
 impl Recording {
-    pub(super) fn painter(&mut self, clip: Rect) -> Painter<'_> {
+    #[cfg(test)]
+    pub(crate) fn painter(&mut self, clip: Rect) -> Painter<'_> {
+        self.painter_with_scale(clip, 1.0)
+    }
+
+    pub(crate) fn painter_with_scale(&mut self, clip: Rect, scale_factor: f32) -> Painter<'_> {
+        let scale = sanitize_scale(scale_factor);
+        self.scale_factor = scale;
         Painter {
             commands: self,
             clip,
+            scale_factor: scale,
         }
     }
 
-    pub(super) fn play(&mut self, scene: &mut Scene) {
-        for command in self.0.drain(..) {
+    #[cfg(test)]
+    pub(crate) fn play(&mut self, scene: &mut Scene) {
+        let scale = sanitize_scale(self.scale_factor);
+        let mut temp_cache: Option<PathRasterCache> = None;
+        for command in self.commands.drain(..) {
             match command {
                 Draw::Shape(shape) => scene.push(shape),
                 Draw::Gradient(rect, radius, gradient) => {
@@ -38,6 +83,52 @@ impl Recording {
                 }
                 Draw::Text(run) => {
                     scene.push_text(*run);
+                }
+                Draw::Vector(vector) => {
+                    let cache = temp_cache.get_or_insert_with(PathRasterCache::new);
+                    if let Some(out) = cache.resolve_or_rasterize(&RasterRequest {
+                        path: &vector.path,
+                        op: vector.op,
+                        color: vector.color,
+                        clip: vector.clip,
+                        scale_factor: scale,
+                    }) {
+                        scene.push_image(out.dest_rect, [0.0; 2], out.image, ImageFit::Fill);
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn play_with_cache(
+        &mut self,
+        scene: &mut Scene,
+        cache: &mut PathRasterCache,
+        scale_factor: f32,
+    ) {
+        let scale = sanitize_scale(scale_factor);
+        for command in self.commands.drain(..) {
+            match command {
+                Draw::Shape(shape) => scene.push(shape),
+                Draw::Gradient(rect, radius, gradient) => {
+                    scene.push_gradient(rect, radius, gradient);
+                }
+                Draw::Image(rect, radius, image, fit) => {
+                    scene.push_image(rect, radius, image, fit);
+                }
+                Draw::Text(run) => {
+                    scene.push_text(*run);
+                }
+                Draw::Vector(vector) => {
+                    if let Some(out) = cache.resolve_or_rasterize(&RasterRequest {
+                        path: &vector.path,
+                        op: vector.op,
+                        color: vector.color,
+                        clip: vector.clip,
+                        scale_factor: scale,
+                    }) {
+                        scene.push_image(out.dest_rect, [0.0; 2], out.image, ImageFit::Fill);
+                    }
                 }
             }
         }
@@ -64,9 +155,15 @@ fn sanitize_radius(radius: [f32; 2]) -> [f32; 2] {
 pub struct Painter<'a> {
     commands: &'a mut Recording,
     clip: Rect,
+    scale_factor: f32,
 }
 
 impl Painter<'_> {
+    /// Physical device pixels per logical window pixel for the target surface.
+    pub const fn scale_factor(&self) -> f32 {
+        self.scale_factor
+    }
+
     /// Fills a rectangle in the current clip.
     pub fn fill_rect(&mut self, rect: Rect, color: Color) {
         self.fill_rounded_rect(rect, [0.; 2], color);
@@ -75,11 +172,13 @@ impl Painter<'_> {
     /// Fills a rounded rectangle in the current clip.
     pub fn fill_rounded_rect(&mut self, rect: Rect, radius: [f32; 2], color: Color) {
         if !self.clip.intersect(rect).is_empty() {
-            self.commands.0.push(Draw::Shape(SceneCommand::FillRect {
-                rect,
-                color,
-                radius: sanitize_radius(radius),
-            }));
+            self.commands
+                .commands
+                .push(Draw::Shape(SceneCommand::FillRect {
+                    rect,
+                    color,
+                    radius: sanitize_radius(radius),
+                }));
         }
     }
 
@@ -91,12 +190,14 @@ impl Painter<'_> {
     /// Strokes the inside edge of a rounded rectangle. Non-positive or non-finite widths draw nothing.
     pub fn stroke_rounded_rect(&mut self, rect: Rect, radius: [f32; 2], width: f32, color: Color) {
         if width.is_finite() && width > 0. && !self.clip.intersect(rect).is_empty() {
-            self.commands.0.push(Draw::Shape(SceneCommand::StrokeRect {
-                rect,
-                color,
-                radius: sanitize_radius(radius),
-                width,
-            }));
+            self.commands
+                .commands
+                .push(Draw::Shape(SceneCommand::StrokeRect {
+                    rect,
+                    color,
+                    radius: sanitize_radius(radius),
+                    width,
+                }));
         }
     }
 
@@ -110,7 +211,7 @@ impl Painter<'_> {
             && !self.clip.intersect(rect).is_empty()
         {
             self.commands
-                .0
+                .commands
                 .push(Draw::Shape(SceneCommand::StrokeEdgesRect {
                     rect,
                     color,
@@ -128,21 +229,23 @@ impl Painter<'_> {
             && shadow.offset.x.is_finite()
             && shadow.offset.y.is_finite()
         {
-            self.commands.0.push(Draw::Shape(SceneCommand::ShadowRect {
-                rect,
-                color: shadow.color,
-                radius: sanitize_radius(radius),
-                offset: shadow.offset,
-                blur: shadow.blur.max(0.),
-                spread: shadow.spread,
-            }));
+            self.commands
+                .commands
+                .push(Draw::Shape(SceneCommand::ShadowRect {
+                    rect,
+                    color: shadow.color,
+                    radius: sanitize_radius(radius),
+                    offset: shadow.offset,
+                    blur: shadow.blur.max(0.),
+                    spread: shadow.spread,
+                }));
         }
     }
 
     /// Fills a rounded rectangle with a linear, radial, or conic gradient.
     pub fn gradient(&mut self, rect: Rect, radius: [f32; 2], gradient: impl Into<Gradient>) {
         if !self.clip.intersect(rect).is_empty() {
-            self.commands.0.push(Draw::Gradient(
+            self.commands.commands.push(Draw::Gradient(
                 rect,
                 sanitize_radius(radius),
                 gradient.into(),
@@ -159,7 +262,7 @@ impl Painter<'_> {
     pub fn image_rounded(&mut self, rect: Rect, radius: [f32; 2], image: ImageData, fit: ImageFit) {
         if !self.clip.intersect(rect).is_empty() {
             self.commands
-                .0
+                .commands
                 .push(Draw::Image(rect, sanitize_radius(radius), image, fit));
         }
     }
@@ -167,8 +270,190 @@ impl Painter<'_> {
     /// Records a logical text run for the host's regular shaping pass.
     pub fn text(&mut self, run: SceneTextRun) {
         if !run.bounds.is_empty() && run.font_size.is_finite() && run.font_size > 0. {
-            self.commands.0.push(Draw::Text(Box::new(run)));
+            self.commands.commands.push(Draw::Text(Box::new(run)));
         }
+    }
+
+    /// Fills `path` using the given winding `rule`. Open subpaths are implicitly closed.
+    pub fn fill_path(&mut self, path: &Path, color: Color, rule: FillRule) {
+        if color.a == 0 || path.is_empty() || self.clip.is_empty() {
+            return;
+        }
+        let Some(raw_bounds) = path.bounds() else {
+            return;
+        };
+        let op = VectorOp::Fill(rule);
+        let Some((expanded, _)) =
+            expand_bounds_for_op(raw_bounds, path.commands(), op, self.scale_factor)
+        else {
+            return;
+        };
+        if self.clip.intersect(expanded).is_empty() {
+            return;
+        }
+        self.commands.commands.push(Draw::Vector(VectorDraw {
+            path: path.clone(),
+            op,
+            color,
+            clip: self.clip,
+        }));
+    }
+
+    /// Strokes `path` with `style` and `color`. Open subpaths remain open unless explicitly closed.
+    /// Non-positive or non-finite stroke widths draw nothing.
+    pub fn stroke_path(&mut self, path: &Path, style: impl Into<StrokeStyle>, color: Color) {
+        if color.a == 0 || path.is_empty() || self.clip.is_empty() {
+            return;
+        }
+        let Some(sanitized) = SanitizedStroke::from_style(style.into()) else {
+            return;
+        };
+        let Some(raw_bounds) = path.bounds() else {
+            return;
+        };
+        let op = VectorOp::Stroke(sanitized);
+        let Some((expanded, _)) =
+            expand_bounds_for_op(raw_bounds, path.commands(), op, self.scale_factor)
+        else {
+            return;
+        };
+        if self.clip.intersect(expanded).is_empty() {
+            return;
+        }
+        self.commands.commands.push(Draw::Vector(VectorDraw {
+            path: path.clone(),
+            op,
+            color,
+            clip: self.clip,
+        }));
+    }
+
+    /// Fills a closed polygon connecting `points` with [`FillRule::NonZero`].
+    /// Polygons with fewer than three vertices or non-finite coordinates draw nothing.
+    pub fn fill_polygon(&mut self, points: &[Point], color: Color) {
+        if points.len() < 3 || color.a == 0 || self.clip.is_empty() {
+            return;
+        }
+        if !points.iter().all(|p| p.x.is_finite() && p.y.is_finite()) {
+            return;
+        }
+        let Some((&first, rest)) = points.split_first() else {
+            return;
+        };
+        let mut builder = Path::builder();
+        builder.move_to(first);
+        for &pt in rest {
+            builder.line_to(pt);
+        }
+        builder.close();
+        let path = builder.build();
+        self.fill_path(&path, color, FillRule::NonZero);
+    }
+
+    /// Strokes an open polyline connecting `points`.
+    /// Polylines with fewer than two vertices, non-finite coordinates, or non-positive stroke width draw nothing.
+    pub fn stroke_polyline(
+        &mut self,
+        points: &[Point],
+        style: impl Into<StrokeStyle>,
+        color: Color,
+    ) {
+        let style = style.into();
+        if points.len() < 2 || color.a == 0 || self.clip.is_empty() {
+            return;
+        }
+        if !style.width.is_finite() || style.width <= 0.0 {
+            return;
+        }
+        if !points.iter().all(|p| p.x.is_finite() && p.y.is_finite()) {
+            return;
+        }
+        let Some((&first, rest)) = points.split_first() else {
+            return;
+        };
+        let mut builder = Path::builder();
+        builder.move_to(first);
+        for &pt in rest {
+            builder.line_to(pt);
+        }
+        let path = builder.build();
+        self.stroke_path(&path, style, color);
+    }
+
+    /// Fills a circle centered at `center` with logical `radius`.
+    /// Non-positive or non-finite radii draw nothing.
+    pub fn fill_circle(&mut self, center: Point, radius: f32, color: Color) {
+        if color.a == 0
+            || self.clip.is_empty()
+            || !center.x.is_finite()
+            || !center.y.is_finite()
+            || !radius.is_finite()
+            || radius <= 0.0
+        {
+            return;
+        }
+        let mut builder = Path::builder();
+        builder.circle(center, radius);
+        let path = builder.build();
+        self.fill_path(&path, color, FillRule::NonZero);
+    }
+
+    /// Strokes a circle centered at `center` with logical `radius` and `style`.
+    /// Non-positive or non-finite radii or stroke widths draw nothing.
+    pub fn stroke_circle(
+        &mut self,
+        center: Point,
+        radius: f32,
+        style: impl Into<StrokeStyle>,
+        color: Color,
+    ) {
+        let style = style.into();
+        if color.a == 0
+            || self.clip.is_empty()
+            || !center.x.is_finite()
+            || !center.y.is_finite()
+            || !radius.is_finite()
+            || radius <= 0.0
+            || !style.width.is_finite()
+            || style.width <= 0.0
+        {
+            return;
+        }
+        let mut builder = Path::builder();
+        builder.circle(center, radius);
+        let path = builder.build();
+        self.stroke_path(&path, style, color);
+    }
+
+    /// Strokes a single line segment from `from` to `to` with `style` and `color`.
+    pub fn draw_line(
+        &mut self,
+        from: Point,
+        to: Point,
+        style: impl Into<StrokeStyle>,
+        color: Color,
+    ) {
+        let style = style.into();
+        if color.a == 0
+            || self.clip.is_empty()
+            || !from.x.is_finite()
+            || !from.y.is_finite()
+            || !to.x.is_finite()
+            || !to.y.is_finite()
+            || !style.width.is_finite()
+            || style.width <= 0.0
+        {
+            return;
+        }
+        let mut builder = Path::builder();
+        builder.move_to(from).line_to(to);
+        let path = builder.build();
+        self.stroke_path(&path, style, color);
+    }
+
+    /// Draws a built-in vector `icon` scaled uniformly into `bounds` with `color`.
+    pub fn draw_icon(&mut self, icon: Icon, bounds: Rect, color: Color) {
+        icon.render(self, bounds, color, None);
     }
 
     /// Executes drawing inside the intersection with the current clip.
@@ -184,16 +469,18 @@ impl Painter<'_> {
         }
         impl Drop for Scope<'_> {
             fn drop(&mut self) {
-                if self.recording.0.len() == self.start + 1 {
-                    self.recording.0.pop();
+                if self.recording.commands.len() == self.start + 1 {
+                    self.recording.commands.pop();
                 } else {
-                    self.recording.0.push(Draw::Shape(SceneCommand::PopClip));
+                    self.recording
+                        .commands
+                        .push(Draw::Shape(SceneCommand::PopClip));
                 }
             }
         }
-        let start = self.commands.0.len();
+        let start = self.commands.commands.len();
         self.commands
-            .0
+            .commands
             .push(Draw::Shape(SceneCommand::PushClip { rect: clip }));
         let scope = Scope {
             recording: self.commands,
@@ -202,6 +489,7 @@ impl Painter<'_> {
         draw(&mut Painter {
             commands: scope.recording,
             clip,
+            scale_factor: self.scale_factor,
         });
     }
 
@@ -228,16 +516,18 @@ impl Painter<'_> {
         }
         impl Drop for Scope<'_> {
             fn drop(&mut self) {
-                if self.recording.0.len() == self.start + 1 {
-                    self.recording.0.pop();
+                if self.recording.commands.len() == self.start + 1 {
+                    self.recording.commands.pop();
                 } else {
-                    self.recording.0.push(Draw::Shape(SceneCommand::PopClip));
+                    self.recording
+                        .commands
+                        .push(Draw::Shape(SceneCommand::PopClip));
                 }
             }
         }
-        let start = self.commands.0.len();
+        let start = self.commands.commands.len();
         self.commands
-            .0
+            .commands
             .push(Draw::Shape(SceneCommand::PushRoundedClip {
                 rect,
                 radii: clamped,
@@ -249,6 +539,7 @@ impl Painter<'_> {
         draw(&mut Painter {
             commands: scope.recording,
             clip,
+            scale_factor: self.scale_factor,
         });
     }
 
@@ -269,16 +560,18 @@ impl Painter<'_> {
         }
         impl Drop for Scope<'_> {
             fn drop(&mut self) {
-                if self.recording.0.len() == self.start + 1 {
-                    self.recording.0.pop();
+                if self.recording.commands.len() == self.start + 1 {
+                    self.recording.commands.pop();
                 } else {
-                    self.recording.0.push(Draw::Shape(SceneCommand::PopOpacity));
+                    self.recording
+                        .commands
+                        .push(Draw::Shape(SceneCommand::PopOpacity));
                 }
             }
         }
-        let start = self.commands.0.len();
+        let start = self.commands.commands.len();
         self.commands
-            .0
+            .commands
             .push(Draw::Shape(SceneCommand::PushOpacity { alpha }));
         let scope = Scope {
             recording: self.commands,
@@ -287,6 +580,7 @@ impl Painter<'_> {
         draw(&mut Painter {
             commands: scope.recording,
             clip: self.clip,
+            scale_factor: self.scale_factor,
         });
     }
 }

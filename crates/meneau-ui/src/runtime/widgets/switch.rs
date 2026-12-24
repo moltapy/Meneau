@@ -23,6 +23,33 @@ use crate::runtime::transaction::UiAction;
 
 type SwitchChangeCallback = Rc<RefCell<dyn FnMut(bool, &mut WindowContext, &mut AppContext)>>;
 
+#[derive(Clone)]
+enum SwitchChangeHandler {
+    Legacy(SwitchChangeCallback),
+    Action(UiAction<bool>),
+}
+
+impl SwitchChangeHandler {
+    fn invoke(
+        &self,
+        checked: bool,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(checked, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&checked, false, control, window, cx);
+            }
+        }
+    }
+}
+
 /// Creates a theme-aware two-state [`Switch`] with `label` and `checked` state.
 pub fn switch(label: impl Into<SharedString>, checked: bool) -> Switch {
     Switch::new(label, checked)
@@ -38,7 +65,7 @@ pub struct Switch {
     disabled: bool,
     focus_id: Option<FocusId>,
     on_toggle: Option<UiAction<()>>,
-    on_change: Option<SwitchChangeCallback>,
+    on_change: Option<SwitchChangeHandler>,
 }
 
 impl Switch {
@@ -91,7 +118,13 @@ impl Switch {
         mut self,
         handler: impl FnMut(bool, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_change = Some(SwitchChangeHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked with the toggled value (`!checked`).
+    pub fn on_change_action(mut self, action: UiAction<bool>) -> Self {
+        self.on_change = Some(SwitchChangeHandler::Action(action));
         self
     }
 
@@ -182,12 +215,10 @@ impl Switch {
                         return;
                     }
                     if let Some(action) = click_action.as_ref() {
-                        let _ = action.dispatch(&(), window, cx);
+                        action.dispatch_widget(&(), false, Some(control), window, cx);
                     }
-                    if let Some(cb) = click_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(next_checked, window, cx);
+                    if let Some(cb) = click_cb.as_ref() {
+                        cb.invoke(next_checked, Some(control), window, cx);
                     }
                     control.stop_propagation();
                 })
@@ -197,12 +228,10 @@ impl Switch {
                     }
                     if matches!(ev.key, InputKey::Space | InputKey::Enter) {
                         if let Some(action) = key_action.as_ref() {
-                            let _ = action.dispatch(&(), window, cx);
+                            action.dispatch_widget(&(), false, Some(control), window, cx);
                         }
-                        if let Some(cb) = key_cb.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(next_checked, window, cx);
+                        if let Some(cb) = key_cb.as_ref() {
+                            cb.invoke(next_checked, Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();

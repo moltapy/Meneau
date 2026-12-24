@@ -16,6 +16,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [objc2](https://docs.rs/crate/objc2/0.5.3) | `0.5.3` | `MIT` |
 | [objc2-app-kit](https://docs.rs/crate/objc2-app-kit/0.2.2) | `0.2.2` | `MIT` |
 | [objc2-foundation](https://docs.rs/crate/objc2-foundation/0.2.2) | `0.2.2` | `MIT` |
+| [ordered-float](https://docs.rs/crate/ordered-float/5.4.0) | `5.4.0` | `MIT` |
 | [png](https://docs.rs/crate/png/0.18.1) | `0.18.1` | `MIT OR Apache-2.0` |
 | [pollster](https://docs.rs/crate/pollster/1.0.3) | `1.0.3` | `MIT OR Apache-2.0` |
 | [raw-window-handle](https://docs.rs/crate/raw-window-handle/0.6.2) | `0.6.2` | `MIT OR Apache-2.0 OR Zlib` |
@@ -32,6 +33,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [wgpu](https://docs.rs/crate/wgpu/30.0.2) | `30.0.2` | `MIT OR Apache-2.0` |
 | [windows-sys](https://docs.rs/crate/windows-sys/0.61.2) | `0.61.2` | `MIT OR Apache-2.0` |
 | [winit](https://docs.rs/crate/winit/0.30.13) | `0.30.13` | `Apache-2.0` |
+| [zeno](https://docs.rs/crate/zeno/0.3.3) | `0.3.3` | `Apache-2.0 OR MIT` |
 
 ## Architectural influences
 

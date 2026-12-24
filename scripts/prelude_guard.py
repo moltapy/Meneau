@@ -130,6 +130,32 @@ def verify(source, groups):
     return len(actual)
 
 
+def verify_subset(baseline_groups, current_groups):
+    """Ensure a newer workspace prelude preserves every published prelude export and its feature gate."""
+    baseline, current = {}, {}
+    for group in baseline_groups:
+        for name in group["names"]:
+            record(baseline, name, group["source"], group["feature"])
+    for group in current_groups:
+        for name in group["names"]:
+            record(current, name, group["source"], group["feature"])
+    removed_or_changed = {
+        name: (spec, current.get(name))
+        for name, spec in baseline.items()
+        if current.get(name) != spec
+    }
+    if removed_or_changed:
+        raise ValueError(f"published prelude compatibility broken: {removed_or_changed}")
+
+
 if __name__ == "__main__":
-    count = verify(FACADE.read_text(encoding="utf-8"), json.loads(ALLOWLIST.read_text(encoding="utf-8")))
+    from workspace_common import public_version, workspace_version
+    current_groups = json.loads(ALLOWLIST.read_text(encoding="utf-8"))
+    count = verify(FACADE.read_text(encoding="utf-8"), current_groups)
+    pub_ver, ws_ver = public_version(), workspace_version()
+    if pub_ver != ws_ver:
+        pub_path = ROOT / "docs/baselines" / pub_ver / "prelude_allowlist.json"
+        if not pub_path.is_file():
+            raise ValueError(f"missing public prelude baseline {pub_path}")
+        verify_subset(json.loads(pub_path.read_text(encoding="utf-8")), current_groups)
     print(f"{count} explicit prelude exports, {len(CANONICAL)} canonical runtime names")

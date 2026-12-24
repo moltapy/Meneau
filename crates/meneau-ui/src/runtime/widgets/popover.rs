@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use meneau_core::{
-    BoxShadow, Color, Element, InputKey, Insets, LayoutNode, Pixels, Point, PointerButton,
-    PopupPlacement, Position, Rect, Scene, Size, place_popup, px,
+    BoxShadow, Color, Element, Gradient, InputKey, Insets, LayoutNode, Pixels, Point,
+    PointerButton, PopupPlacement, Position, Rect, Scene, Size, place_popup, px,
 };
 
 use crate::runtime::element::{
@@ -20,8 +20,35 @@ use crate::runtime::element::{
     WindowContext, div, offset_layout_node,
 };
 use crate::runtime::store::AppContext;
+use crate::runtime::transaction::UiAction;
 
 type CloseCallback = Rc<RefCell<dyn FnMut(&mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum PopoverCloseHandler {
+    Legacy(CloseCallback),
+    Action(UiAction<()>),
+}
+
+impl PopoverCloseHandler {
+    fn invoke(
+        &self,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&(), false, control, window, cx);
+            }
+        }
+    }
+}
 
 /// Creates an inline-triggered floating [`Popover`].
 ///
@@ -50,7 +77,9 @@ pub struct Popover {
     dismiss_on_escape: bool,
     backdrop_exclude: Option<Rc<Cell<Rect>>>,
     focus_id: Option<FocusId>,
-    on_close: Option<CloseCallback>,
+    panel_bg_gradient: Option<Gradient>,
+    panel_shadows: Option<Vec<BoxShadow>>,
+    on_close: Option<PopoverCloseHandler>,
 }
 
 impl Popover {
@@ -78,6 +107,8 @@ impl Popover {
             dismiss_on_escape: true,
             backdrop_exclude: None,
             focus_id: None,
+            panel_bg_gradient: None,
+            panel_shadows: None,
             on_close: None,
         }
     }
@@ -100,6 +131,8 @@ impl Popover {
             dismiss_on_escape: true,
             backdrop_exclude: None,
             focus_id: None,
+            panel_bg_gradient: None,
+            panel_shadows: None,
             on_close: None,
         }
     }
@@ -170,12 +203,30 @@ impl Popover {
         self
     }
 
+    /// Overrides the popover card panel background with a [`Gradient`].
+    pub fn panel_bg_gradient(mut self, gradient: impl Into<Gradient>) -> Self {
+        self.panel_bg_gradient = Some(gradient.into());
+        self
+    }
+
+    /// Overrides the popover card panel drop-shadow stack.
+    pub fn panel_shadows(mut self, shadows: impl IntoIterator<Item = BoxShadow>) -> Self {
+        self.panel_shadows = Some(shadows.into_iter().collect());
+        self
+    }
+
     /// Registers a dismissal callback invoked on outside click or `Escape`.
     pub fn on_close(
         mut self,
         handler: impl FnMut(&mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_close = Some(Rc::new(RefCell::new(handler)));
+        self.on_close = Some(PopoverCloseHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked on outside click or `Escape`.
+    pub fn on_close_action(mut self, action: UiAction<()>) -> Self {
+        self.on_close = Some(PopoverCloseHandler::Action(action));
         self
     }
 
@@ -202,6 +253,12 @@ impl Popover {
                 ))
         };
 
+        if let Some(ref gradient) = self.panel_bg_gradient {
+            surface = surface.bg_gradient(gradient.clone());
+        }
+        if let Some(ref shadows) = self.panel_shadows {
+            surface = surface.shadows(shadows.iter().copied());
+        }
         if let Some(key) = self.key.clone() {
             surface = surface.key(key);
         }
@@ -212,10 +269,8 @@ impl Popover {
             })
             .on_raw_key_down(move |ev: &KeyDownEvent, control, window, cx| {
                 if dismiss_esc && ev.key == InputKey::Escape {
-                    if let Some(cb) = esc_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(window, cx);
+                    if let Some(cb) = esc_cb.as_ref() {
+                        cb.invoke(Some(control), window, cx);
                     }
                     control.stop_propagation();
                     control.prevent_default();
@@ -403,9 +458,8 @@ impl UiElement for Popover {
                                 move |ev: &MouseDownEvent, control, window, cx| {
                                     if ev.button == PointerButton::Left
                                         && let Some(cb) = strip_close.as_ref()
-                                        && let Ok(mut f) = cb.try_borrow_mut()
                                     {
-                                        f(window, cx);
+                                        cb.invoke(Some(control), window, cx);
                                     }
                                     control.stop_propagation();
                                 },

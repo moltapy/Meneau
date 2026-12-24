@@ -26,6 +26,8 @@ fn assert_error<T: Error + Send + Sync + 'static>() {}
 #[test]
 fn every_error_type_is_a_standard_error() {
     assert_error::<meneau::ActionError>();
+    assert_error::<meneau::DesktopError>();
+    assert_error::<meneau::PathError>();
     assert_error::<meneau::SurfaceError>();
     assert_error::<ConfigError>();
     assert_error::<ImageError>();

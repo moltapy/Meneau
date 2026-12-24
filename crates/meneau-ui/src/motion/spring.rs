@@ -74,6 +74,16 @@ impl Spring {
         }
     }
 
+    /// Sets the initial velocity in value units per second.
+    ///
+    /// Non-finite values are ignored.
+    pub fn with_velocity(mut self, velocity: f32) -> Self {
+        if velocity.is_finite() {
+            self.velocity = velocity;
+        }
+        self
+    }
+
     /// Sets the spring stiffness.
     ///
     /// Non-finite or non-positive values are ignored.

@@ -120,20 +120,32 @@ impl WindowContext {
 
     #[doc(hidden)]
     pub fn acknowledge_frame(&mut self, cx: &mut AppContext, token: FrameToken) {
-        if let Some(state) = cx.windows.get_mut(&token.window)
+        let matched = if let Some(state) = cx.windows.get_mut(&token.window)
             && self.lease.as_ref().is_some_and(|l| l.key == token.window)
             && state.in_flight.as_ref().is_some_and(|(t, _)| *t == token)
         {
             state.in_flight = None;
+            true
+        } else {
+            false
+        };
+        if matched {
+            self.transitions_mut().acknowledge(token, cx);
         }
     }
     #[doc(hidden)]
     pub fn retry_frame(&mut self, cx: &mut AppContext, token: FrameToken) {
-        if let Some(state) = cx.windows.get_mut(&token.window)
+        let matched = if let Some(state) = cx.windows.get_mut(&token.window)
             && self.lease.as_ref().is_some_and(|l| l.key == token.window)
             && state.in_flight.as_ref().is_some_and(|(t, _)| *t == token)
         {
             state.retry();
+            true
+        } else {
+            false
+        };
+        if matched {
+            self.transitions_mut().retry(token);
         }
     }
     #[doc(hidden)]
@@ -259,7 +271,7 @@ impl WindowContext {
                         hover: self.hovered_chain.clone(),
                     });
                     cx.finish_build(key);
-                    self.commit_extension_frame(cx);
+                    self.commit_extension_frame(token, cx);
                     (snapshot, None)
                 } else {
                     report.fallback = Some(FallbackReason::DeferredOverflow);

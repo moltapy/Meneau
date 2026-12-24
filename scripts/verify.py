@@ -15,12 +15,23 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 
 from layer_guard import verify as verify_layers
-from workspace_common import CRATES, RELEASE_ORDER, dependency_table, production_fingerprint, require
+from workspace_common import (
+    CRATES,
+    RELEASE_ORDER,
+    dependency_table,
+    production_fingerprint,
+    public_version,
+    require,
+    validate_public_release,
+    workspace_version,
+)
 
 
-VERSION = "0.3.0"
-SIGNOFF = Path(f"docs/verification/{VERSION}-gate-signoff.md")
-MATRIX = Path(f"docs/verification/{VERSION}-matrix.md")
+WORKSPACE_VERSION = workspace_version()
+PUBLIC_VERSION = public_version()
+VERSION = WORKSPACE_VERSION
+SIGNOFF = Path(f"docs/verification/{WORKSPACE_VERSION}-gate-signoff.md")
+MATRIX = Path(f"docs/verification/{WORKSPACE_VERSION}-matrix.md")
 TARGETS = ("Windows x64", "Windows ARM64", "macOS", "Linux X11", "Linux Wayland", "Linux ARM64")
 GATE_STATES = {"PENDING", "PASS", "FAIL", "BLOCKED", "UNVERIFIED", "DEFERRED"}
 WIN_CHECKS = {
@@ -31,6 +42,14 @@ TIER2_EXPERIMENTAL_PLATFORMS = {"Linux X11", "Linux Wayland"}
 FIELDS = set(
     "platform architecture check os_build backend adapter driver device_type dpi input_method "
     "assistive_technology candidate_identity timestamp_utc command result evidence_digest limitations".split()
+)
+STALE_API = re.compile(
+    r"\b(RenderView|Executor|TestApp|ViewContext|pilot)\b|Application::run\b|"
+    r"Application::new\(\)\.run\("
+)
+PUBLIC_PORTAL_CONFLICT = re.compile(
+    r"NO-GO|Gate [A-G] (?:PENDING|DEFERRED|FAIL|BLOCKED)|unreleased candidate|未发布候选版",
+    re.I,
 )
 
 
@@ -105,7 +124,7 @@ def licenses(metadata):
     require({packages[i]["name"] for i in workspace} == set(CRATES), "workspace membership")
     for identifier in workspace:
         p = packages[identifier]
-        require(p["version"] == VERSION and p["rust_version"] == "1.89", "version or MSRV drift")
+        require(p["version"] == WORKSPACE_VERSION and p["rust_version"] == "1.89", "version or MSRV drift")
         assert p["license"] == "MIT OR Apache-2.0"
         assert p["metadata"]["docs"]["rs"]["all-features"]
     print(f"{len(workspace)} workspace packages, {len(direct)} production dependencies")
@@ -113,12 +132,21 @@ def licenses(metadata):
 
 def workspace_dependencies():
     """Verify every workspace crate declares explicit registry versions for internal deps."""
-    workspace = tomllib.loads(read("Cargo.toml"))["workspace"]["dependencies"]
+    root_manifest = tomllib.loads(read("Cargo.toml"))
+    pkg_meta = root_manifest.get("workspace", {}).get("package", {})
+    require(pkg_meta.get("version") == WORKSPACE_VERSION and pkg_meta.get("rust-version") == "1.89",
+            "workspace Cargo.toml version or rust-version drift")
+    workspace = root_manifest["workspace"]["dependencies"]
     for name in CRATES:
         manifest = tomllib.loads(read(f"crates/{name}/Cargo.toml"))
+        pkg_version = manifest.get("package", {}).get("version")
+        if isinstance(pkg_version, dict):
+            require(pkg_version.get("workspace") is True, f"{name}: invalid version inheritance")
+        else:
+            require(pkg_version == WORKSPACE_VERSION, f"{name}: package version drift")
         for version, package, *_ in dependency_table(manifest, workspace).values():
             if package in CRATES:
-                require(version == VERSION, f"{name}: registry version drift for {package}")
+                require(version == WORKSPACE_VERSION, f"{name}: registry version drift for {package}")
 
 
 def record(path, label):
@@ -127,19 +155,21 @@ def record(path, label):
     return json.loads(blocks[0])
 
 
-def release_claims(source, path):
-    require(VERSION in source and "NO-GO" in source, f"{path}: missing {VERSION} or NO-GO status")
+def release_claims(source, path, version=None):
+    expected_version = WORKSPACE_VERSION if version is None else version
+    require(expected_version in source and "NO-GO" in source,
+            f"{path}: missing {expected_version} or NO-GO status")
     require(not re.search(r"(?:public release|公开发布)\s*[:=-]?\s*(?:GO\b|已授权|获准)", source, re.I),
             f"{path}: contradictory release claim")
 
 
 def signoff():
     source = read(SIGNOFF)
-    release_claims(source, SIGNOFF)
+    release_claims(source, SIGNOFF, version=WORKSPACE_VERSION)
     data = record(SIGNOFF, "signoff")
     table = re.findall(r"(?m)^\| ([A-G]) \| ([A-Z_-]+) \|", source)
     require(len(table) == 7 and dict(table) == data["gates"], "gate table drift")
-    expected = dict(schema_version=1, version=VERSION, production_fingerprint=None,
+    expected = dict(schema_version=1, version=WORKSPACE_VERSION, production_fingerprint=None,
                     release_status="NO-GO", release_authorized=False)
     for key, value in expected.items():
         require(key in data and type(data[key]) is type(value) and data[key] == value, f"invalid {key}")
@@ -251,7 +281,7 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
                 require(valid_px(expected_px) and valid_px(actual_px) and actual_px == expected_px,
                         f"DX12 evidence output pixel mismatch or invalid RGBA array for {row_id}")
         elif evidence_dir is not None:
-            # In candidate mode, verify local verification log files whenever present on disk.
+            # In development mode, verify local verification log files whenever present on disk.
             log_map = {("Windows", "x64", "DX12 readback"): Path(evidence_dir) / "dx12.log",
                        ("Windows", "x64", "CPU"): Path(evidence_dir) / "cpu.log"}
             log_path = log_map.get(key)
@@ -262,8 +292,8 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
     require(seen == expected, f"missing matrix checks {expected - seen}")
 
 
-def platform_claims(source, path):
-    release_claims(source, path)
+def platform_claims(source, path, version=None):
+    release_claims(source, path, version=version)
     text = " ".join(source.split())
     require(any("EXPERIMENTAL" in sentence and all(name in sentence for name in TARGETS)
                 for sentence in re.split(r"[.。]", text)), f"{path}: unverified platform claims")
@@ -273,20 +303,39 @@ def platform_claims(source, path):
 
 
 def matrix():
-    platform_claims(read(MATRIX), MATRIX)
+    platform_claims(read(MATRIX), MATRIX, version=WORKSPACE_VERSION)
     rows = record(MATRIX, "matrix")
     validate_matrix(rows)
     return rows
 
 
-def portal(path):
+def registry_dependencies(path, expected, version=None):
+    target_version = PUBLIC_VERSION if version is None else version
+    names = set()
+    for block in re.findall(r"```toml\n(.*?)```", read(path), re.S):
+        for name, dep in tomllib.loads(block).get("dependencies", {}).items():
+            spec = {"version": dep} if isinstance(dep, str) else dep
+            package = spec.get("package", name)
+            if package in CRATES:
+                require(spec.get("version") == target_version and
+                        not {"path", "git", "registry", "workspace"} & spec.keys(),
+                        f"{path}: {package} must use crates.io {target_version}")
+                names.add(package)
+    require(expected in names, f"{path}: missing registry example for {expected}")
+
+
+def portal(path, expected_version=None):
+    target_version = PUBLIC_VERSION if expected_version is None else expected_version
     source = read(path)
-    platform_claims(source, path)
-    candidate = "未发布候选版" if "zh-CN" in str(path) else "unreleased candidate"
-    for token in (f"{VERSION} {candidate}", "1.89", 'path = "../Meneau/crates/meneau"', "run_view", "ui.action",
+    require(not PUBLIC_PORTAL_CONFLICT.search(source), f"{path}: conflicting status")
+    require("../Meneau/crates/" not in source, f"{path}: local consumer path")
+    for token in (f"v{target_version}", "1.89", "EXPERIMENTAL", *TARGETS, "run_view", "ui.action",
                   "Signal", "Memo", "FrameReport", "TestSession", "EditRequest", "10,000", "100,000",
                   "F12", "HTML", "devtools", "automation", "asset-reload", "ui-testing"):
         require(token in source, f"{path}: missing {token}")
+    require(not re.search(r"Linux (?:X11|Wayland)[^.\n。]*(?:VERIFIED-HARDWARE|fully supported|正式支持)",
+                          source, re.I), f"{path}: unverified Linux hardware claim")
+    registry_dependencies(path, "meneau", version=target_version)
     for name in CRATES:
         manifest = tomllib.loads(read(f"crates/{name}/Cargo.toml"))
         features = manifest["features"]
@@ -298,54 +347,93 @@ def portal(path):
 
 def documentation_mode():
     # CI must still run the full release checks if the signoff claims authority.
-    return "release" if record(SIGNOFF, "signoff").get("release_authorized") is True else "candidate"
+    data = record(SIGNOFF, "signoff")
+    require(data.get("version") == WORKSPACE_VERSION, "signoff version drift")
+    if data.get("release_authorized") is True:
+        require(data.get("release_status") == "GO", "authorized signoff must have release_status GO")
+        return "release"
+    require(data.get("release_authorized") is False, "invalid release authorization")
+    require(data.get("release_status") == "NO-GO", "unauthorized signoff must have release_status NO-GO")
+    return "development"
 
 
-def documentation():
-    data, rows = signoff(), matrix()
+def verify_workspace_contract():
     workspace_dependencies()
-    platform_claims(read("docs/verification.md"), "docs/verification.md")
-    portal("README.md")
-    portal("README.zh-CN.md")
-    citation = read("CITATION.cff")
-    require(re.search(r"(?m)^version: 0\.3\.0$", citation) and "date-released:" not in citation,
-            "citation must match the unreleased candidate")
-    require("## 0.3.0 candidate (unreleased)" in read("CHANGELOG.md"), "changelog status")
     require("Historical guide" in read("docs/migration-0.2.md"), "historical guide missing scope")
     for path in ["README.md", "README.zh-CN.md", "docs/README.md", "docs/architecture.md",
                  "docs/getting-started.md", "docs/comparison.md", "docs/roadmap.md",
                  "docs/RELEASING.md", "SECURITY.md", "CONTRIBUTING.md", "CONTRIBUTING.zh-CN.md"]:
         source = read(path)
-        require(VERSION in source, f"{path}: candidate version missing")
-        require(not re.search(r"\b(RenderView|Executor|TestApp|ViewContext|pilot)\b|Application::run\b|"
-                              r"Application::new\(\)\.run\(",
-                              source), f"{path}: stale API")
-    for name in CRATES:
-        source = read(f"crates/{name}/README.md")
-        require("0.3.0 unreleased candidate" in source and "1.89" in source, f"{name}: stale README")
-        deps = tomllib.loads(re.search(r"```toml\n(.*?)```", source, re.S)[1])["dependencies"]
-        require(set(deps) == {name} and deps[name]["path"] == f"../Meneau/crates/{name}", f"{name}: path")
-        for feature in tomllib.loads(read(f"crates/{name}/Cargo.toml"))["features"]:
-            require(feature == "default" or f"`{feature}`" in source, f"{name}: missing {feature}")
-    release_claims(read("docs/RELEASING.md"), "docs/RELEASING.md")
-    release_claims(read("CHANGELOG.md").split("## [0.2.0]")[0], "CHANGELOG.md")
+        require(PUBLIC_VERSION in source or WORKSPACE_VERSION in source,
+                f"{path}: neither public nor workspace version mentioned")
+        require(not STALE_API.search(source), f"{path}: stale API")
     order = re.findall(r"(?m)^\d+\. `(meneau(?:-\w+)?)`$", read("docs/RELEASING.md"))
     require(order == RELEASE_ORDER, "release order")
-    print(f"{len(rows)} platform checks, release status {data['release_status']}")
 
 
-def registry_dependencies(path, expected):
-    names = set()
-    for block in re.findall(r"```toml\n(.*?)```", read(path), re.S):
-        for name, dep in tomllib.loads(block).get("dependencies", {}).items():
-            spec = {"version": dep} if isinstance(dep, str) else dep
-            package = spec.get("package", name)
-            if package in CRATES:
-                require(spec.get("version") == VERSION and
-                        not {"path", "git", "registry", "workspace"} & spec.keys(),
-                        f"{path}: {package} must use crates.io {VERSION}")
-                names.add(package)
-    require(expected in names, f"{path}: missing registry example for {expected}")
+def verify_public_portal():
+    pub = validate_public_release(json.loads(read("scripts/public_release.json")))
+    pub_ver = pub["version"]
+    require(pub["rust_version"] == "1.89", "public_release.json rust_version drift")
+    portal_paths = [
+        "README.md",
+        "README.zh-CN.md",
+        "docs/getting-started.md",
+        "CITATION.cff",
+        "site/index.html",
+        "site/app.js",
+        *(f"crates/{name}/README.md" for name in CRATES),
+    ]
+    for path in portal_paths:
+        text = read(path)
+        require(not PUBLIC_PORTAL_CONFLICT.search(text), f"{path}: conflicting candidate/NO-GO status")
+        require("../Meneau/crates/" not in text, f"{path}: local consumer path")
+        if WORKSPACE_VERSION != pub_ver:
+            require(WORKSPACE_VERSION not in text,
+                    f"{path}: unreleased workspace version {WORKSPACE_VERSION} leaked into public portal")
+    portal("README.md", expected_version=pub_ver)
+    portal("README.zh-CN.md", expected_version=pub_ver)
+    registry_dependencies("docs/getting-started.md", "meneau", version=pub_ver)
+    citation = read("CITATION.cff")
+    require(re.search(rf"(?m)^version:\s*{re.escape(pub_ver)}$", citation),
+            f"CITATION.cff must match public release version {pub_ver}")
+    require(re.search(rf'(?m)^date-released:\s*"{re.escape(pub["date_released"])}"$', citation),
+            f"CITATION.cff must preserve public release date {pub['date_released']}")
+    for site_path, snippet_token in (
+        ("site/index.html", f'meneau = "{pub_ver}"'),
+        ("site/app.js", f'meneau = \\"{pub_ver}\\"'),
+    ):
+        site_text = read(site_path)
+        for token in (f"Meneau {pub_ver}", pub["tag"], snippet_token):
+            require(token in site_text, f"{site_path}: missing public portal token {token}")
+    for name in CRATES:
+        crate_readme_path = f"crates/{name}/README.md"
+        source = read(crate_readme_path)
+        require(f"**{pub_ver}**" in source and "1.89" in source, f"{name}: stale README")
+        registry_dependencies(crate_readme_path, name, version=pub_ver)
+        for feature in tomllib.loads(read(f"crates/{name}/Cargo.toml"))["features"]:
+            require(feature == "default" or f"`{feature}`" in source, f"{name}: missing {feature}")
+    return pub
+
+
+def verify_development_records(pub=None):
+    data, rows = signoff(), matrix()
+    if pub is None:
+        pub = validate_public_release(json.loads(read("scripts/public_release.json")))
+    changelog = read("CHANGELOG.md")
+    require(re.search(rf"(?m)^## \[{re.escape(WORKSPACE_VERSION)}\] - Unreleased$", changelog),
+            f"CHANGELOG.md: missing ## [{WORKSPACE_VERSION}] - Unreleased")
+    require(re.search(rf"(?m)^## \[{re.escape(pub['version'])}\] - {re.escape(pub['date_released'])}$", changelog),
+            f"CHANGELOG.md: missing historical public release ## [{pub['version']}] - {pub['date_released']}")
+    return data, rows
+
+
+def documentation():
+    verify_workspace_contract()
+    pub = verify_public_portal()
+    data, rows = verify_development_records(pub)
+    print(f"{len(rows)} platform checks, workspace {WORKSPACE_VERSION} ({data['release_status']}), "
+          f"public portal {pub['version']}")
 
 
 def release_authority(source, data):
@@ -360,7 +448,7 @@ def release_authority(source, data):
 def release_documentation(evidence_dir=None, expected_sha=None):
     data = record(SIGNOFF, "signoff")
     release_authority(read(SIGNOFF), data)
-    require(data.get("schema_version") == 1 and data.get("version") == VERSION, "wrong release record")
+    require(data.get("schema_version") == 1 and data.get("version") == WORKSPACE_VERSION, "wrong release record")
     # Tracked signoff binds the immutable production_fingerprint (never a self-referential commit SHA).
     require(data.get("production_fingerprint") == production_fingerprint(),
             "release signoff production_fingerprint drift")
@@ -374,13 +462,16 @@ def release_documentation(evidence_dir=None, expected_sha=None):
                  "README.md", "README.zh-CN.md", "docs/getting-started.md", "site/index.html",
                  "site/app.js", "CHANGELOG.md", *(f"crates/{name}/README.md" for name in CRATES)]:
         text = read(path).partition("## [0.2.0]")[0]
-        require(not re.search(r"NO-GO|Gate [A-G] (?:PENDING|DEFERRED|FAIL|BLOCKED)|"
-                              r"unreleased candidate|未发布候选版", text, re.I), f"{path}: conflicting status")
+        require(not PUBLIC_PORTAL_CONFLICT.search(text), f"{path}: conflicting status")
+        require("Unreleased" not in text, f"{path}: Unreleased marker forbidden in release mode")
         require("../Meneau/crates/" not in text, f"{path}: local consumer path")
+    changelog = read("CHANGELOG.md").partition("## [0.2.0]")[0]
+    require(re.search(rf"(?m)^## \[{re.escape(WORKSPACE_VERSION)}\] - \d{{4}}-\d{{2}}-\d{{2}}$", changelog),
+            f"CHANGELOG.md: missing dated release entry for {WORKSPACE_VERSION}")
     for path in ["README.md", "README.zh-CN.md", "docs/getting-started.md"]:
-        registry_dependencies(path, "meneau")
+        registry_dependencies(path, "meneau", version=WORKSPACE_VERSION)
     for name in CRATES:
-        registry_dependencies(f"crates/{name}/README.md", name)
+        registry_dependencies(f"crates/{name}/README.md", name, version=WORKSPACE_VERSION)
     rows = record(MATRIX, "matrix")
     validate_matrix(rows, evidence_dir=evidence_dir, require_evidence_files=True)
     require(all(
@@ -421,7 +512,7 @@ def package_revision(archive, entry, name):
 
 def published_revision(name):
     # Never extract registry files to disk. Cargo records the source commit in each package.
-    key = f"{name}-{VERSION}"
+    key = f"{name}-{WORKSPACE_VERSION}"
     with urlopen(f"https://static.crates.io/crates/{name}/{key}.crate", timeout=30) as response, \
             tarfile.open(fileobj=response, mode="r|gz") as archive:
         revision = None
@@ -435,7 +526,7 @@ def published_revision(name):
 
 def release_identity(crate, manifest, sha):
     require(re.fullmatch("[0-9a-f]{40}", sha) and
-            manifest == {f"{name}@{VERSION}": sha for name in CRATES}, "nine-package SHA drift")
+            manifest == {f"{name}@{WORKSPACE_VERSION}": sha for name in CRATES}, "nine-package SHA drift")
     for name in RELEASE_ORDER[:RELEASE_ORDER.index(crate)]:
         require(published_revision(name) == sha, f"{name}: registry SHA drift")
 
@@ -450,7 +541,7 @@ def verify_crate_packages(package_dir: Path, expected_sha: str | None = None, cr
     seen_shas = set()
     checked = 0
     for name in targets:
-        key = f"{name}-{VERSION}"
+        key = f"{name}-{WORKSPACE_VERSION}"
         archive_path = Path(package_dir) / f"{key}.crate"
         require(archive_path.is_file(), f"missing package archive {archive_path}")
         with tarfile.open(archive_path, mode="r:gz") as archive:
@@ -461,7 +552,7 @@ def verify_crate_packages(package_dir: Path, expected_sha: str | None = None, cr
                         f"{name}: missing or empty packaged file {required}")
             manifest = tomllib.loads(archive.extractfile(members[f"{key}/Cargo.toml"]).read().decode("utf-8"))
             require(manifest.get("package", {}).get("name") == name
-                    and manifest.get("package", {}).get("version") == VERSION,
+                    and manifest.get("package", {}).get("version") == WORKSPACE_VERSION,
                     f"{name}: packaged Cargo.toml version/name drift")
             vcs = members.get(f"{key}/.cargo_vcs_info.json")
             sha1 = package_revision(archive, vcs, name)
@@ -473,7 +564,7 @@ def verify_crate_packages(package_dir: Path, expected_sha: str | None = None, cr
     print(f"Verified {checked} packaged .crate archives in {package_dir}")
 
 
-def examples(mode="candidate"):
+def examples(mode="development"):
     # Each package sees only its advertised direct dependencies and features.
     base = Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "doc-consumers"
     base.mkdir(parents=True, exist_ok=True)
@@ -495,8 +586,9 @@ def readme_examples(folder, mode):
         flags = deps[name]
         if isinstance(flags, str):
             flags = {"version": flags}
-        dependency = (f'path = {json.dumps(Path("crates", name).resolve().as_posix())}' if mode == "candidate"
-                      else f'version = "{VERSION}"')
+        dependency = (f'path = {json.dumps(Path("crates", name).resolve().as_posix())}'
+                      if mode in ("development", "candidate")
+                      else f'version = "{WORKSPACE_VERSION}"')
         manifest = folder / name / "Cargo.toml"
         src = manifest.parent / "src/bin"
         src.mkdir(parents=True, exist_ok=True)
@@ -528,10 +620,18 @@ path = "src/bin/snippet.rs"
     print("9 README consumers and two additional desktop programs compiled")
 
 
+def resolve_mode(raw_mode: str | None) -> str:
+    if raw_mode is None:
+        return documentation_mode()
+    if raw_mode == "candidate":
+        return "development"
+    return raw_mode
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--examples", action="store_true", help="also compile standalone consumers")
-    parser.add_argument("--mode", choices=("candidate", "release"), default="candidate")
+    parser.add_argument("--mode", choices=("development", "candidate", "release"), default=None)
     parser.add_argument("--publish-crate", choices=CRATES, help="verify protected manifest and predecessors")
     parser.add_argument("--check-packages", type=Path, help="verify packaged .crate archives in directory")
     parser.add_argument("--crate", choices=CRATES, help="single crate to verify with --check-packages")
@@ -544,7 +644,8 @@ if __name__ == "__main__":
         verify_crate_packages(args.check_packages, expected_sha=sha,
                               crates=[args.crate] if args.crate else None)
         sys.exit(0)
-    if args.mode == "release":
+    mode = resolve_mode(args.mode)
+    if mode == "release":
         release_documentation(evidence_dir=args.evidence_dir, expected_sha=args.expected_sha)
         if args.publish_crate:
             head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -562,4 +663,4 @@ if __name__ == "__main__":
     subprocess.run([sys.executable, "scripts/build_docs.py", "--check"], check=True)
     subprocess.run([sys.executable, "scripts/docs_guard.py"], check=True)
     if args.examples:
-        examples(args.mode)
+        examples(mode)

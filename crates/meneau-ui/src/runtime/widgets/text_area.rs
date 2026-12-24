@@ -32,14 +32,15 @@ use std::time::Instant;
 use meneau_core::{Color, Pixels, Rect, TextStyleSpan};
 use meneau_text::{TextEdit, TextSelection};
 
-use crate::runtime::element::{FocusId, KeyDownEvent, WindowContext};
+use crate::runtime::element::{EventControl, FocusId, KeyDownEvent, WindowContext};
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, SharedString, Signal,
 };
+use crate::runtime::transaction::UiAction;
 
 pub use controlled::{
-    ControlledTextArea, DocumentKey, EditIntent, EditOutcome, EditRejection, EditRequest,
-    EditTicket, PendingEdit, ViewKey,
+    BoundControlledTextArea, ControlledTextArea, DocumentKey, EditIntent, EditOutcome,
+    EditRejection, EditRequest, EditTicket, PendingEdit, ViewKey,
 };
 pub use projection::{ProjectionError, ProjectionSpec, TextSnapshot};
 pub use render::{TextAreaLayoutState, TextAreaPrepaintState};
@@ -105,6 +106,45 @@ pub struct TextAreaDiagnostic {
     pub color: Color,
 }
 
+/// 1-based logical line and column hit inside a [`TextArea`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TextAreaHit {
+    /// 1-based logical line index.
+    pub line: usize,
+    /// 1-based character column index.
+    pub column: usize,
+}
+
+impl TextAreaHit {
+    /// Creates a 1-based [`TextAreaHit`].
+    #[must_use]
+    pub const fn new(line: usize, column: usize) -> Self {
+        Self { line, column }
+    }
+}
+
+/// Pointer hover state over a [`TextArea`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TextAreaHover {
+    /// 1-based logical line and column under the pointer, or `None` over gutter/empty space.
+    pub hit: Option<TextAreaHit>,
+    /// Whether the primary command modifier (`Ctrl` or `Cmd`) is held.
+    pub primary_modifier: bool,
+}
+
+impl TextAreaHover {
+    /// Creates a [`TextAreaHover`] payload.
+    #[must_use]
+    pub const fn new(hit: Option<TextAreaHit>, primary_modifier: bool) -> Self {
+        Self {
+            hit,
+            primary_modifier,
+        }
+    }
+}
+
 type AreaChangeCallback =
     Rc<RefCell<dyn FnMut(&SharedString, &mut WindowContext, &mut AppContext)>>;
 type AreaCtrlClickCallback =
@@ -113,6 +153,100 @@ type AreaHoverCallback =
     Rc<RefCell<dyn FnMut(Option<(usize, usize)>, bool, &mut WindowContext, &mut AppContext)>>;
 type AreaKeyInterceptCallback =
     Rc<RefCell<dyn FnMut(&KeyDownEvent, &mut WindowContext, &mut AppContext) -> bool>>;
+
+#[derive(Clone)]
+pub(super) enum AreaChangeHandler {
+    Legacy(AreaChangeCallback),
+    Action(UiAction<SharedString>),
+}
+
+impl AreaChangeHandler {
+    pub(super) fn invoke(
+        &self,
+        value: &SharedString,
+        control: Option<&mut EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(value, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(value, false, control, window, cx);
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) enum AreaCtrlClickHandler {
+    Legacy(AreaCtrlClickCallback),
+    Action(UiAction<TextAreaHit>),
+}
+
+impl AreaCtrlClickHandler {
+    pub(super) fn invoke(
+        &self,
+        line: usize,
+        column: usize,
+        control: Option<&mut EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(line, column, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                let hit = TextAreaHit::new(line, column);
+                action.dispatch_widget(&hit, false, control, window, cx);
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) enum AreaHoverHandler {
+    Legacy(AreaHoverCallback),
+    Action(UiAction<TextAreaHover>),
+}
+
+impl AreaHoverHandler {
+    pub(super) fn invoke(
+        &self,
+        hover_pos: Option<(usize, usize)>,
+        primary_modifier: bool,
+        control: Option<&mut EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(hover_pos, primary_modifier, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                let hover = TextAreaHover::new(
+                    hover_pos.map(|(line, col)| TextAreaHit::new(line, col)),
+                    primary_modifier,
+                );
+                action.dispatch_widget(&hover, false, control, window, cx);
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) enum AreaKeyInterceptHandler {
+    Legacy(AreaKeyInterceptCallback),
+    Action(UiAction<KeyDownEvent>),
+}
 
 #[derive(Clone)]
 struct CachedVisibleLine {
@@ -241,10 +375,11 @@ pub struct TextArea {
     diagnostics: Option<Arc<Vec<TextAreaDiagnostic>>>,
     highlight_line: Option<usize>,
     ghost_text: Option<String>,
-    on_change: Option<AreaChangeCallback>,
-    on_ctrl_click: Option<AreaCtrlClickCallback>,
-    on_hover: Option<AreaHoverCallback>,
-    on_key_intercept: Option<AreaKeyInterceptCallback>,
+    on_change: Option<AreaChangeHandler>,
+    on_ctrl_click: Option<AreaCtrlClickHandler>,
+    on_hover: Option<AreaHoverHandler>,
+    on_key_intercept: Option<AreaKeyInterceptHandler>,
+    on_event: Option<UiAction<TextAreaEvent>>,
 }
 
 impl TextArea {
@@ -283,6 +418,7 @@ impl TextArea {
             on_ctrl_click: None,
             on_hover: None,
             on_key_intercept: None,
+            on_event: None,
         }
     }
 
@@ -472,7 +608,13 @@ impl TextArea {
         mut self,
         handler: impl FnMut(&SharedString, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_change = Some(AreaChangeHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Binds a mount-scoped view action invoked whenever committed document text changes.
+    pub fn on_change_action(mut self, action: UiAction<SharedString>) -> Self {
+        self.on_change = Some(AreaChangeHandler::Action(action));
         self
     }
 
@@ -481,7 +623,13 @@ impl TextArea {
         mut self,
         handler: impl FnMut(usize, usize, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_ctrl_click = Some(Rc::new(RefCell::new(handler)));
+        self.on_ctrl_click = Some(AreaCtrlClickHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Binds a mount-scoped view action invoked on `Ctrl+Click` / `Cmd+Click` with 1-based [`TextAreaHit`].
+    pub fn on_ctrl_click_action(mut self, action: UiAction<TextAreaHit>) -> Self {
+        self.on_ctrl_click = Some(AreaCtrlClickHandler::Action(action));
         self
     }
 
@@ -492,7 +640,13 @@ impl TextArea {
         mut self,
         handler: impl FnMut(Option<(usize, usize)>, bool, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_hover = Some(Rc::new(RefCell::new(handler)));
+        self.on_hover = Some(AreaHoverHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Binds a mount-scoped view action invoked as the pointer moves over the text area.
+    pub fn on_hover_action(mut self, action: UiAction<TextAreaHover>) -> Self {
+        self.on_hover = Some(AreaHoverHandler::Action(action));
         self
     }
 
@@ -502,7 +656,25 @@ impl TextArea {
         mut self,
         handler: impl FnMut(&KeyDownEvent, &mut WindowContext, &mut AppContext) -> bool + 'static,
     ) -> Self {
-        self.on_key_intercept = Some(Rc::new(RefCell::new(handler)));
+        self.on_key_intercept = Some(AreaKeyInterceptHandler::Legacy(Rc::new(RefCell::new(
+            handler,
+        ))));
+        self
+    }
+
+    /// Binds a mount-scoped view action run before default editing key handling.
+    ///
+    /// Calling [`crate::runtime::Transaction::prevent_default`] consumes the key and skips
+    /// default editing (matching returning `true` from [`Self::on_key_intercept`]), while
+    /// [`crate::runtime::Transaction::stop_propagation`] independently stops bubbling.
+    pub fn on_key_intercept_action(mut self, action: UiAction<KeyDownEvent>) -> Self {
+        self.on_key_intercept = Some(AreaKeyInterceptHandler::Action(action));
+        self
+    }
+
+    /// Binds a mount-scoped view action observing typed [`TextAreaEvent`] emissions from the model.
+    pub fn on_event(mut self, action: UiAction<TextAreaEvent>) -> Self {
+        self.on_event = Some(action);
         self
     }
 }

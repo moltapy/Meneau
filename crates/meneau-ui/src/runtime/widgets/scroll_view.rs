@@ -12,15 +12,35 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use meneau_core::{
-    Color, Corners, CursorIcon, Edges, Element, LayoutNode, Length, Pixels, PointerButton, Rect,
-    Scene, SceneCommand, ScrollDelta, Size, px,
+    BoxShadow, Color, Corners, CursorIcon, Edges, Element, Gradient, LayoutNode, Length, Pixels,
+    Point, PointerButton, Rect, Scene, SceneCommand, ScrollDelta, Size, px,
 };
 
+use crate::MotionPreference;
 use crate::runtime::element::{
     AnyElement, HitNode, IntoUiElement, MouseDownEvent, ScrollEvent, UiElement, WindowContext,
     offset_layout_node,
 };
-use crate::runtime::store::{AppContext, Entity, EntityContext, ReadSignal, Signal};
+use crate::runtime::store::{AppContext, Entity, EntityContext, EventEmitter, ReadSignal, Signal};
+use crate::runtime::transaction::UiAction;
+
+/// Payload delivered to [`ScrollView::on_scroll_change`] when the clamped scroll offset changes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ScrollChange {
+    /// New clamped scroll offset (`(offset_x, offset_y)` in logical pixels).
+    pub offset: Point,
+    /// Previous clamped scroll offset (`(offset_x, offset_y)` in logical pixels).
+    pub previous: Point,
+}
+
+impl ScrollChange {
+    /// Creates a [`ScrollChange`] from `offset` and `previous`.
+    #[must_use]
+    pub const fn new(offset: Point, previous: Point) -> Self {
+        Self { offset, previous }
+    }
+}
 
 /// One scroll axis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -145,7 +165,10 @@ pub struct ScrollViewModel {
     pending_scroll: Option<PendingScroll>,
     dragging_thumb: bool,
     dragging_h_thumb: bool,
+    last_emitted_offset: Point,
 }
+
+impl EventEmitter<ScrollChange> for ScrollViewModel {}
 
 pub(super) fn snapped_offset(offset: f32, scale: f32) -> f32 {
     let scale = scale.max(1.);
@@ -192,6 +215,7 @@ impl ScrollViewModel {
             pending_scroll: None,
             dragging_thumb: false,
             dragging_h_thumb: false,
+            last_emitted_offset: Point::ZERO,
         }
     }
 
@@ -257,6 +281,12 @@ impl ScrollViewModel {
     /// content height it has just measured. Calling this before the first frame
     /// is therefore not a no-op.
     pub fn scroll_to(&mut self, y: f32, cx: &mut EntityContext<'_, Self>) -> bool {
+        let moved = self.scroll_to_quiet(y, cx);
+        self.emit_scroll_change_if_needed(cx);
+        moved
+    }
+
+    fn scroll_to_quiet(&mut self, y: f32, cx: &mut EntityContext<'_, Self>) -> bool {
         let target = if y.is_finite() { y } else { 0.0 };
         self.pending_scroll = Some(PendingScroll::To(target));
         let clamped = target.clamp(0.0, self.max_scroll_y);
@@ -279,6 +309,14 @@ impl ScrollViewModel {
         }
         self.offset_y = clamped;
         let _ = tx.set(&self.offset_y_signal, px(clamped));
+        let current = Point::new(self.offset_x, self.offset_y);
+        let dx = (f64::from(current.x) - f64::from(self.last_emitted_offset.x)).abs();
+        let dy = (f64::from(current.y) - f64::from(self.last_emitted_offset.y)).abs();
+        if dx >= 0.01 || dy >= 0.01 {
+            let previous = self.last_emitted_offset;
+            self.last_emitted_offset = current;
+            tx.emit(ScrollChange::new(current, previous));
+        }
         tx.notify();
         true
     }
@@ -289,7 +327,12 @@ impl ScrollViewModel {
     }
 
     /// Smoothly glides to `y` (clamped to `0.0..=max_scroll_y`) using exponential easing.
+    ///
+    /// Snaps immediately when [`AppContext::motion_preference`] is [`MotionPreference::Reduced`].
     pub fn smooth_scroll_to(&mut self, y: f32, cx: &mut EntityContext<'_, Self>) -> bool {
+        if cx.motion_preference() == MotionPreference::Reduced {
+            return self.scroll_to(y, cx);
+        }
         let raw = if y.is_finite() { y } else { 0.0 };
         self.pending_scroll = Some(PendingScroll::SmoothTo(raw));
         let clamped = raw.clamp(0.0, self.max_scroll_y);
@@ -298,7 +341,9 @@ impl ScrollViewModel {
         if diff.abs() <= f64::from(SMOOTH_SNAP_EPSILON) {
             self.smooth_active = false;
             self.last_tick_at_y = None;
-            return self.apply_offset_y(clamped, cx);
+            let moved = self.apply_offset_y(clamped, cx);
+            self.emit_scroll_change_if_needed(cx);
+            return moved;
         }
         // Take an immediate responsive first step so the first frame moves with zero dead latency.
         let first_step = (f64::from(self.offset_y) + diff * 0.28)
@@ -308,20 +353,35 @@ impl ScrollViewModel {
         {
             self.smooth_active = false;
             self.last_tick_at_y = None;
-            return self.apply_offset_y(clamped, cx);
+            let moved = self.apply_offset_y(clamped, cx);
+            self.emit_scroll_change_if_needed(cx);
+            return moved;
         }
         self.smooth_active = true;
         self.last_tick_at_y = Some(cx.app().now());
         self.apply_offset_y(first_step, cx);
+        self.emit_scroll_change_if_needed(cx);
         cx.app().request_redraw();
         true
     }
 
     /// Smoothly adds `delta_y` (discrete mouse wheel notch) to the scroll target with
     /// gentle rapid-flick velocity scaling and immediate first-frame response.
+    ///
+    /// Snaps immediately when [`AppContext::motion_preference`] is [`MotionPreference::Reduced`].
     pub fn smooth_scroll_by(&mut self, delta_y: f32, cx: &mut EntityContext<'_, Self>) -> bool {
+        let moved = self.smooth_scroll_by_quiet(delta_y, cx);
+        self.emit_scroll_change_if_needed(cx);
+        moved
+    }
+
+    fn smooth_scroll_by_quiet(&mut self, delta_y: f32, cx: &mut EntityContext<'_, Self>) -> bool {
         if !delta_y.is_finite() || delta_y.abs() < 0.001 {
             return false;
+        }
+        if cx.motion_preference() == MotionPreference::Reduced {
+            self.wheel_streak = 0.0;
+            return self.scroll_to_quiet(self.offset_y + delta_y, cx);
         }
         let now = cx.app().now();
         let dir = delta_y.signum();
@@ -393,10 +453,17 @@ impl ScrollViewModel {
         self.smooth_active = false;
         self.last_tick_at_y = None;
         self.apply_offset_y(self.max_scroll_y, cx);
+        self.emit_scroll_change_if_needed(cx);
     }
 
     /// Scrolls horizontally to `x` (clamped to `0.0..=max_scroll_x`), cancelling any horizontal glide.
     pub fn scroll_to_x(&mut self, x: f32, cx: &mut EntityContext<'_, Self>) -> bool {
+        let moved = self.scroll_to_x_quiet(x, cx);
+        self.emit_scroll_change_if_needed(cx);
+        moved
+    }
+
+    fn scroll_to_x_quiet(&mut self, x: f32, cx: &mut EntityContext<'_, Self>) -> bool {
         let target = if x.is_finite() { x } else { 0.0 };
         self.pending_scroll_x = Some(target);
         let clamped = target.clamp(0.0, self.max_scroll_x);
@@ -421,9 +488,20 @@ impl ScrollViewModel {
     }
 
     /// Smoothly adds `delta_x` logical pixels to the horizontal scroll target.
+    ///
+    /// Snaps immediately when [`AppContext::motion_preference`] is [`MotionPreference::Reduced`].
     pub fn smooth_scroll_by_x(&mut self, delta_x: f32, cx: &mut EntityContext<'_, Self>) -> bool {
+        let moved = self.smooth_scroll_by_x_quiet(delta_x, cx);
+        self.emit_scroll_change_if_needed(cx);
+        moved
+    }
+
+    fn smooth_scroll_by_x_quiet(&mut self, delta_x: f32, cx: &mut EntityContext<'_, Self>) -> bool {
         if !delta_x.is_finite() || delta_x.abs() < 0.001 || self.max_scroll_x <= 0.5 {
             return false;
+        }
+        if cx.motion_preference() == MotionPreference::Reduced {
+            return self.scroll_to_x_quiet(self.offset_x + delta_x, cx);
         }
         let now = cx.app().now();
         let dir = delta_x.signum();
@@ -462,6 +540,17 @@ impl ScrollViewModel {
         self.apply_offset_x(first_step, cx);
         cx.app().request_redraw();
         true
+    }
+
+    fn emit_scroll_change_if_needed(&mut self, cx: &mut EntityContext<'_, Self>) {
+        let current = Point::new(self.offset_x, self.offset_y);
+        let dx = (f64::from(current.x) - f64::from(self.last_emitted_offset.x)).abs();
+        let dy = (f64::from(current.y) - f64::from(self.last_emitted_offset.y)).abs();
+        if dx >= 0.01 || dy >= 0.01 {
+            let previous = self.last_emitted_offset;
+            self.last_emitted_offset = current;
+            cx.emit(ScrollChange::new(current, previous));
+        }
     }
 
     /// Writes `y` through the scroll signal when it actually moves.
@@ -560,8 +649,9 @@ impl ScrollViewModel {
             Some(PendingScroll::SmoothTo(y)) => {
                 let clamped = y.clamp(0.0, self.max_scroll_y);
                 self.target_offset_y = clamped;
-                if (f64::from(clamped) - f64::from(self.offset_y)).abs()
-                    > f64::from(SMOOTH_SNAP_EPSILON)
+                if cx.motion_preference() != MotionPreference::Reduced
+                    && (f64::from(clamped) - f64::from(self.offset_y)).abs()
+                        > f64::from(SMOOTH_SNAP_EPSILON)
                 {
                     self.smooth_active = true;
                     if self.last_tick_at_y.is_none() {
@@ -603,6 +693,27 @@ impl ScrollViewModel {
     pub(super) fn advance_scroll(&mut self, cx: &mut EntityContext<'_, Self>) {
         // Advance active smooth wheel/track glide frame-rate-independently.
         if !self.smooth_active && !self.smooth_active_x {
+            return;
+        }
+        if cx.motion_preference() == MotionPreference::Reduced {
+            if self.smooth_active {
+                self.smooth_active = false;
+                self.last_tick_at_y = None;
+                let target = self.target_offset_y;
+                if (f64::from(target) - f64::from(self.offset_y)).abs() > 0.01 {
+                    self.offset_y = target;
+                    self.offset_y_signal.set(px(target), cx.app());
+                }
+            }
+            if self.smooth_active_x {
+                self.smooth_active_x = false;
+                self.last_tick_at_x = None;
+                let target = self.target_offset_x;
+                if (f64::from(target) - f64::from(self.offset_x)).abs() > 0.01 {
+                    self.offset_x = target;
+                    self.offset_x_signal.set(px(target), cx.app());
+                }
+            }
             return;
         }
         let now = cx.app().now();
@@ -810,6 +921,8 @@ pub struct ScrollView {
     gap: f32,
     padding: Edges,
     bg: Option<Color>,
+    bg_gradient: Option<Gradient>,
+    shadows: Vec<BoxShadow>,
     border_widths: Option<Edges>,
     border_color: Color,
     radii: Corners,
@@ -817,6 +930,7 @@ pub struct ScrollView {
     allow_horizontal: bool,
     parent_sync: bool,
     page_track: bool,
+    on_scroll_change: Option<UiAction<ScrollChange>>,
     children: Vec<AnyElement>,
 }
 
@@ -850,6 +964,8 @@ impl ScrollView {
             gap: 0.0,
             padding: Edges::ZERO,
             bg: None,
+            bg_gradient: None,
+            shadows: Vec::new(),
             border_widths: None,
             border_color: Color::TRANSPARENT,
             radii: Corners::ZERO,
@@ -857,6 +973,7 @@ impl ScrollView {
             allow_horizontal: false,
             parent_sync: false,
             page_track: false,
+            on_scroll_change: None,
             children: Vec::new(),
         }
     }
@@ -965,6 +1082,27 @@ impl ScrollView {
     /// Sets background color for the scroll viewport.
     pub fn bg(mut self, color: Color) -> Self {
         self.bg = Some(color);
+        self.bg_gradient = None;
+        self
+    }
+
+    /// Sets a background gradient for the scroll viewport.
+    pub fn bg_gradient(mut self, gradient: impl Into<Gradient>) -> Self {
+        self.bg_gradient = Some(gradient.into());
+        self.bg = None;
+        self
+    }
+
+    /// Sets a single drop shadow on the scroll viewport, replacing any existing shadows.
+    pub fn shadow(mut self, shadow: BoxShadow) -> Self {
+        self.shadows.clear();
+        self.shadows.push(shadow);
+        self
+    }
+
+    /// Sets a stack of drop shadows on the scroll viewport (first item painted topmost, matching CSS).
+    pub fn shadows(mut self, shadows: impl IntoIterator<Item = BoxShadow>) -> Self {
+        self.shadows = shadows.into_iter().collect();
         self
     }
 
@@ -991,6 +1129,12 @@ impl ScrollView {
     /// Sets wheel scroll distance per `ScrollDelta::Lines` notch (defaults to `96.0` px).
     pub fn line_step(mut self, pixels: impl Into<Pixels>) -> Self {
         self.line_step = pixels.into().get().max(4.0);
+        self
+    }
+
+    /// Binds a view-scoped [`UiAction`] invoked whenever the clamped scroll offset changes.
+    pub fn on_scroll_change(mut self, action: UiAction<ScrollChange>) -> Self {
+        self.on_scroll_change = Some(action);
         self
     }
 
@@ -1100,6 +1244,9 @@ impl UiElement for ScrollView {
         window: &mut WindowContext,
         cx: &mut AppContext,
     ) -> Self::PrepaintState {
+        if let Some(ref action) = self.on_scroll_change {
+            window.bind_model_event(&self.model, self.key.clone(), action.clone(), cx);
+        }
         let mut offset_x = 0.0;
         let mut offset_y = 0.0;
         let mut scrollbar = None;
@@ -1111,6 +1258,7 @@ impl UiElement for ScrollView {
                 m.sync_layout(node, self.padding, self.allow_horizontal, cx);
                 m.advance_scroll(cx);
             }
+            m.emit_scroll_change_if_needed(cx);
             offset_x = m.offset_x;
             offset_y = m.offset_y;
             scrollbar = m.scrollbar_geometry();
@@ -1161,8 +1309,10 @@ impl UiElement for ScrollView {
                                 Kind::SetScrollOffset { position }
                                     if position.x.is_finite() && position.y.is_finite() =>
                                 {
-                                    let x = m.scroll_to_x(position.x, cx);
-                                    m.scroll_to(position.y, cx) || x
+                                    let x = m.scroll_to_x_quiet(position.x, cx);
+                                    let y = m.scroll_to_quiet(position.y, cx);
+                                    m.emit_scroll_change_if_needed(cx);
+                                    y || x
                                 }
                                 Kind::Scroll { direction, unit } => {
                                     let page = *unit == ScrollUnit::Page;
@@ -1210,24 +1360,25 @@ impl UiElement for ScrollView {
                     dy = 0.0;
                 }
                 let mut moved = false;
-                if dx.abs() > 0.001 {
+                if dx.abs() > 0.001 || dy.abs() > 0.001 {
                     scroll_model.update(cx, |m, cx| {
-                        let m_x = if smooth {
-                            m.smooth_scroll_by_x(dx, cx)
-                        } else {
-                            m.scroll_by_x(dx, cx)
-                        };
-                        moved |= m_x;
-                    });
-                }
-                if dy.abs() > 0.001 {
-                    scroll_model.update(cx, |m, cx| {
-                        let m_y = if smooth {
-                            m.smooth_scroll_by(dy, cx)
-                        } else {
-                            m.scroll_by(dy, cx)
-                        };
-                        moved |= m_y;
+                        if dx.abs() > 0.001 {
+                            let m_x = if smooth {
+                                m.smooth_scroll_by_x_quiet(dx, cx)
+                            } else {
+                                m.scroll_to_x_quiet(m.offset_x + dx, cx)
+                            };
+                            moved |= m_x;
+                        }
+                        if dy.abs() > 0.001 {
+                            let m_y = if smooth {
+                                m.smooth_scroll_by_quiet(dy, cx)
+                            } else {
+                                m.scroll_to_quiet(m.offset_y + dy, cx)
+                            };
+                            moved |= m_y;
+                        }
+                        m.emit_scroll_change_if_needed(cx);
                     });
                 }
                 if moved {
@@ -1480,7 +1631,29 @@ impl UiElement for ScrollView {
         }
         let radii = self.radii.clamped(Size::new(bounds.width, bounds.height));
 
-        if let Some(bg) = self.bg
+        let shadow_r = radii.uniform_radius().unwrap_or(0.0);
+        for shadow in self.shadows.iter().rev() {
+            if shadow.is_visible() {
+                scene.push(SceneCommand::ShadowRect {
+                    rect: bounds,
+                    color: shadow.color,
+                    radius: [shadow_r, shadow_r],
+                    offset: shadow.offset,
+                    blur: shadow.effective_blur(),
+                    spread: shadow.effective_spread(),
+                });
+            }
+        }
+
+        if let Some(ref gradient) = self.bg_gradient {
+            if let Some(uniform) = radii.uniform_radius() {
+                scene.push_gradient(bounds, [uniform, uniform], gradient.clone());
+            } else {
+                scene.push_rounded_clip(bounds, radii);
+                scene.push_gradient(bounds, [0.0, 0.0], gradient.clone());
+                scene.pop_clip();
+            }
+        } else if let Some(bg) = self.bg
             && bg.a > 0
         {
             if let Some(uniform) = radii.uniform_radius() {

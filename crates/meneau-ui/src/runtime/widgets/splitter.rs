@@ -17,10 +17,29 @@ use meneau_core::{
 use crate::runtime::element::{
     AnyElement, HitNode, IntoUiElement, MouseDownEvent, UiElement, WindowContext,
 };
-use crate::runtime::store::{AppContext, Entity, EntityContext, ReadSignal, Signal};
+use crate::runtime::store::{AppContext, Entity, EntityContext, EventEmitter, ReadSignal, Signal};
+use crate::runtime::transaction::UiAction;
 
 const DEFAULT_HANDLE_THICKNESS: f32 = 5.0;
 const MIN_HANDLE_HIT_EXTENT: f32 = 14.0;
+
+/// Payload delivered to [`Splitter::on_resize`] during and after divider resizing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct SplitResize {
+    /// Current clamped split ratio (`0.05..=0.95`).
+    pub ratio: f32,
+    /// Whether the divider handle is currently being dragged.
+    pub dragging: bool,
+}
+
+impl SplitResize {
+    /// Creates a [`SplitResize`] payload for `ratio` and `dragging`.
+    #[must_use]
+    pub const fn new(ratio: f32, dragging: bool) -> Self {
+        Self { ratio, dragging }
+    }
+}
 
 /// Orientation of a [`Splitter`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -42,7 +61,10 @@ pub struct SplitterModel {
     min_second: f32,
     last_bounds: Rect,
     dragging: bool,
+    drag_moved: bool,
 }
+
+impl EventEmitter<SplitResize> for SplitterModel {}
 
 impl SplitterModel {
     /// Creates a new splitter model with `initial_ratio` (clamped to `0.05..=0.95`).
@@ -56,6 +78,7 @@ impl SplitterModel {
             min_second: 80.0,
             last_bounds: Rect::ZERO,
             dragging: false,
+            drag_moved: false,
         }
     }
 
@@ -96,6 +119,7 @@ impl SplitterModel {
         }
         self.ratio = next;
         self.ratio_signal.set(next, cx.app());
+        cx.emit(SplitResize::new(next, self.dragging));
         cx.notify();
         true
     }
@@ -124,7 +148,9 @@ impl SplitterModel {
         let min_first = eff_min_first.min(max_first);
         let raw_first = (pos - origin - handle_thickness * 0.5).clamp(min_first, max_first);
         let next_ratio = (raw_first / available).clamp(0.05, 0.95);
-        self.set_ratio(next_ratio, cx);
+        if self.set_ratio(next_ratio, cx) {
+            self.drag_moved = true;
+        }
     }
 }
 
@@ -160,6 +186,7 @@ pub struct Splitter {
     size_full: bool,
     first: AnyElement,
     second: AnyElement,
+    on_resize: Option<UiAction<SplitResize>>,
 }
 
 impl Splitter {
@@ -188,6 +215,7 @@ impl Splitter {
             size_full: false,
             first: first.into_any_element(),
             second: second.into_any_element(),
+            on_resize: None,
         }
     }
 
@@ -245,6 +273,12 @@ impl Splitter {
     pub fn h(mut self, height: impl Into<Pixels>) -> Self {
         self.height = Some(height.into());
         self.size_full = false;
+        self
+    }
+
+    /// Binds a view-scoped [`UiAction`] invoked whenever the splitter ratio changes or a drag ends.
+    pub fn on_resize(mut self, action: UiAction<SplitResize>) -> Self {
+        self.on_resize = Some(action);
         self
     }
 }
@@ -375,6 +409,9 @@ impl UiElement for Splitter {
         window: &mut WindowContext,
         cx: &mut AppContext,
     ) -> Self::PrepaintState {
+        if let Some(ref action) = self.on_resize {
+            window.bind_model_event(&self.model, self.key.clone(), action.clone(), cx);
+        }
         let mut dragging = false;
         self.model.update(cx, |m, _cx| {
             m.last_bounds = bounds;
@@ -498,6 +535,7 @@ impl UiElement for Splitter {
                     }
                     drag_model.update(cx, |m, cx| {
                         m.dragging = true;
+                        m.drag_moved = false;
                         cx.notify();
                     });
                     let move_model = drag_model.clone();
@@ -516,7 +554,12 @@ impl UiElement for Splitter {
                         },
                         move |_reason, cx| {
                             up_model.update(cx, |m, cx| {
+                                let moved = m.drag_moved;
                                 m.dragging = false;
+                                m.drag_moved = false;
+                                if moved {
+                                    cx.emit(SplitResize::new(m.ratio, false));
+                                }
                                 cx.notify();
                             });
                         },

@@ -104,7 +104,10 @@ impl AppContext {
     }
 
     pub(crate) fn unmount_view(&mut self, mount: ViewMountId) {
+        let ends = |s| matches!(s, crate::runtime::TaskScope::View(v) if v.mount() == mount);
         self.executor.unmount(mount);
+        self.animations.revoke(ends);
+        self.desktop.revoke(ends);
         self.graph.remove_mount(mount);
     }
     pub(super) fn record_signal_read(&self, id: SlotId) {
@@ -112,7 +115,7 @@ impl AppContext {
             self.record_read(DependencySource::Signal(id));
         }
     }
-    pub(super) fn record_read(&self, source: DependencySource) {
+    pub(crate) fn record_read(&self, source: DependencySource) {
         if let Some(frame) = self.tracked_reads.borrow_mut().last_mut() {
             frame.insert(source);
         }
@@ -159,7 +162,7 @@ impl AppContext {
             .as_ref()
     }
 
-    pub(super) fn source_changed(&mut self, source: DependencySource) {
+    pub(crate) fn source_changed(&mut self, source: DependencySource) {
         self.sources_changed(vec![source]);
     }
 
@@ -392,6 +395,14 @@ impl AppContext {
         }
     }
     pub(crate) fn remove_window(&mut self, key: WindowKey) {
+        let ws = WindowScope(key.app, key.serial);
+        let ends = |s| {
+            s == crate::runtime::TaskScope::Window(ws)
+                || matches!(s, crate::runtime::TaskScope::View(v) if v.window() == Some(ws))
+        };
+        self.animations.revoke(ends);
+        self.desktop.revoke(ends);
+        self.desktop.detach_window(ws);
         self.graph.remove_window(key);
         self.windows.remove(&key);
         self.building.remove(&key);

@@ -31,6 +31,59 @@ use crate::runtime::transaction::UiAction;
 type RadioClickCallback = Rc<RefCell<dyn FnMut(&mut WindowContext, &mut AppContext)>>;
 type RadioGroupChangeCallback = Rc<RefCell<dyn FnMut(usize, &mut WindowContext, &mut AppContext)>>;
 
+#[derive(Clone)]
+enum RadioClickHandler {
+    Legacy(RadioClickCallback),
+    Action(UiAction<()>),
+}
+
+impl RadioClickHandler {
+    fn invoke(
+        &self,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&(), false, control, window, cx);
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+enum RadioGroupChangeHandler {
+    Legacy(RadioGroupChangeCallback),
+    Action(UiAction<usize>),
+}
+
+impl RadioGroupChangeHandler {
+    fn invoke(
+        &self,
+        index: usize,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(index, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&index, false, control, window, cx);
+            }
+        }
+    }
+}
+
 /// Typed events emitted by [`RadioGroupModel`] via [`EventEmitter`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -275,7 +328,7 @@ pub struct Radio {
     disabled: bool,
     focus_id: Option<FocusId>,
     on_select: Option<UiAction<()>>,
-    on_click: Option<RadioClickCallback>,
+    on_click: Option<RadioClickHandler>,
 }
 
 impl Radio {
@@ -328,7 +381,13 @@ impl Radio {
         mut self,
         handler: impl FnMut(&mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_click = Some(Rc::new(RefCell::new(handler)));
+        self.on_click = Some(RadioClickHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when this radio button is clicked or activated.
+    pub fn on_click_action(mut self, action: UiAction<()>) -> Self {
+        self.on_click = Some(RadioClickHandler::Action(action));
         self
     }
 
@@ -420,12 +479,10 @@ impl Radio {
                         return;
                     }
                     if let Some(action) = click_action.as_ref() {
-                        let _ = action.dispatch(&(), window, cx);
+                        action.dispatch_widget(&(), false, Some(control), window, cx);
                     }
-                    if let Some(cb) = click_cb.as_ref()
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(window, cx);
+                    if let Some(cb) = click_cb.as_ref() {
+                        cb.invoke(Some(control), window, cx);
                     }
                     control.stop_propagation();
                 })
@@ -435,12 +492,10 @@ impl Radio {
                     }
                     if matches!(ev.key, InputKey::Space | InputKey::Enter) {
                         if let Some(action) = key_action.as_ref() {
-                            let _ = action.dispatch(&(), window, cx);
+                            action.dispatch_widget(&(), false, Some(control), window, cx);
                         }
-                        if let Some(cb) = key_cb.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(window, cx);
+                        if let Some(cb) = key_cb.as_ref() {
+                            cb.invoke(Some(control), window, cx);
                         }
                         control.stop_propagation();
                         control.prevent_default();
@@ -569,7 +624,7 @@ pub struct RadioGroup {
     horizontal: bool,
     gap: Pixels,
     disabled: bool,
-    on_change: Option<RadioGroupChangeCallback>,
+    on_change: Option<RadioGroupChangeHandler>,
 }
 
 impl RadioGroup {
@@ -638,7 +693,15 @@ impl RadioGroup {
         mut self,
         handler: impl FnMut(usize, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_change = Some(RadioGroupChangeHandler::Legacy(Rc::new(RefCell::new(
+            handler,
+        ))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when the selected option changes.
+    pub fn on_change_action(mut self, action: UiAction<usize>) -> Self {
+        self.on_change = Some(RadioGroupChangeHandler::Action(action));
         self
     }
 
@@ -734,11 +797,8 @@ impl RadioGroup {
                         click_model.update(cx, |m, cx| {
                             changed = m.select_in_range(index, count, cx);
                         });
-                        if changed
-                            && let Some(cb) = change_cb.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(index, window, cx);
+                        if changed && let Some(cb) = change_cb.as_ref() {
+                            cb.invoke(index, Some(control), window, cx);
                         }
                         control.stop_propagation();
                     },
@@ -803,10 +863,8 @@ impl RadioGroup {
                         }
                         _ => return,
                     };
-                    if let (Some(idx), Some(cb)) = (next, key_change_cb.as_ref())
-                        && let Ok(mut f) = cb.try_borrow_mut()
-                    {
-                        f(idx, window, cx);
+                    if let (Some(idx), Some(cb)) = (next, key_change_cb.as_ref()) {
+                        cb.invoke(idx, Some(control), window, cx);
                     }
                     control.stop_propagation();
                     control.prevent_default();

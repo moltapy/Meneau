@@ -48,6 +48,15 @@ impl Div {
         self.meta.drop_file = Some(Box::new(handler));
         self
     }
+    /// Internal listener-localized file drop listener.
+    pub(crate) fn on_raw_file_drop_local(
+        mut self,
+        handler: impl FnMut(&LocalFileDropEvent, &mut EventControl, &mut WindowContext, &mut AppContext)
+        + 'static,
+    ) -> Self {
+        self.meta.drop_file_local = Some(Box::new(handler));
+        self
+    }
 }
 impl WindowContext {
     /// Mutable bindings for context, sequence and conditional shortcuts.
@@ -143,17 +152,16 @@ impl WindowContext {
         handled
     }
     pub(super) fn file_drop(&mut self, ev: FileDropEvent, cx: &mut AppContext) -> bool {
-        let mut path = self
-            .cursor_position
-            .map(|p| self.hit_chain_at(p))
-            .unwrap_or_default();
+        let cursor_pos = self.cursor_position;
+        let mut path = cursor_pos.map(|p| self.hit_chain_at(p)).unwrap_or_default();
         if path.last().is_some_and(|&idx| self.is_disabled_node(idx)) {
             return false;
         }
         if !path.iter().any(|&i| {
-            self.hit_nodes
-                .get(i)
-                .is_some_and(|n| !n.meta.semantic.disabled && n.meta.drop_file.is_some())
+            self.hit_nodes.get(i).is_some_and(|n| {
+                !n.meta.semantic.disabled
+                    && (n.meta.drop_file.is_some() || n.meta.drop_file_local.is_some())
+            })
         }) {
             path = self.focused_chain();
         }
@@ -166,6 +174,26 @@ impl WindowContext {
             }
             if self.is_disabled_node(idx) {
                 continue;
+            }
+            let bounds = self.hit_nodes.get(idx).map_or(Rect::ZERO, |n| n.bounds);
+            if let Some(f) = self
+                .hit_nodes
+                .get_mut(idx)
+                .and_then(|n| n.meta.drop_file_local.take())
+            {
+                handled = true;
+                let local_ev = LocalFileDropEvent::new(ev.clone(), cursor_pos, bounds);
+                self.with_node_handler(
+                    idx,
+                    f,
+                    |node, handler| {
+                        node.meta.drop_file_local = Some(handler);
+                    },
+                    |handler, w| handler(&local_ev, &mut control, w, cx),
+                );
+                if self.hit_tree_generation != generation || control.is_stopped() {
+                    break;
+                }
             }
             if let Some(f) = self
                 .hit_nodes

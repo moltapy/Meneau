@@ -7,6 +7,7 @@ use super::{AppContext, AppId, SlotId, element::ViewMountId};
 pub use clock::{Clock, SystemClock, VirtualClock};
 use inbox::Inbox;
 pub use inbox::{AppWakeHandle, Delivery, PostError, PostStatus, WakeKey, WakeStats};
+use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
@@ -31,6 +32,16 @@ pub struct ViewScope {
     mount: ViewMountId,
 }
 
+impl ViewScope {
+    pub(crate) const fn window(self) -> Option<WindowScope> {
+        self.window
+    }
+
+    pub(crate) const fn mount(self) -> ViewMountId {
+        self.mount
+    }
+}
+
 /// Lifetime checked immediately before each poll or delivery.
 #[non_exhaustive]
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -42,9 +53,9 @@ pub enum TaskScope {
     /// Until this mount is detached.
     View(ViewScope),
 }
-struct Ready {
-    ready: AtomicBool,
-    cancelled: AtomicBool,
+pub(super) struct Ready {
+    pub(super) ready: AtomicBool,
+    pub(super) cancelled: AtomicBool,
     inbox: Weak<Inbox>,
 }
 impl Wake for Ready {
@@ -59,13 +70,30 @@ impl Wake for Ready {
     }
 }
 
+type ForegroundDeliver = Box<dyn FnOnce(&mut AppContext)>;
+type LocalBoxFuture<T> = Pin<Box<dyn Future<Output = T>>>;
+
 enum Work {
-    Future(Pin<Box<dyn Future<Output = ()>>>),
+    Future(LocalBoxFuture<()>),
+    FutureThen {
+        target: SlotId,
+        future: LocalBoxFuture<ForegroundDeliver>,
+    },
     Interval {
         next: Option<Instant>,
         period: Duration,
         run: Box<dyn FnMut(&mut AppContext)>,
     },
+}
+
+struct DeferredCompletion {
+    scope: TaskScope,
+    target: SlotId,
+    deliver: ForegroundDeliver,
+}
+
+pub(super) fn complete_task_slot<T>(slot: &task::Completion<T>, outcome: Result<T, TaskError>) {
+    complete(slot, outcome);
 }
 struct Job {
     scope: TaskScope,
@@ -87,6 +115,9 @@ impl Drop for Job {
 pub(super) struct ForegroundExecutor {
     inbox: Arc<Inbox>,
     jobs: VecDeque<Job>,
+    deferred_completions: VecDeque<DeferredCompletion>,
+    draining_completions: bool,
+    active_mounts: RefCell<HashSet<ViewMountId>>,
     workers: Option<background::BackgroundPool>,
     #[cfg(feature = "semantic-driver")]
     manual: Option<VecDeque<background::Job>>,
@@ -95,6 +126,7 @@ pub(super) struct ForegroundExecutor {
 impl Drop for ForegroundExecutor {
     fn drop(&mut self) {
         self.inbox.close();
+        self.deferred_completions.clear();
         for mut job in self.jobs.drain(..) {
             job.signal.cancelled.store(true, Ordering::Release);
             if let Some(f) = job.abandon.take() {
@@ -107,12 +139,38 @@ impl ForegroundExecutor {
     fn revoke(&mut self, ends: impl Fn(TaskScope) -> bool) {
         self.inbox.revoke(&ends);
         self.jobs.retain(|job| !ends(job.scope));
+        self.deferred_completions.retain(|item| !ends(item.scope));
     }
     pub(super) fn cancel_entities(&mut self, dead: &HashSet<SlotId>) {
+        self.active_mounts
+            .get_mut()
+            .retain(|mount| !dead.contains(&mount.owner));
         self.revoke(|s| matches!(s,TaskScope::View(v) if dead.contains(&v.mount.owner)));
     }
     pub(super) fn unmount(&mut self, mount: ViewMountId) {
+        self.active_mounts.get_mut().remove(&mount);
         self.revoke(|s| matches!(s,TaskScope::View(v) if v.mount==mount));
+    }
+    pub(super) fn wake(&self) {
+        self.inbox.wake();
+    }
+    pub(super) fn ready_task<T: 'static>(
+        &self,
+        scope: TaskScope,
+        outcome: Result<T, TaskError>,
+    ) -> Task<T> {
+        let task = Task::new(&self.inbox, scope);
+        complete(&task.slot, outcome);
+        task
+    }
+    pub(super) fn pending_task<T: 'static>(
+        &self,
+        scope: TaskScope,
+    ) -> (Task<T>, task::Completion<T>, Arc<Ready>) {
+        let task = Task::new(&self.inbox, scope);
+        let slot = task.slot.clone();
+        let signal = task.signal.clone();
+        (task, slot, signal)
     }
     fn add<T: 'static>(&mut self, scope: TaskScope, task: &Task<T>, work: Work) {
         let slot = task.slot.clone();
@@ -139,6 +197,16 @@ impl AppContext {
     pub fn now(&self) -> Instant {
         self.executor.inbox.now()
     }
+    pub(crate) fn register_mount(&self, mount: ViewMountId) {
+        if mount.owner.app_id() == self.app_id() && self.is_live(mount.owner) {
+            self.executor.active_mounts.borrow_mut().insert(mount);
+        }
+    }
+    pub(crate) fn is_mount_active(&self, mount: ViewMountId) -> bool {
+        mount.owner.app_id() == self.app_id()
+            && self.is_live(mount.owner)
+            && self.executor.active_mounts.borrow().contains(&mount)
+    }
     /// Register a lifetime after the action owner has passed window validation.
     pub(super) fn view_scope(&self, mount: ViewMountId, window: Option<TaskScope>) -> TaskScope {
         let window = match window {
@@ -146,11 +214,11 @@ impl AppContext {
             _ => None,
         };
         let scope = TaskScope::View(ViewScope { window, mount });
-        let mut queues = self.executor.inbox.queues();
-        if mount.owner.app_id() == self.app_id()
-            && window.is_none_or(|id| queues.valid(TaskScope::Window(id)))
-        {
-            queues.active.insert(scope);
+        if self.is_mount_active(mount) {
+            let mut queues = self.executor.inbox.queues();
+            if window.is_none_or(|id| queues.valid(TaskScope::Window(id))) {
+                queues.active.insert(scope);
+            }
         }
         scope
     }
@@ -170,6 +238,68 @@ impl AppContext {
             })),
         );
         task
+    }
+    pub(super) fn spawn_managed(
+        &mut self,
+        scope: TaskScope,
+        target: SlotId,
+        future: impl Future<Output = Box<dyn FnOnce(&mut AppContext)>> + 'static,
+    ) {
+        let signal = Arc::new(Ready {
+            ready: AtomicBool::new(true),
+            cancelled: AtomicBool::new(false),
+            inbox: Arc::downgrade(&self.executor.inbox),
+        });
+        self.executor.jobs.push_back(Job {
+            scope,
+            signal,
+            work: Work::FutureThen {
+                target,
+                future: Box::pin(future),
+            },
+            abandon: None,
+        });
+        self.executor.inbox.wake();
+    }
+    fn valid_deferred(&self, item: &DeferredCompletion) -> bool {
+        self.valid_scope(item.scope)
+    }
+    pub(crate) fn drain_deferred_completions(&mut self) {
+        if self.executor.deferred_completions.is_empty()
+            || self.executor.draining_completions
+            || self.has_active_lease_or_batch()
+        {
+            return;
+        }
+        self.executor.draining_completions = true;
+        loop {
+            let mut next_deliver: Option<ForegroundDeliver> = None;
+            let mut idx = 0;
+            while idx < self.executor.deferred_completions.len() {
+                if !self.valid_deferred(&self.executor.deferred_completions[idx]) {
+                    self.executor.deferred_completions.remove(idx);
+                    continue;
+                }
+                let target = self.executor.deferred_completions[idx].target;
+                if self.is_entity_leased(target) {
+                    idx += 1;
+                    continue;
+                }
+                if let Some(item) = self.executor.deferred_completions.remove(idx) {
+                    next_deliver = Some(item.deliver);
+                }
+                break;
+            }
+            if let Some(deliver) = next_deliver {
+                let _ = catch_unwind(AssertUnwindSafe(|| {
+                    deliver(self);
+                }));
+                self.flush_effects();
+            } else {
+                break;
+            }
+        }
+        self.executor.draining_completions = false;
     }
     /// Hold subsequent worker jobs until explicitly completed by a test.
     #[cfg(feature = "semantic-driver")]
@@ -302,9 +432,14 @@ impl AppContext {
     /// Cancels all work for this window, including results still in transit.
     pub fn close_window_scope(&mut self, id: WindowScope) {
         if self.valid_scope(TaskScope::Window(id)) {
-            self.executor.revoke(|s| {
-                s == TaskScope::Window(id) || matches!(s,TaskScope::View(v) if v.window==Some(id))
-            });
+            let ends = |s| {
+                s == TaskScope::Window(id)
+                    || matches!(s, TaskScope::View(v) if v.window == Some(id))
+            };
+            self.executor.revoke(ends);
+            self.animations.revoke(ends);
+            self.desktop.revoke(ends);
+            self.desktop.detach_window(id);
             self.remove_window(id.into());
             self.executor.inbox.wake();
         }
@@ -317,16 +452,25 @@ impl AppContext {
     }
     /// Active local tasks and timers.
     pub fn live_task_count(&self) -> usize {
-        self.executor
+        let live_jobs = self
+            .executor
             .jobs
             .iter()
             .filter(|j| self.valid_job(j))
-            .count()
+            .count();
+        let live_deferred = self
+            .executor
+            .deferred_completions
+            .iter()
+            .filter(|d| self.valid_deferred(d))
+            .count();
+        live_jobs + live_deferred
     }
     /// Drains a bounded batch, polls ready tasks once and returns the next timer.
     pub fn update_foreground(&mut self, now: Instant) -> Option<Instant> {
         const BUDGET: usize = 64;
         self.flush_effects();
+        self.drain_deferred_completions();
         let now = self
             .executor
             .inbox
@@ -351,6 +495,38 @@ impl AppContext {
                     catch_unwind(AssertUnwindSafe(|| {
                         f.as_mut().poll(&mut Context::from_waker(&waker)).is_ready()
                     }))
+                }
+                Work::FutureThen { target, future }
+                    if job.signal.ready.swap(false, Ordering::AcqRel) =>
+                {
+                    budget -= 1;
+                    let target_slot = *target;
+                    let waker = Waker::from(job.signal.clone());
+                    let polled = catch_unwind(AssertUnwindSafe(|| {
+                        future.as_mut().poll(&mut Context::from_waker(&waker))
+                    }));
+                    match polled {
+                        Ok(std::task::Poll::Ready(deliver)) => {
+                            if self.is_entity_leased(target_slot) {
+                                self.executor
+                                    .deferred_completions
+                                    .push_back(DeferredCompletion {
+                                        scope: job.scope,
+                                        target: target_slot,
+                                        deliver,
+                                    });
+                                self.executor.inbox.wake();
+                                Ok(true)
+                            } else {
+                                catch_unwind(AssertUnwindSafe(|| {
+                                    deliver(self);
+                                    true
+                                }))
+                            }
+                        }
+                        Ok(std::task::Poll::Pending) => Ok(false),
+                        Err(payload) => Err(payload),
+                    }
                 }
                 Work::Interval { next, period, run } if next.is_some_and(|at| at <= now) => {
                     budget -= 1;
@@ -381,16 +557,20 @@ impl AppContext {
         }
         batch.append(&mut self.executor.jobs);
         self.executor.jobs = batch;
+        let animation_deadline = self.step_animations(now);
         self.flush_effects();
         let mut deadline = None;
-        let mut more = self.executor.inbox.queues().pending();
+        let mut more = self.executor.inbox.queues().pending()
+            || !self.executor.deferred_completions.is_empty();
         for job in &self.executor.jobs {
             if !self.valid_job(job) {
                 more = true;
                 continue;
             }
             match job.work {
-                Work::Future(_) => more |= job.signal.ready.load(Ordering::Acquire),
+                Work::Future(_) | Work::FutureThen { .. } => {
+                    more |= job.signal.ready.load(Ordering::Acquire)
+                }
                 Work::Interval { next: None, .. } => {}
                 Work::Interval {
                     next: Some(next), ..
@@ -399,6 +579,10 @@ impl AppContext {
                     deadline = Some(deadline.map_or(next, |d: Instant| d.min(next)));
                 }
             }
+        }
+        if let Some(anim_at) = animation_deadline {
+            more |= anim_at <= now;
+            deadline = Some(deadline.map_or(anim_at, |d: Instant| d.min(anim_at)));
         }
         if more {
             self.executor.inbox.wake();

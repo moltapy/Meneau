@@ -8,7 +8,10 @@
 //! it to the renderer, keeping DPI scaling, hit testing, focus, and in-scene
 //! text layout managed in one place.
 
-use super::{DesktopSession, DeviceRecoveryEvent, FrameObservation, WindowGeometryEvent, WindowId};
+use super::{
+    BackgroundPolicy, DesktopSession, DeviceRecoveryEvent, FrameObservation, WindowGeometryEvent,
+    WindowId, flush_desktop_commands,
+};
 use crate::frame_pipeline::FramePipeline;
 use meneau_ui::runtime::WindowScope;
 use meneau_window::{DeviceLostReason, FrameStats, PresentationOutcome};
@@ -69,32 +72,59 @@ impl WindowHost {
             generation: 1,
         };
         let scope = session.core.open(id);
-        Self::shared(
+        Self::shared_with_policy(
             Rc::new(RefCell::new(session)),
             id,
             scope,
             window_cx,
             root,
             follow_system_theme,
+            BackgroundPolicy::Fixed,
         )
     }
 
+    #[cfg(any(test, feature = "ui-testing"))]
     pub(super) fn shared(
+        session: Rc<RefCell<DesktopSession>>,
+        id: WindowId,
+        scope: WindowScope,
+        window_cx: WindowContext,
+        root: AnyView,
+        follow_system_theme: bool,
+    ) -> Self {
+        Self::shared_with_policy(
+            session,
+            id,
+            scope,
+            window_cx,
+            root,
+            follow_system_theme,
+            BackgroundPolicy::Fixed,
+        )
+    }
+
+    pub(super) fn shared_with_policy(
         session: Rc<RefCell<DesktopSession>>,
         id: WindowId,
         scope: WindowScope,
         mut window_cx: WindowContext,
         root: AnyView,
         follow_system_theme: bool,
+        background_policy: BackgroundPolicy,
     ) -> Self {
         window_cx.bind_scope(scope);
-        session.borrow_mut().windows.insert(
-            id,
-            super::HostedWindow {
-                scope,
-                redraw: None,
-            },
-        );
+        {
+            let mut guard = session.borrow_mut();
+            guard.core.app.attach_desktop_window(scope);
+            guard.windows.insert(
+                id,
+                super::HostedWindow {
+                    scope,
+                    redraw: None,
+                    background_policy,
+                },
+            );
+        }
         let os_scale_factor = window_cx.scale_factor().max(0.01);
         let ui_scale = 1.0;
         let scale_factor = os_scale_factor * ui_scale;
@@ -289,8 +319,11 @@ impl WindowHost {
         if self.route_inspector(&logical) {
             return false;
         }
-        self.window_cx
-            .dispatch_input(logical, &mut self.session.borrow_mut().core.app)
+        let changed = self
+            .window_cx
+            .dispatch_input(logical, &mut self.session.borrow_mut().core.app);
+        flush_desktop_commands(&self.session);
+        changed
     }
 }
 
@@ -316,6 +349,7 @@ impl WindowView for WindowHost {
             hook(&mut WindowUpdate(self));
             self.session.borrow_mut().hooks.window_update = Some(hook);
         }
+        flush_desktop_commands(&self.session);
         #[cfg(feature = "automation")]
         if let Some(bridge) = &mut self.automation {
             if self.pipeline.prepared
@@ -475,23 +509,28 @@ impl WindowView for WindowHost {
         if let Some(bridge) = &mut self.automation {
             bridge.presentation_outcome(crate::automation::AutomationPresentation::Failed);
         }
-        let mut session = self.session.borrow_mut();
-        if let Some(window) = session.windows.get_mut(&self.id) {
-            window.redraw = Some(redraw.clone());
+        {
+            let mut session = self.session.borrow_mut();
+            if let Some(window) = session.windows.get_mut(&self.id) {
+                window.redraw = Some(redraw.clone());
+            }
+            session.bind();
         }
-        session.bind();
         self.redraw = Some(redraw);
+        flush_desktop_commands(&self.session);
     }
 
     fn system_color_scheme_changed(&mut self, scheme: SystemColorScheme) {
         if self.follow_system_theme {
             let mode = ThemeMode::from_system(scheme);
-            let _ = self
-                .session
-                .borrow_mut()
-                .core
-                .app
-                .update_global::<Theme, _>(|t| t.set_mode(mode));
+            {
+                let mut session = self.session.borrow_mut();
+                let _ = session
+                    .core
+                    .app
+                    .update_global::<Theme, _>(|t| t.set_mode(mode));
+                session.sync_window_backgrounds();
+            }
             if let Some(handle) = self.redraw.as_ref() {
                 handle.request_redraw();
             }
@@ -549,12 +588,13 @@ impl WindowView for WindowHost {
         if self.route_inspector(&event) {
             return Ok(());
         }
-        if self.window_cx.dispatch_input_batch(
+        let changed = self.window_cx.dispatch_input_batch(
             batch,
             event,
             &mut self.session.borrow_mut().core.app,
-        ) && let Some(handle) = self.redraw.as_ref()
-        {
+        );
+        flush_desktop_commands(&self.session);
+        if changed && let Some(handle) = self.redraw.as_ref() {
             handle.request_redraw();
         }
         Ok(())
@@ -576,11 +616,11 @@ impl WindowView for WindowHost {
     }
 
     fn accessibility_action(&mut self, action: meneau_core::A11yAction) {
-        if self
+        let changed = self
             .window_cx
-            .accessibility_action(action, &mut self.session.borrow_mut().core.app)
-            && let Some(handle) = &self.redraw
-        {
+            .accessibility_action(action, &mut self.session.borrow_mut().core.app);
+        flush_desktop_commands(&self.session);
+        if changed && let Some(handle) = &self.redraw {
             handle.request_redraw();
         }
     }
@@ -597,11 +637,11 @@ impl WindowView for WindowHost {
             ImeEvent::Disabled => ImeUpdate::Disabled,
             _ => return Ok(()),
         };
-        if self
+        let changed = self
             .window_cx
-            .dispatch_ime(update, &mut self.session.borrow_mut().core.app)
-            && let Some(handle) = self.redraw.as_ref()
-        {
+            .dispatch_ime(update, &mut self.session.borrow_mut().core.app);
+        flush_desktop_commands(&self.session);
+        if changed && let Some(handle) = self.redraw.as_ref() {
             handle.request_redraw();
         }
         Ok(())

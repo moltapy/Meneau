@@ -27,6 +27,7 @@ use crate::runtime::element::{
     UiElement, WindowContext, div, text,
 };
 use crate::runtime::store::{AppContext, Entity, EntityContext, EventEmitter, SharedString};
+use crate::runtime::transaction::UiAction;
 
 use super::modal::modal;
 use super::scroll_view::{ScrollViewModel, scroll_view};
@@ -38,6 +39,65 @@ const COMMAND_LIST_MAX_HEIGHT: f32 = 320.0;
 type SelectCallback = Rc<RefCell<dyn FnMut(&CommandId, &mut WindowContext, &mut AppContext)>>;
 type DismissCallback = Rc<RefCell<dyn FnMut(&mut WindowContext, &mut AppContext)>>;
 type QueryCallback = Rc<RefCell<dyn FnMut(&str, &mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum PaletteSelectHandler {
+    Legacy(SelectCallback),
+    Action(UiAction<CommandId>),
+}
+
+impl PaletteSelectHandler {
+    fn invoke(
+        &self,
+        id: &CommandId,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(id, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(id, false, control, window, cx);
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+enum PaletteDismissHandler {
+    Legacy(DismissCallback),
+    Action(UiAction<()>),
+}
+
+impl PaletteDismissHandler {
+    fn invoke(
+        &self,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(&(), false, control, window, cx);
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+enum PaletteQueryHandler {
+    Legacy(QueryCallback),
+    Action(UiAction<SharedString>),
+}
 
 /// One selectable command item inside a [`CommandPalette`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -875,9 +935,9 @@ pub struct CommandPalette {
     width: Pixels,
     z_index: i32,
     focus_id: Option<FocusId>,
-    on_select: Option<SelectCallback>,
-    on_dismiss: Option<DismissCallback>,
-    on_query_change: Option<QueryCallback>,
+    on_select: Option<PaletteSelectHandler>,
+    on_dismiss: Option<PaletteDismissHandler>,
+    on_query_change: Option<PaletteQueryHandler>,
 }
 
 impl CommandPalette {
@@ -974,7 +1034,13 @@ impl CommandPalette {
         mut self,
         handler: impl FnMut(&CommandId, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_select = Some(Rc::new(RefCell::new(handler)));
+        self.on_select = Some(PaletteSelectHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when a command is selected by click or `Enter`.
+    pub fn on_select_action(mut self, action: UiAction<CommandId>) -> Self {
+        self.on_select = Some(PaletteSelectHandler::Action(action));
         self
     }
 
@@ -983,7 +1049,15 @@ impl CommandPalette {
         mut self,
         handler: impl FnMut(&mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_dismiss = Some(Rc::new(RefCell::new(handler)));
+        self.on_dismiss = Some(PaletteDismissHandler::Legacy(Rc::new(RefCell::new(
+            handler,
+        ))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when the palette is dismissed via `Escape` or backdrop click.
+    pub fn on_dismiss_action(mut self, action: UiAction<()>) -> Self {
+        self.on_dismiss = Some(PaletteDismissHandler::Action(action));
         self
     }
 
@@ -992,7 +1066,13 @@ impl CommandPalette {
         mut self,
         handler: impl FnMut(&str, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_query_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_query_change = Some(PaletteQueryHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when text input edits the query string.
+    pub fn on_query_change_action(mut self, action: UiAction<SharedString>) -> Self {
+        self.on_query_change = Some(PaletteQueryHandler::Action(action));
         self
     }
 
@@ -1152,7 +1232,7 @@ impl CommandPalette {
                                 }
                             });
                             if let Some(updated) = updated {
-                                ime_query_cb.notify(updated, window, cx);
+                                ime_query_cb.notify(updated, Some(control), window, cx);
                             }
                         } else if ime_open.get() && !committed.is_empty() {
                             let updated = {
@@ -1162,7 +1242,7 @@ impl CommandPalette {
                                 snap.set_query(&next);
                                 next
                             };
-                            ime_query_cb.notify(updated, window, cx);
+                            ime_query_cb.notify(updated, Some(control), window, cx);
                         }
                         control.stop_propagation();
                     }
@@ -1356,10 +1436,8 @@ impl CommandPalette {
                                 None
                             };
                             if let Some(confirmed_id) = confirmed {
-                                if let Some(cb) = click_cb.as_ref()
-                                    && let Ok(mut f) = cb.try_borrow_mut()
-                                {
-                                    f(&confirmed_id, window, cx);
+                                if let Some(cb) = click_cb.as_ref() {
+                                    cb.invoke(&confirmed_id, Some(control), window, cx);
                                 }
                             } else {
                                 window.focus(resolved_focus);
@@ -1423,7 +1501,7 @@ impl CommandPalette {
                         updated = Some(h.model().query().to_owned());
                     });
                     if let Some(updated) = updated {
-                        text_query_cb.notify(updated, window, cx);
+                        text_query_cb.notify(updated, Some(control), window, cx);
                         control.stop_propagation();
                         control.prevent_default();
                     }
@@ -1435,7 +1513,7 @@ impl CommandPalette {
                         snap.set_query(&next);
                         next
                     };
-                    text_query_cb.notify(updated, window, cx);
+                    text_query_cb.notify(updated, Some(control), window, cx);
                     control.stop_propagation();
                     control.prevent_default();
                 }
@@ -1520,7 +1598,7 @@ impl CommandPalette {
                                 window.cancel_active_composition();
                             }
                             if let Some(updated) = updated {
-                                key_query_cb.notify(updated, window, cx);
+                                key_query_cb.notify(updated, Some(control), window, cx);
                             }
                             control.stop_propagation();
                             control.prevent_default();
@@ -1539,7 +1617,7 @@ impl CommandPalette {
                                 snap.set_query(&next);
                                 next
                             };
-                            key_query_cb.notify(updated, window, cx);
+                            key_query_cb.notify(updated, Some(control), window, cx);
                             control.stop_propagation();
                             control.prevent_default();
                         }
@@ -1565,10 +1643,8 @@ impl CommandPalette {
                             id
                         };
                         if let Some(id) = confirmed {
-                            if let Some(cb) = key_select_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(&id, window, cx);
+                            if let Some(cb) = key_select_cb.as_ref() {
+                                cb.invoke(&id, Some(control), window, cx);
                             }
                             control.stop_propagation();
                             control.prevent_default();
@@ -1592,10 +1668,8 @@ impl CommandPalette {
                             window.invalidate_interaction(cx);
                         } else {
                             key_open.set(false);
-                            if let Some(cb) = key_dismiss_cb.as_ref()
-                                && let Ok(mut f) = cb.try_borrow_mut()
-                            {
-                                f(window, cx);
+                            if let Some(cb) = key_dismiss_cb.as_ref() {
+                                cb.invoke(Some(control), window, cx);
                             }
                         }
                         control.stop_propagation();
@@ -1617,10 +1691,8 @@ impl CommandPalette {
                 if let Some(host) = close_host.as_ref() {
                     host.update(cx, |h, hcx| h.dismiss(hcx));
                 }
-                if let Some(cb) = close_cb.as_ref()
-                    && let Ok(mut f) = cb.try_borrow_mut()
-                {
-                    f(window, cx);
+                if let Some(cb) = close_cb.as_ref() {
+                    cb.invoke(None, window, cx);
                 }
             });
 
@@ -1634,30 +1706,44 @@ impl CommandPalette {
 
 #[derive(Clone)]
 struct QueryNotifier {
-    cb: Option<QueryCallback>,
+    cb: Option<PaletteQueryHandler>,
     pending: Rc<RefCell<std::collections::VecDeque<String>>>,
 }
 
 impl QueryNotifier {
-    fn new(cb: Option<QueryCallback>) -> Self {
+    fn new(cb: Option<PaletteQueryHandler>) -> Self {
         Self {
             cb,
             pending: Rc::new(RefCell::new(std::collections::VecDeque::new())),
         }
     }
 
-    fn notify(&self, query: String, window: &mut WindowContext, cx: &mut AppContext) {
-        let Some(cb) = self.cb.as_ref() else {
+    fn notify(
+        &self,
+        query: String,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        let Some(handler) = self.cb.as_ref() else {
             return;
         };
-        let Ok(mut f) = cb.try_borrow_mut() else {
-            self.pending.borrow_mut().push_back(query);
-            return;
-        };
-        let mut next = Some(query);
-        while let Some(q) = next {
-            f(&q, window, cx);
-            next = self.pending.borrow_mut().pop_front();
+        match handler {
+            PaletteQueryHandler::Legacy(cb) => {
+                let Ok(mut f) = cb.try_borrow_mut() else {
+                    self.pending.borrow_mut().push_back(query);
+                    return;
+                };
+                let mut next = Some(query);
+                while let Some(q) = next {
+                    f(&q, window, cx);
+                    next = self.pending.borrow_mut().pop_front();
+                }
+            }
+            PaletteQueryHandler::Action(action) => {
+                let shared = SharedString::from(query);
+                action.dispatch_widget(&shared, false, control, window, cx);
+            }
         }
     }
 }

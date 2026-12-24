@@ -64,27 +64,29 @@ pub use meneau_ui::runtime;
 #[cfg(feature = "window")]
 pub use meneau_window as window;
 pub use runtime::{
-    ActionError, AnchorPosition, BoundsSnapshot, CancellationToken, CanvasInfo, Clock, CommandItem,
-    CommandPalette, CommandPaletteEntry, CommandPaletteEvent, CommandPaletteHost,
-    CommandPaletteModel, CommandPaletteState, DataGrid, DataGridColumn, DataGridEvent,
-    DataGridModel, DataGridRow, DataGridSort, Delivery, Dialog, Dock, Entity, HitRegion, Inspector,
-    InspectorRow, IntoNode, Markdown, Menu, MenuBar, MenuBarEvent, MenuBarItem, MenuBarModel, Node,
-    Painter, Popover, PostError, PostStatus, Progress, Radio, RadioGroup, RadioGroupEvent,
-    RadioGroupModel, RadioOption, RichText, ScrollAxis, ScrollBarMetrics, ScrollView, Select,
-    SelectOption, Slider, SliderEvent, SliderModel, SortDirection, SpinBox, SpinBoxEvent,
-    SpinBoxModel, Splitter, Surface, SurfaceContext, SurfaceError, SurfaceEvent, SurfaceNode,
-    Switch, SystemClock, TabBar, Task, TaskError, TaskScope, Toast, ToastKind, Toolbar,
-    ToolbarEvent, ToolbarItem, ToolbarModel, Tooltip, Transaction, Tree, TreeEvent, TreeItem,
-    TreeModel, Ui, UiAction, View, ViewScope, VirtualClock, WakeKey, WakeStats, WeakEntity,
-    WindowScope, canvas, command_palette, data_grid, dialog, inspector, layout_anchor, menu_bar,
-    observe_bounds, progress, progress_indeterminate, radio, radio_group, slider, spin_box,
-    surface, switch, toast, toolbar, tree,
+    ActionError, AnchorPosition, AnimationId, BoundDataGrid, BoundMenuBar, BoundToolbar, BoundTree,
+    BoundsSnapshot, CancellationToken, CanvasInfo, Clock, CommandItem, CommandPalette,
+    CommandPaletteEntry, CommandPaletteEvent, CommandPaletteHost, CommandPaletteModel,
+    CommandPaletteState, DataGrid, DataGridColumn, DataGridEvent, DataGridModel, DataGridRow,
+    DataGridSort, Delivery, Dialog, Dock, Entity, FillRule, HitRegion, Icon, IconElement,
+    Inspector, InspectorRow, IntoNode, LineCap, LineJoin, LocalFileDropEvent, Markdown, Menu,
+    MenuBar, MenuBarEvent, MenuBarItem, MenuBarModel, Node, Painter, Path, PathBuilder, PathError,
+    Popover, PostError, PostStatus, Progress, Radio, RadioGroup, RadioGroupEvent, RadioGroupModel,
+    RadioOption, RichText, ScrollAxis, ScrollBarMetrics, ScrollChange, ScrollView, Select,
+    SelectChange, SelectOption, Slider, SliderEvent, SliderModel, SortDirection, SpinBox,
+    SpinBoxEvent, SpinBoxModel, SplitResize, Splitter, StrokeStyle, Surface, SurfaceContext,
+    SurfaceError, SurfaceEvent, SurfaceNode, Switch, SystemClock, TabBar, Task, TaskError,
+    TaskScope, Toast, ToastKind, Toolbar, ToolbarEvent, ToolbarItem, ToolbarModel, Tooltip,
+    Transaction, Tree, TreeEvent, TreeItem, TreeModel, Ui, UiAction, View, ViewScope, VirtualClock,
+    WakeKey, WakeStats, WeakEntity, WindowScope, canvas, command_palette, data_grid, dialog, icon,
+    inspector, layout_anchor, menu_bar, observe_bounds, progress, progress_indeterminate, radio,
+    radio_group, slider, spin_box, surface, switch, toast, toolbar, tree,
 };
 #[cfg(feature = "ui-editing")]
 pub use runtime::{
-    ControlledTextArea, DocumentKey, EditIntent, EditOutcome, EditRejection, EditRequest,
-    EditTicket, PendingEdit, ProjectionError, ProjectionSpec, TextArea, TextAreaEvent, TextField,
-    TextSnapshot, ViewKey,
+    BoundControlledTextArea, ControlledTextArea, DocumentKey, EditIntent, EditOutcome,
+    EditRejection, EditRequest, EditTicket, PendingEdit, ProjectionError, ProjectionSpec, TextArea,
+    TextAreaEvent, TextAreaHit, TextAreaHover, TextField, TextSnapshot, ViewKey,
 };
 
 pub use crate::config::{Config, ConfigError};
@@ -94,7 +96,9 @@ pub use meneau_config::{
     app_data_dir, app_logs_dir,
 };
 pub use meneau_core::desktop::{
-    CapabilityStatus, ClipboardFormat, DesktopError, DialogOutcome, RevealOutcome, TrayLeaseId,
+    CapabilityStatus, ClipboardFormat, DesktopDialogRequest, DesktopDialogResponse, DesktopError,
+    DialogOutcome, DialogRequestId, FileDialogRequest, FileFilter, MessageChoice, MessageChoices,
+    MessageDialogRequest, MessageLevel, Pick, RevealOutcome, TrayLeaseId,
 };
 pub use meneau_core::{
     AvailableSpace, BlendMode, BoxShadow, ClickCount, ClickTracker, Color, ConicGradient,
@@ -127,11 +131,13 @@ pub use meneau_theme::{
 #[cfg(feature = "theme-config")]
 pub use meneau_theme::{ThemeConfig, ThemeConfigError, ThemePatch};
 pub use meneau_ui::{
-    Binding, Command, CommandId, CommandOutcome, CommandRegistry, CommandRegistryError,
-    CommandRoute, CommandRouter, KeyChord, KeyChordParseError, KeyConditions, KeyContextStack,
+    Animatable, Animation, AnimationDirection, AnimationRepeat, AnimationSpec, Binding, Command,
+    CommandId, CommandOutcome, CommandRegistry, CommandRegistryError, CommandRoute, CommandRouter,
+    Easing, FrameClock, FrameTime, KeyChord, KeyChordParseError, KeyConditions, KeyContextStack,
     KeySequence, KeySequenceResult, KeySequenceState, Keymap, KeymapConfigError, KeymapConflict,
-    KeymapConflictKind, KeymapSerializeError, Receiver, Recv, SendError, TryRecvError, WhenExpr,
-    WhenExprParseError, channel,
+    KeymapConflictKind, KeymapSerializeError, MotionPreference, Receiver, Recv, SendError, Spring,
+    SpringConfig, Transition, TransitionProperty, TryRecvError, WhenExpr, WhenExprParseError,
+    channel,
 };
 #[cfg(feature = "devtools")]
 pub use runtime::devtools::{
@@ -192,18 +198,20 @@ pub mod prelude {
         Accessibility, AccessibilityLive, AccessibilityRole, AlignContent, AlignItems, AlignSelf,
         AvailableSpace, BlendMode, BoxShadow, ClickCount, ClickTracker, Clipboard,
         ClipboardContent, ClipboardFormats, Color, ConicGradient, Corners, CursorIcon, Damage,
-        DesktopPoint, DevicePixels, DevicePoint, DeviceRect, Edges, ElementId, ElementKey,
-        FallbackReason, FileDropEvent, FlexWrap, FrameReport, Gradient, GradientId, GradientStop,
-        GridAutoFlow, GridLine, GridPlacement, GridTrack, ImageData, ImageError, ImageFit, ImageId,
-        InputBatchId, InputEvent, InputKey, Insets, JustifyContent, JustifyItems, KeyState,
-        LayoutEngine, LayoutHandle, LayoutNode, LayoutStats, LayoutTree, Length, LinearGradient,
-        LogicalPoint, Measure, MeasureInput, MemoryClipboard, Modifiers, PaintSlotId, Pixels,
-        PixelsExt, Point, PointerButton, PointerCapture, PointerContact, PointerEvent, PointerId,
-        PointerTilt, PopupAlign, PopupGeometry, PopupPlacement, PopupSide, PopupSpec, Position,
-        QuarterTurn, RadialGradient, Rect, ScaledPixels, Scene, SceneCommand, SceneTextRun,
-        ScrollDelta, ScrollDirection, ScrollUnit, Size, Style, SystemColorScheme, TextDecoration,
-        TextDirection, TextId, TextStyleSpan, TransformOrigin, WindowInput, format_shortcut,
-        place_popup, platform_shortcut, px,
+        DesktopDialogRequest, DesktopDialogResponse, DesktopError, DesktopPoint, DevicePixels,
+        DevicePoint, DeviceRect, DialogOutcome, DialogRequestId, Edges, ElementId, ElementKey,
+        FallbackReason, FileDialogRequest, FileDropEvent, FileFilter, FlexWrap, FrameReport,
+        Gradient, GradientId, GradientStop, GridAutoFlow, GridLine, GridPlacement, GridTrack,
+        ImageData, ImageError, ImageFit, ImageId, InputBatchId, InputEvent, InputKey, Insets,
+        JustifyContent, JustifyItems, KeyState, LayoutEngine, LayoutHandle, LayoutNode,
+        LayoutStats, LayoutTree, Length, LinearGradient, LogicalPoint, Measure, MeasureInput,
+        MemoryClipboard, MessageChoice, MessageChoices, MessageDialogRequest, MessageLevel,
+        Modifiers, PaintSlotId, Pick, Pixels, PixelsExt, Point, PointerButton, PointerCapture,
+        PointerContact, PointerEvent, PointerId, PointerTilt, PopupAlign, PopupGeometry,
+        PopupPlacement, PopupSide, PopupSpec, Position, QuarterTurn, RadialGradient, Rect,
+        ScaledPixels, Scene, SceneCommand, SceneTextRun, ScrollDelta, ScrollDirection, ScrollUnit,
+        Size, Style, SystemColorScheme, TextDecoration, TextDirection, TextId, TextStyleSpan,
+        TransformOrigin, WindowInput, format_shortcut, place_popup, platform_shortcut, px,
     };
     pub use meneau_i18n::{
         Catalog, Locale, LocaleError, Localizer, LocalizerError, PluralCategory, PluralRule,
@@ -225,43 +233,48 @@ pub mod prelude {
     #[cfg(feature = "theme-config")]
     pub use meneau_theme::{ThemeConfig, ThemePatch};
     pub use meneau_ui::runtime::{
-        ActionError, AnchorPosition, AnyView, AppContext, AppId, AppWakeHandle, BoundsSnapshot,
-        CancellationToken, CanvasInfo, CaptureEndReason, ClickEvent, Clock, CommandItem,
-        CommandPalette, CommandPaletteEntry, CommandPaletteEvent, CommandPaletteHost,
+        ActionError, AnchorPosition, AnimationId, AnyView, AppContext, AppId, AppWakeHandle,
+        BoundsSnapshot, CancellationToken, CanvasInfo, CaptureEndReason, ClickEvent, Clock,
+        CommandItem, CommandPalette, CommandPaletteEntry, CommandPaletteEvent, CommandPaletteHost,
         CommandPaletteModel, CommandPaletteState, DataGrid, DataGridColumn, DataGridEvent,
         DataGridModel, DataGridRow, DataGridSort, Delivery, Dialog, Div, Dock, DockEvent,
         DockModel, DockNode, DockPaneId, Entity, EntityContext, EventControl, EventEmitter,
-        EventPhase, FocusId, HitRegion, ImeUpdate, InlineToken, Inspector, InspectorRow,
-        InteractKey, IntoNode, KeyAction, KeyDownEvent, KeyUpEvent, Markdown, MarkdownBlock, Memo,
-        Menu, MenuBar, MenuBarEvent, MenuBarItem, MenuBarModel, MenuEvent, MenuItemSpec, MenuModel,
-        Modal, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Node, Painter, PointerCaptureLease,
-        Popover, PostError, PostStatus, Progress, Radio, RadioGroup, RadioGroupEvent,
-        RadioGroupModel, RadioOption, Reactive, ReadSignal, RichSpan, RichText, ScrollAxis,
-        ScrollBarMetrics, ScrollEvent, ScrollView, ScrollViewModel, Select, SelectEvent,
-        SelectModel, SelectOption, SharedString, Signal, SizingPolicy, Slider, SliderEvent,
-        SliderModel, SortDirection, SpinBox, SpinBoxEvent, SpinBoxModel, SplitDirection, Splitter,
-        SplitterModel, Subscription, Surface, SurfaceContext, SurfaceError, SurfaceEvent,
-        SurfaceNode, Switch, SystemClock, TabBar, TabBarEvent, TabBarModel, TabSpec, Task,
-        TaskError, TaskScope, TextElement, TextInputClient, TextInputEvent, TextMeasurer,
-        TextSelectionModel, TextSelectionPoint, Toast, ToastKind, Toolbar, ToolbarEvent,
-        ToolbarItem, ToolbarModel, Tooltip, Transaction, Tree, TreeEvent, TreeItem, TreeModel, Ui,
-        UiAction, VariableHeightVirtualList, View, ViewScope, VirtualClock, WakeKey, WakeStats,
-        WeakEntity, WeakSignal, WindowContext, WindowScope, button, canvas, checkbox,
-        command_palette, data_grid, dialog, div, dock, inspector, layout_anchor, list_row,
-        markdown, menu, menu_bar, modal, observe_bounds, popover, progress, progress_indeterminate,
-        radio, radio_group, rich_text, scroll_view, select, slider, spin_box, splitter, surface,
-        switch, tab, tab_bar, text, toast, toolbar, tooltip, tree,
+        EventPhase, FillRule, FocusId, HitRegion, Icon, IconElement, ImeUpdate, InlineToken,
+        Inspector, InspectorRow, InteractKey, IntoNode, KeyAction, KeyDownEvent, KeyUpEvent,
+        LineCap, LineJoin, LocalFileDropEvent, Markdown, MarkdownBlock, Memo, Menu, MenuBar,
+        MenuBarEvent, MenuBarItem, MenuBarModel, MenuEvent, MenuItemSpec, MenuModel, Modal,
+        MouseDownEvent, MouseMoveEvent, MouseUpEvent, Node, Painter, PathBuilder, PathError,
+        PointerCaptureLease, Popover, PostError, PostStatus, Progress, Radio, RadioGroup,
+        RadioGroupEvent, RadioGroupModel, RadioOption, Reactive, ReadSignal, RichSpan, RichText,
+        ScrollAxis, ScrollBarMetrics, ScrollChange, ScrollEvent, ScrollView, ScrollViewModel,
+        Select, SelectChange, SelectEvent, SelectModel, SelectOption, SharedString, Signal,
+        SizingPolicy, Slider, SliderEvent, SliderModel, SortDirection, SpinBox, SpinBoxEvent,
+        SpinBoxModel, SplitDirection, SplitResize, Splitter, SplitterModel, StrokeStyle,
+        Subscription, Surface, SurfaceContext, SurfaceError, SurfaceEvent, SurfaceNode, Switch,
+        SystemClock, TabBar, TabBarEvent, TabBarModel, TabSpec, Task, TaskError, TaskScope,
+        TextElement, TextInputClient, TextInputEvent, TextMeasurer, TextSelectionModel,
+        TextSelectionPoint, Toast, ToastKind, Toolbar, ToolbarEvent, ToolbarItem, ToolbarModel,
+        Tooltip, Transaction, Tree, TreeEvent, TreeItem, TreeModel, Ui, UiAction,
+        VariableHeightVirtualList, View, ViewScope, VirtualClock, WakeKey, WakeStats, WeakEntity,
+        WeakSignal, WindowContext, WindowScope, button, canvas, checkbox, command_palette,
+        data_grid, dialog, div, dock, icon, inspector, layout_anchor, list_row, markdown, menu,
+        menu_bar, modal, observe_bounds, popover, progress, progress_indeterminate, radio,
+        radio_group, rich_text, scroll_view, select, slider, spin_box, splitter, surface, switch,
+        tab, tab_bar, text, toast, toolbar, tooltip, tree,
     };
     #[cfg(feature = "ui-editing")]
     pub use meneau_ui::runtime::{
         ControlledTextArea, DocumentKey, EditIntent, EditOutcome, EditRejection, EditRequest,
         EditTicket, PendingEdit, PreeditState, ProjectionError, ProjectionSpec, TextArea,
-        TextAreaDiagnostic, TextAreaEvent, TextAreaModel, TextField, TextFieldEvent,
-        TextFieldModel, TextSnapshot, ViewKey, text_area, text_field,
+        TextAreaDiagnostic, TextAreaEvent, TextAreaHit, TextAreaHover, TextAreaModel, TextField,
+        TextFieldEvent, TextFieldModel, TextSnapshot, ViewKey, text_area, text_field,
     };
     pub use meneau_ui::{
-        KeyChord, KeyConditions, KeyContextStack, KeySequence, KeySequenceResult, KeySequenceState,
-        Keymap, KeymapConflict, KeymapConflictKind, WhenExpr, WhenExprParseError,
+        Animatable, Animation, AnimationDirection, AnimationRepeat, AnimationSpec, Easing,
+        FrameClock, FrameTime, KeyChord, KeyConditions, KeyContextStack, KeySequence,
+        KeySequenceResult, KeySequenceState, Keymap, KeymapConflict, KeymapConflictKind,
+        MotionPreference, Spring, SpringConfig, Transition, TransitionProperty, WhenExpr,
+        WhenExprParseError,
     };
 }
 

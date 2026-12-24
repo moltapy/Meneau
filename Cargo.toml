@@ -13,7 +13,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -30,14 +30,17 @@ cosmic-text = "0.19.0"
 criterion = "0.8.2"
 fontdb = "0.23"
 insta = "1.49.0"
-meneau-config = { default-features = false, version = "0.3.0", path = "crates/meneau-config" }
-meneau-core = { default-features = false, version = "0.3.0", path = "crates/meneau-core" }
-meneau-i18n = { default-features = false, version = "0.3.0", path = "crates/meneau-i18n" }
-meneau-render = { default-features = false, version = "0.3.0", path = "crates/meneau-render" }
-meneau-text = { default-features = false, version = "0.3.0", path = "crates/meneau-text" }
-meneau-theme = { default-features = false, version = "0.3.0", path = "crates/meneau-theme" }
-meneau-ui = { default-features = false, version = "0.3.0", path = "crates/meneau-ui" }
-meneau-window = { default-features = false, version = "0.3.0", path = "crates/meneau-window" }
+meneau-config = { default-features = false, version = "0.3.1", path = "crates/meneau-config" }
+meneau-core = { default-features = false, version = "0.3.1", path = "crates/meneau-core" }
+meneau-i18n = { default-features = false, version = "0.3.1", path = "crates/meneau-i18n" }
+meneau-render = { default-features = false, version = "0.3.1", path = "crates/meneau-render" }
+meneau-text = { default-features = false, version = "0.3.1", path = "crates/meneau-text" }
+meneau-theme = { default-features = false, version = "0.3.1", path = "crates/meneau-theme" }
+meneau-ui = { default-features = false, version = "0.3.1", path = "crates/meneau-ui" }
+meneau-window = { default-features = false, version = "0.3.1", path = "crates/meneau-window" }
+# Keep ordered-float unified below 5.5 (which bumped MSRV to 1.90) so fresh
+# Rust 1.89 / edition-2021 / stable-locked consumers of wgpu-hal resolve 5.4.x.
+ordered-float = { version = ">=5.4, <5.5", default-features = false }
 parking_lot = "0.12"
 pollster = "1.0"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -50,3 +53,4 @@ unicode-script = "0.5.8"
 unicode-segmentation = "1.13"
 wgpu = "30.0.2"
 winit = "0.30.13"
+zeno = "0.3.3"

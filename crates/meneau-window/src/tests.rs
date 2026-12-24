@@ -2568,3 +2568,67 @@ fn g13_native_pixel_scroll_and_lines_at_all_scales() {
         }
     }
 }
+
+#[test]
+fn dialog_pick_alias_unifies_with_meneau_core_pick() {
+    fn accepts_core_pick(
+        p: meneau_core::Pick<std::path::PathBuf>,
+    ) -> crate::dialog::Pick<std::path::PathBuf> {
+        p
+    }
+    let sample: crate::dialog::Pick<std::path::PathBuf> = Ok(meneau_core::DialogOutcome::Cancelled);
+    assert_eq!(accepts_core_pick(sample.clone()), sample);
+}
+
+#[test]
+fn desktop_dialog_message_level_and_choices_map_cleanly() {
+    use crate::dialog::{map_message_choices, map_message_level, map_message_result};
+    use meneau_core::{DialogOutcome, MessageChoice, MessageChoices, MessageLevel};
+
+    assert!(matches!(
+        map_message_level(MessageLevel::Info),
+        rfd::MessageLevel::Info
+    ));
+    assert!(matches!(
+        map_message_level(MessageLevel::Warning),
+        rfd::MessageLevel::Warning
+    ));
+    assert!(matches!(
+        map_message_level(MessageLevel::Error),
+        rfd::MessageLevel::Error
+    ));
+
+    assert!(matches!(
+        map_message_choices(MessageChoices::Ok),
+        rfd::MessageButtons::Ok
+    ));
+    assert!(matches!(
+        map_message_choices(MessageChoices::OkCancel),
+        rfd::MessageButtons::OkCancel
+    ));
+    assert!(matches!(
+        map_message_choices(MessageChoices::YesNo),
+        rfd::MessageButtons::YesNo
+    ));
+    assert!(matches!(
+        map_message_choices(MessageChoices::YesNoCancel),
+        rfd::MessageButtons::YesNoCancel
+    ));
+
+    assert_eq!(
+        map_message_result(rfd::MessageDialogResult::Yes),
+        DialogOutcome::Selected(MessageChoice::Yes)
+    );
+    assert_eq!(
+        map_message_result(rfd::MessageDialogResult::No),
+        DialogOutcome::Selected(MessageChoice::No)
+    );
+    assert_eq!(
+        map_message_result(rfd::MessageDialogResult::Ok),
+        DialogOutcome::Selected(MessageChoice::Ok)
+    );
+    assert_eq!(
+        map_message_result(rfd::MessageDialogResult::Cancel),
+        DialogOutcome::Cancelled
+    );
+}

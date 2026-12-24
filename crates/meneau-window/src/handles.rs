@@ -291,6 +291,45 @@ impl RedrawHandle {
                 });
         }
     }
+
+    /// Updates the window title asynchronously on the event loop thread.
+    ///
+    /// Safe to call from any thread; calling after the window has closed is a
+    /// no-op.
+    pub fn set_title(&self, title: impl Into<String>) {
+        if self.window.strong_count() > 0 {
+            let _ = self.proxy.send_event(WindowUserEvent::SetTitle {
+                id: self.id,
+                title: title.into(),
+            });
+        }
+    }
+
+    /// Starts an asynchronous native file, folder, or message dialog parented
+    /// to this window.
+    ///
+    /// Safe to call from any thread without blocking the event loop. Returns
+    /// `Err(DesktopError::Unavailable(_))` immediately if the window or event
+    /// loop has already closed; once `Ok(())` is returned, `complete` is
+    /// guaranteed to be called once with the dialog result.
+    pub fn begin_dialog(
+        &self,
+        request: meneau_core::DesktopDialogRequest,
+        complete: impl FnOnce(meneau_core::DesktopDialogResponse) + Send + 'static,
+    ) -> Result<(), meneau_core::DesktopError> {
+        if self.window.strong_count() == 0 {
+            return Err(meneau_core::DesktopError::Unavailable(
+                "window is closed".into(),
+            ));
+        }
+        self.proxy
+            .send_event(WindowUserEvent::BeginDialog {
+                id: self.id,
+                request,
+                complete: Box::new(complete),
+            })
+            .map_err(|_| meneau_core::DesktopError::Unavailable("event loop closed".into()))
+    }
 }
 
 impl fmt::Debug for RedrawHandle {
@@ -429,6 +468,15 @@ pub(crate) enum WindowUserEvent {
         visible: bool,
     },
     ShowAndFocus(WindowId),
+    SetTitle {
+        id: WindowId,
+        title: String,
+    },
+    BeginDialog {
+        id: WindowId,
+        request: meneau_core::DesktopDialogRequest,
+        complete: crate::dialog::DialogCompletion,
+    },
 }
 
 impl From<accesskit_winit::Event> for WindowUserEvent {

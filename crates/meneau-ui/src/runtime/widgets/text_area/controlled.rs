@@ -454,6 +454,7 @@ impl TextAreaModel {
 /// a visible preedit without that marker allows a bare commit as new input.
 /// A new nonempty preedit or IME activation begins a fresh session.
 #[derive(Clone)]
+#[must_use]
 pub struct ControlledTextArea {
     model: Entity<TextAreaModel>,
 }
@@ -484,6 +485,21 @@ impl ControlledTextArea {
             m
         });
         Ok(Self { model })
+    }
+
+    /// Binds a mount-scoped view action observing typed [`TextAreaEvent`] emissions
+    /// (including [`TextAreaEvent::EditRequested`] and [`TextAreaEvent::EditRejected`]).
+    ///
+    /// The returned [`BoundControlledTextArea`] renders directly as a
+    /// [`UiElement`](crate::runtime::UiElement) or exposes its [`TextArea`] builder
+    /// via [`BoundControlledTextArea::element`].
+    pub fn on_event(
+        &self,
+        action: crate::runtime::transaction::UiAction<TextAreaEvent>,
+    ) -> BoundControlledTextArea {
+        BoundControlledTextArea {
+            area: self.element().on_event(action),
+        }
     }
     /// Publish a snapshot after a successful edit, a scroll or an external update.
     pub fn update(
@@ -703,6 +719,72 @@ impl ControlledTextArea {
                 Ok(())
             })
             .ok_or(EditRejection::Closed)?
+    }
+}
+
+/// Action-bound [`ControlledTextArea`] view element returned by [`ControlledTextArea::on_event`].
+#[must_use]
+pub struct BoundControlledTextArea {
+    area: TextArea,
+}
+
+impl BoundControlledTextArea {
+    /// Sets a stable identity for hit testing and semantic automation.
+    pub fn key(mut self, key: impl Into<crate::runtime::InteractKey>) -> Self {
+        self.area = self.area.key(key);
+        self
+    }
+
+    /// Replaces the mount-scoped view action observing typed [`TextAreaEvent`] emissions.
+    pub fn on_event(
+        mut self,
+        action: crate::runtime::transaction::UiAction<TextAreaEvent>,
+    ) -> Self {
+        self.area = self.area.on_event(action);
+        self
+    }
+
+    /// Unwraps the underlying [`TextArea`] builder with the event action bound.
+    pub fn element(self) -> TextArea {
+        self.area
+    }
+}
+
+impl crate::runtime::element::UiElement for BoundControlledTextArea {
+    type RequestLayoutState = TextAreaLayoutState;
+    type PrepaintState = TextAreaPrepaintState;
+
+    fn request_layout(
+        &mut self,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) -> (meneau_core::Element, Self::RequestLayoutState) {
+        self.area.request_layout(window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        bounds: Rect,
+        node: &meneau_core::LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) -> Self::PrepaintState {
+        self.area.prepaint(bounds, node, layout, window, cx)
+    }
+
+    fn paint(
+        &mut self,
+        bounds: Rect,
+        node: &meneau_core::LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+        scene: &mut meneau_core::Scene,
+    ) {
+        self.area
+            .paint(bounds, node, layout, prepaint, window, cx, scene);
     }
 }
 

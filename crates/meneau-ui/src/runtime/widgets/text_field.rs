@@ -29,6 +29,7 @@ use crate::runtime::element::{
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, ReadSignal, SharedString, Signal,
 };
+use crate::runtime::transaction::UiAction;
 
 /// Typed events emitted by [`TextFieldModel`] via [`EventEmitter`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +44,33 @@ pub enum TextFieldEvent {
 }
 
 type FieldCallback = Rc<RefCell<dyn FnMut(&SharedString, &mut WindowContext, &mut AppContext)>>;
+
+#[derive(Clone)]
+enum FieldHandler {
+    Legacy(FieldCallback),
+    Action(UiAction<SharedString>),
+}
+
+impl FieldHandler {
+    fn invoke(
+        &self,
+        value: &SharedString,
+        control: Option<&mut crate::runtime::element::EventControl>,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        match self {
+            Self::Legacy(cb) => {
+                if let Ok(mut f) = cb.try_borrow_mut() {
+                    f(value, window, cx);
+                }
+            }
+            Self::Action(action) => {
+                action.dispatch_widget(value, false, control, window, cx);
+            }
+        }
+    }
+}
 
 /// Stateful model for a [`TextField`], stored in an [`Entity<TextFieldModel>`].
 ///
@@ -604,8 +632,8 @@ pub struct TextField {
     bg: Option<Color>,
     border_color: Option<Color>,
     focus_ring_color: Option<Color>,
-    on_change: Option<FieldCallback>,
-    on_submit: Option<FieldCallback>,
+    on_change: Option<FieldHandler>,
+    on_submit: Option<FieldHandler>,
 }
 
 impl TextField {
@@ -749,7 +777,13 @@ impl TextField {
         mut self,
         handler: impl FnMut(&SharedString, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(RefCell::new(handler)));
+        self.on_change = Some(FieldHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked whenever the committed field text changes.
+    pub fn on_change_action(mut self, action: UiAction<SharedString>) -> Self {
+        self.on_change = Some(FieldHandler::Action(action));
         self
     }
 
@@ -758,7 +792,13 @@ impl TextField {
         mut self,
         handler: impl FnMut(&SharedString, &mut WindowContext, &mut AppContext) + 'static,
     ) -> Self {
-        self.on_submit = Some(Rc::new(RefCell::new(handler)));
+        self.on_submit = Some(FieldHandler::Legacy(Rc::new(RefCell::new(handler))));
+        self
+    }
+
+    /// Registers a view-bound [`UiAction`] invoked when the user presses `Enter`.
+    pub fn on_submit_action(mut self, action: UiAction<SharedString>) -> Self {
+        self.on_submit = Some(FieldHandler::Action(action));
         self
     }
 }
@@ -966,9 +1006,8 @@ impl UiElement for TextField {
                         if let Some(committed) = committed
                             && committed.as_str() != before.as_str()
                             && let Some(cb) = &change
-                            && let Ok(mut f) = cb.try_borrow_mut()
                         {
-                            f(&committed, w, cx);
+                            cb.invoke(&committed, None, w, cx);
                         }
                         true
                     })
@@ -1031,20 +1070,17 @@ impl UiElement for TextField {
                     if result.0 {
                         control.stop_propagation();
                         control.prevent_default();
-                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_key.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(val, window, cx);
+                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_key.as_ref()) {
+                            cb.invoke(val, Some(control), window, cx);
                         }
                         if result.2
                             && let Some(cb) = on_submit_key.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
                         {
                             let current = model_key
                                 .read(cx)
                                 .map(|m| SharedString::from(m.text().to_owned()))
                                 .unwrap_or_default();
-                            f(&current, window, cx);
+                            cb.invoke(&current, Some(control), window, cx);
                         }
                     }
                 }))
@@ -1062,10 +1098,8 @@ impl UiElement for TextField {
                     });
                     if let Some(val) = changed_val {
                         control.stop_propagation();
-                        if let Some(cb) = on_change_text.as_ref()
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(&val, window, cx);
+                        if let Some(cb) = on_change_text.as_ref() {
+                            cb.invoke(&val, Some(control), window, cx);
                         }
                     }
                 }))
@@ -1083,10 +1117,8 @@ impl UiElement for TextField {
                     });
                     if result.0 {
                         control.stop_propagation();
-                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_ime.as_ref())
-                            && let Ok(mut f) = cb.try_borrow_mut()
-                        {
-                            f(val, window, cx);
+                        if let (Some(val), Some(cb)) = (result.1.as_ref(), on_change_ime.as_ref()) {
+                            cb.invoke(val, Some(control), window, cx);
                         }
                     }
                 }))

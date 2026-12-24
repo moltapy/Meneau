@@ -75,14 +75,15 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           node --check site/app.js
+          node --check site/docs/assets/docs.js
           if [[ "$MODE" == release ]]; then
             python3 scripts/verify.py --mode release --expected-sha "${{ github.sha }}" --evidence-dir "$MENEAU_EVIDENCE_DIR"
             node scripts/site-test.cjs --release
             # Pre-publication compile test against the reviewed local sources.
             PYTHONPATH=scripts python3 -c 'import verify; verify.examples()'
           else
-            node scripts/site-test.cjs
-            python3 scripts/verify.py --examples
+            node scripts/site-test.cjs --public
+            python3 scripts/verify.py --mode development --examples
           fi
           python3 scripts/layer_guard.py
           python3 scripts/prelude_guard.py
@@ -128,6 +129,11 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: ${{ steps.toolchain.outputs.name }}
         run: cargo +${{ steps.toolchain.outputs.name }} check --locked --workspace --all-targets --all-features
+      - name: Verify fresh unlocked MSRV consumers (Edition 2024 & Edition 2021)
+        if: runner.os == 'Linux'
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.toolchain.outputs.name }}
+        run: python3 scripts/msrv_consumer.py --toolchain "${{ steps.toolchain.outputs.name }}"
 
   docs:
     name: Docs
@@ -226,6 +232,7 @@ jobs:
           cargo +nightly miri test --locked -p meneau-ui --test dependency_graph --test memo_transactions --test window_invalidation --test incremental_frame --test action_phase_regressions
           cargo +nightly miri test --locked -p meneau-ui --features devtools --test devtools_history
           cargo +nightly miri test --locked -p meneau-ui --features editing,testing,automation --test controlled_document --test controlled_projection --test virtual_clock --test semantic_driver --test wake_flow
+          cargo +nightly miri test --locked -p meneau-ui --features editing,testing,automation --test vector_paths_031 --test action_context_031 --test widget_actions_031 --test pointer_coordinates_031 --test div_styles_031 --test animation_runtime_031
 
   cross:
     name: Cross check (${{ matrix.target }})

@@ -33,7 +33,7 @@ mod reactive;
 mod tests;
 
 use super::{change_set::*, dependency::*};
-use meneau_core::FallbackReason;
+use meneau_core::{FallbackReason, TextDirection};
 use std::any::{Any, TypeId};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -51,6 +51,8 @@ pub use handles::{
 };
 use handles::{Candidate, Candidates, Lifetime};
 pub(super) use handles::{MountLease, WindowLease};
+
+struct LocaleState;
 
 struct Slot {
     generation: u64,
@@ -165,9 +167,19 @@ impl Drop for ActionBatch<'_> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WriteOrigin {
+    User,
+    Animation(super::animation::AnimationId),
+    Runtime,
+}
+
 /// Application-owned entities, reactive graph and global state.
 pub struct AppContext {
     pub(super) executor: super::ForegroundExecutor,
+    pub(super) animations: super::animation::AnimationRegistry,
+    pub(super) desktop: super::desktop::DesktopQueue,
+    pub(super) motion_preference: crate::MotionPreference,
     app_id: AppId,
     candidates: Arc<Candidates>,
     slots: Vec<Slot>,
@@ -211,8 +223,10 @@ pub struct AppContext {
     /// deferred until this returns to 0 so observers/subscribers never run
     /// while an outer entity is leased out.
     lease_depth: Rc<Cell<usize>>,
-    needs_redraw: bool,
+    pub(super) needs_redraw: bool,
     text_scale: f32,
+    locale: SharedString,
+    text_direction: TextDirection,
 }
 
 impl Default for AppContext {
@@ -227,6 +241,9 @@ impl AppContext {
     pub fn new() -> Self {
         let mut cx = Self {
             executor: Default::default(),
+            animations: Default::default(),
+            desktop: Default::default(),
+            motion_preference: crate::MotionPreference::Full,
             slots: Vec::new(),
             free: Vec::new(),
             next_generation: 1,
@@ -261,6 +278,8 @@ impl AppContext {
             lease_depth: Rc::default(),
             needs_redraw: true,
             text_scale: 1.0,
+            locale: SharedString::from("en-US"),
+            text_direction: TextDirection::Ltr,
         };
         cx.set_global(Theme::dark());
         cx
@@ -332,6 +351,59 @@ impl AppContext {
             self.invalidate_all(FallbackReason::EnvironmentChanged);
             self.needs_redraw = true;
         }
+    }
+
+    /// Returns the application's active BCP-47 locale tag (defaults to `"en-US"`).
+    ///
+    /// Reading this inside [`View::view`](super::View::view) or [`Memo`] evaluation
+    /// records a reactive dependency on locale changes.
+    pub fn locale(&self) -> SharedString {
+        self.record_read(DependencySource::Global(TypeId::of::<LocaleState>()));
+        self.locale.clone()
+    }
+
+    /// Sets the application's active BCP-47 locale tag and schedules a redraw when changed.
+    pub fn set_locale(&mut self, locale: impl Into<SharedString>) {
+        let next = locale.into();
+        if self.locale != next {
+            self.locale = next;
+            self.source_changed(DependencySource::Global(TypeId::of::<LocaleState>()));
+            self.needs_redraw = true;
+        }
+    }
+
+    /// Returns the application's primary [`TextDirection`] (defaults to [`TextDirection::Ltr`]).
+    ///
+    /// Reading this inside [`View::view`](super::View::view) or [`Memo`] evaluation
+    /// records a reactive dependency on text-direction changes.
+    pub fn text_direction(&self) -> TextDirection {
+        self.record_read(DependencySource::Global(TypeId::of::<TextDirection>()));
+        self.text_direction
+    }
+
+    /// Sets the application's primary [`TextDirection`] and schedules a redraw when changed.
+    pub fn set_text_direction(&mut self, direction: TextDirection) {
+        if self.text_direction != direction {
+            self.text_direction = direction;
+            self.source_changed(DependencySource::Global(TypeId::of::<TextDirection>()));
+            self.needs_redraw = true;
+        }
+    }
+
+    pub(crate) fn is_entity_leased(&self, id: SlotId) -> bool {
+        id.app_id == self.app_id
+            && self.slots.get(id.index).is_some_and(|s| {
+                s.generation == id.generation
+                    && s.leased
+                    && !s
+                        .returned
+                        .as_ref()
+                        .is_some_and(|r| Rc::strong_count(r) == 1 && r.get().is_some())
+            })
+    }
+
+    pub(super) fn has_active_lease_or_batch(&self) -> bool {
+        self.lease_depth.get() != 0 || self.batch.depth.get() != 0
     }
 
     /// Allocates a new strong [`Entity<T>`].
@@ -481,6 +553,7 @@ impl AppContext {
         };
         if self.batch.depth.get() == 0 && self.lease_depth.get() == 0 {
             self.flush_effects();
+            self.drain_deferred_completions();
         }
         result
     }
@@ -744,6 +817,13 @@ impl AppContext {
                 continue;
             }
             self.executor.cancel_entities(&dead);
+            self.animations.remove_dead_slots(&dead);
+            self.animations.revoke(
+                |s| matches!(s, super::TaskScope::View(v) if dead.contains(&v.mount().owner)),
+            );
+            self.desktop.revoke(
+                |s| matches!(s, super::TaskScope::View(v) if dead.contains(&v.mount().owner)),
+            );
             self.observers.retain(|_, entries| {
                 entries.retain(|e| !dead.contains(&e.owner));
                 !entries.is_empty()
@@ -848,10 +928,24 @@ impl AppContext {
     }
 
     fn set_signal<T: PartialEq + 'static>(&mut self, id: SlotId, value: T) -> bool {
+        self.set_signal_with_origin(id, value, WriteOrigin::User)
+    }
+
+    pub(crate) fn set_signal_with_origin<T: PartialEq + 'static>(
+        &mut self,
+        id: SlotId,
+        value: T,
+        origin: WriteOrigin,
+    ) -> bool {
         if id.app_id != self.app_id {
             return false;
         }
-        let changed = {
+        if let WriteOrigin::Animation(anim_id) = origin
+            && !self.animations.is_current(id, anim_id)
+        {
+            return false;
+        }
+        let (valid_slot, changed) = {
             let Some(slot) = self.slots.get_mut(id.index) else {
                 return false;
             };
@@ -866,11 +960,15 @@ impl AppContext {
                 return false;
             };
             if *current == value {
-                return false;
+                (true, false)
+            } else {
+                *current = value;
+                (true, true)
             }
-            *current = value;
-            true
         };
+        if valid_slot && matches!(origin, WriteOrigin::User) {
+            self.animations.cancel_slot(id);
+        }
         if changed {
             self.dirty_signals.insert(id);
             self.needs_redraw = true;
@@ -943,6 +1041,7 @@ impl AppContext {
                 }
             }
             self.flush_effects();
+            self.drain_deferred_completions();
         }
         Some(result)
     }

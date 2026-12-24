@@ -32,7 +32,9 @@ mod appearance;
 mod clipboard;
 pub mod desktop;
 pub use desktop::{
-    CapabilityStatus, ClipboardFormat, DesktopError, DialogOutcome, RevealOutcome, TrayLeaseId,
+    CapabilityStatus, ClipboardFormat, DesktopDialogRequest, DesktopDialogResponse, DesktopError,
+    DialogOutcome, DialogRequestId, FileDialogRequest, FileFilter, MessageChoice, MessageChoices,
+    MessageDialogRequest, MessageLevel, Pick, RevealOutcome, TrayLeaseId,
 };
 mod color;
 mod cursor;
@@ -99,17 +101,19 @@ pub mod prelude {
         Accessibility, AccessibilityLive, AccessibilityRole, AlignContent, AlignItems, AlignSelf,
         AvailableSpace, BlendMode, BoxShadow, ClickCount, ClickTracker, Clipboard,
         ClipboardContent, ClipboardFormats, Color, ConicGradient, Corners, CursorIcon, Damage,
-        DesktopPoint, DevicePixels, DevicePoint, DeviceRect, Edges, Element, ElementId, ElementKey,
-        ElementKind, FileDropEvent, FlexWrap, Gradient, GradientId, GradientStop, GridAutoFlow,
-        GridLine, GridPlacement, GridTrack, ImageData, ImageError, ImageFit, ImageId, InputBatchId,
-        InputEvent, InputKey, Insets, JustifyContent, JustifyItems, KeyState, LayoutEngine,
-        LayoutHandle, LayoutNode, LayoutStats, LayoutTree, Length, LinearGradient, LogicalPoint,
-        Measure, MeasureInput, MemoryClipboard, Modifiers, Pixels, PixelsExt, Point, PointerButton,
-        PointerCapture, PointerContact, PointerEvent, PointerId, PointerTilt, PopupAlign,
-        PopupGeometry, PopupPlacement, PopupSide, PopupSpec, Position, QuarterTurn, RadialGradient,
-        Rect, ScaledPixels, Scene, SceneCommand, SceneTextRun, ScrollDelta, ScrollDirection,
-        ScrollUnit, Size, Style, SystemColorScheme, TextAttributes, TextDecoration, TextDirection,
-        TextId, TextStyleSpan, TransformOrigin, WindowInput, format_shortcut, intrinsic_size,
-        layout, place_popup, platform_shortcut, px,
+        DesktopDialogRequest, DesktopDialogResponse, DesktopError, DesktopPoint, DevicePixels,
+        DevicePoint, DeviceRect, DialogOutcome, DialogRequestId, Edges, Element, ElementId,
+        ElementKey, ElementKind, FileDialogRequest, FileDropEvent, FileFilter, FlexWrap, Gradient,
+        GradientId, GradientStop, GridAutoFlow, GridLine, GridPlacement, GridTrack, ImageData,
+        ImageError, ImageFit, ImageId, InputBatchId, InputEvent, InputKey, Insets, JustifyContent,
+        JustifyItems, KeyState, LayoutEngine, LayoutHandle, LayoutNode, LayoutStats, LayoutTree,
+        Length, LinearGradient, LogicalPoint, Measure, MeasureInput, MemoryClipboard,
+        MessageChoice, MessageChoices, MessageDialogRequest, MessageLevel, Modifiers, Pick, Pixels,
+        PixelsExt, Point, PointerButton, PointerCapture, PointerContact, PointerEvent, PointerId,
+        PointerTilt, PopupAlign, PopupGeometry, PopupPlacement, PopupSide, PopupSpec, Position,
+        QuarterTurn, RadialGradient, Rect, ScaledPixels, Scene, SceneCommand, SceneTextRun,
+        ScrollDelta, ScrollDirection, ScrollUnit, Size, Style, SystemColorScheme, TextAttributes,
+        TextDecoration, TextDirection, TextId, TextStyleSpan, TransformOrigin, WindowInput,
+        format_shortcut, intrinsic_size, layout, place_popup, platform_shortcut, px,
     };
 }

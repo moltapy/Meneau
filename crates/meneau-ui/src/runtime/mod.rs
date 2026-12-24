@@ -44,12 +44,16 @@ pub use change_set::FrameToken;
 pub use element::FrameOutput;
 
 mod anchor;
+mod animation;
 mod bounds;
 mod canvas;
+mod desktop;
 mod element;
 mod executor;
+mod icon;
 mod metrics;
 mod painter;
+mod path;
 mod store;
 mod surface;
 mod transaction;
@@ -59,21 +63,26 @@ mod widgets;
 use executor::ForegroundExecutor;
 
 pub use anchor::{AnchorPosition, layout_anchor};
+pub use animation::AnimationId;
 pub use bounds::{BoundsSnapshot, observe_bounds};
 pub use canvas::{CanvasInfo, canvas};
+#[doc(hidden)]
+pub use desktop::DesktopWindowCommand;
 pub use element::{
     AnyElement, AnyView, CaptureEndReason, ClickEvent, Div, DivLayoutState, DivPrepaintState,
     EventControl, EventPhase, FocusId, ImeUpdate, InteractKey, IntoUiElement, KeyAction,
-    KeyDownEvent, KeyUpEvent, MonospaceEstimateMeasurer, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PointerCaptureLease, ScrollEvent, SizingPolicy, TextElement, TextInputClient,
-    TextInputEvent, TextMeasurer, UiElement, WindowContext, button, checkbox, div, list_row, tab,
-    text,
+    KeyDownEvent, KeyUpEvent, LocalFileDropEvent, MonospaceEstimateMeasurer, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, PointerCaptureLease, ScrollEvent, SizingPolicy, TextElement,
+    TextInputClient, TextInputEvent, TextMeasurer, UiElement, WindowContext, button, checkbox, div,
+    list_row, tab, text,
 };
 pub use executor::{
     AppWakeHandle, CancellationToken, Clock, Delivery, PostError, PostStatus, SystemClock, Task,
     TaskError, TaskScope, ViewScope, VirtualClock, WakeKey, WakeStats, WindowScope,
 };
+pub use icon::{Icon, IconElement, icon};
 pub use painter::Painter;
+pub use path::{FillRule, LineCap, LineJoin, Path, PathBuilder, PathError, StrokeStyle};
 pub use store::{
     AppContext, AppId, Entity, EntityContext, EventEmitter, Memo, Reactive, ReadSignal,
     SharedString, Signal, SlotId, Subscription, WeakEntity, WeakSignal,
@@ -83,35 +92,37 @@ pub use surface::{
 };
 pub use transaction::{ActionError, Transaction, UiAction};
 pub use view::{IntoNode, Node, Ui, View};
+#[cfg(feature = "editing")]
 pub use widgets::{
-    CommandItem, CommandPalette, CommandPaletteEntry, CommandPaletteEvent, CommandPaletteHost,
-    CommandPaletteLayoutState, CommandPaletteModel, CommandPaletteState, DataGrid, DataGridColumn,
-    DataGridEvent, DataGridLayoutState, DataGridModel, DataGridRow, DataGridSort, Dialog,
-    DialogLayoutState, Dock, DockEvent, DockLayoutState, DockModel, DockNode, DockPaneId,
-    InlineToken, Inspector, InspectorLayoutState, InspectorRow, Markdown, MarkdownBlock,
-    MarkdownLayoutState, Menu, MenuBar, MenuBarEvent, MenuBarItem, MenuBarLayoutState,
-    MenuBarModel, MenuEvent, MenuItemSpec, MenuLayoutState, MenuModel, MenuPrepaintState, Modal,
-    ModalLayoutState, Popover, PopoverLayoutState, PopoverPrepaintState, Progress,
-    ProgressLayoutState, Radio, RadioGroup, RadioGroupEvent, RadioGroupLayoutState,
-    RadioGroupModel, RadioLayoutState, RadioOption, RichSpan, RichText, RichTextLayoutState,
-    ScrollAxis, ScrollBarMetrics, ScrollView, ScrollViewLayoutState, ScrollViewModel,
-    ScrollViewPrepaintState, Select, SelectEvent, SelectLayoutState, SelectModel, SelectOption,
-    Slider, SliderEvent, SliderLayoutState, SliderModel, SortDirection, SpinBox, SpinBoxEvent,
-    SpinBoxLayoutState, SpinBoxModel, SplitDirection, Splitter, SplitterModel,
-    SplitterPrepaintState, Switch, SwitchLayoutState, TabBar, TabBarEvent, TabBarLayoutState,
-    TabBarModel, TabSpec, TableAlignment, TextSelectionModel, TextSelectionPoint, Toast, ToastKind,
-    ToastLayoutState, Toolbar, ToolbarEvent, ToolbarItem, ToolbarLayoutState, ToolbarModel,
-    Tooltip, TooltipLayoutState, TooltipPrepaintState, Tree, TreeEvent, TreeItem, TreeLayoutState,
+    BoundControlledTextArea, ControlledTextArea, DocumentKey, EditIntent, EditOutcome,
+    EditRejection, EditRequest, EditTicket, PendingEdit, PreeditState, ProjectionError,
+    ProjectionSpec, TextArea, TextAreaDiagnostic, TextAreaEvent, TextAreaHit, TextAreaHover,
+    TextAreaLayoutState, TextAreaModel, TextAreaPrepaintState, TextField, TextFieldEvent,
+    TextFieldLayoutState, TextFieldModel, TextFieldPrepaintState, TextSnapshot, ViewKey, text_area,
+    text_field,
+};
+pub use widgets::{
+    BoundDataGrid, BoundMenuBar, BoundToolbar, BoundTree, CommandItem, CommandPalette,
+    CommandPaletteEntry, CommandPaletteEvent, CommandPaletteHost, CommandPaletteLayoutState,
+    CommandPaletteModel, CommandPaletteState, DataGrid, DataGridColumn, DataGridEvent,
+    DataGridLayoutState, DataGridModel, DataGridRow, DataGridSort, Dialog, DialogLayoutState, Dock,
+    DockEvent, DockLayoutState, DockModel, DockNode, DockPaneId, InlineToken, Inspector,
+    InspectorLayoutState, InspectorRow, Markdown, MarkdownBlock, MarkdownLayoutState, Menu,
+    MenuBar, MenuBarEvent, MenuBarItem, MenuBarLayoutState, MenuBarModel, MenuEvent, MenuItemSpec,
+    MenuLayoutState, MenuModel, MenuPrepaintState, Modal, ModalLayoutState, Popover,
+    PopoverLayoutState, PopoverPrepaintState, Progress, ProgressLayoutState, Radio, RadioGroup,
+    RadioGroupEvent, RadioGroupLayoutState, RadioGroupModel, RadioLayoutState, RadioOption,
+    RichSpan, RichText, RichTextLayoutState, ScrollAxis, ScrollBarMetrics, ScrollChange,
+    ScrollView, ScrollViewLayoutState, ScrollViewModel, ScrollViewPrepaintState, Select,
+    SelectChange, SelectEvent, SelectLayoutState, SelectModel, SelectOption, Slider, SliderEvent,
+    SliderLayoutState, SliderModel, SortDirection, SpinBox, SpinBoxEvent, SpinBoxLayoutState,
+    SpinBoxModel, SplitDirection, SplitResize, Splitter, SplitterModel, SplitterPrepaintState,
+    Switch, SwitchLayoutState, TabBar, TabBarEvent, TabBarLayoutState, TabBarModel, TabSpec,
+    TableAlignment, TextSelectionModel, TextSelectionPoint, Toast, ToastKind, ToastLayoutState,
+    Toolbar, ToolbarEvent, ToolbarItem, ToolbarLayoutState, ToolbarModel, Tooltip,
+    TooltipLayoutState, TooltipPrepaintState, Tree, TreeEvent, TreeItem, TreeLayoutState,
     TreeModel, VariableHeightVirtualList, command_palette, data_grid, dialog, dock, inspector,
     markdown, menu, menu_bar, modal, parse_inline_tokens, parse_markdown_blocks, popover, progress,
     progress_indeterminate, radio, radio_group, rich_text, scroll_view, select, slider, spin_box,
     splitter, switch, tab_bar, toast, toolbar, tooltip, tree,
-};
-#[cfg(feature = "editing")]
-pub use widgets::{
-    ControlledTextArea, DocumentKey, EditIntent, EditOutcome, EditRejection, EditRequest,
-    EditTicket, PendingEdit, PreeditState, ProjectionError, ProjectionSpec, TextArea,
-    TextAreaDiagnostic, TextAreaEvent, TextAreaLayoutState, TextAreaModel, TextAreaPrepaintState,
-    TextField, TextFieldEvent, TextFieldLayoutState, TextFieldModel, TextFieldPrepaintState,
-    TextSnapshot, ViewKey, text_area, text_field,
 };

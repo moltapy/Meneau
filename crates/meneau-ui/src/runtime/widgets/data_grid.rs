@@ -24,6 +24,7 @@ use crate::runtime::element::{
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, SharedString, Subscription,
 };
+use crate::runtime::transaction::UiAction;
 
 const DEFAULT_COLUMN_WIDTH: f32 = 140.0;
 const DEFAULT_MIN_COLUMN_WIDTH: f32 = 48.0;
@@ -647,6 +648,19 @@ impl DataGrid {
         self
     }
 
+    /// Stretches grid width and height to 100% of parent.
+    pub fn size_full(self) -> Self {
+        self.w_full().h_full()
+    }
+
+    /// Binds a view-scoped [`UiAction`] receiving [`DataGridEvent`] emissions from the underlying [`DataGridModel`].
+    pub fn on_event(self, action: UiAction<DataGridEvent>) -> BoundDataGrid {
+        BoundDataGrid {
+            inner: self,
+            on_event: action,
+        }
+    }
+
     fn build_grid(&self, window: &WindowContext, cx: &mut AppContext) -> AnyElement {
         let theme = cx.theme();
         let header_h = (self.row_height.max(30.0) * cx.text_scale().clamp(1.0, 1.4))
@@ -1122,6 +1136,113 @@ impl UiElement for DataGrid {
         scene: &mut Scene,
     ) {
         layout.inner.paint(bounds, node, window, cx, scene);
+    }
+}
+
+/// Action-bound [`DataGrid`] element returned by [`DataGrid::on_event`].
+#[must_use]
+pub struct BoundDataGrid {
+    inner: DataGrid,
+    on_event: UiAction<DataGridEvent>,
+}
+
+impl BoundDataGrid {
+    /// Sets a stable identity for input and semantic automation.
+    pub fn key(mut self, key: impl Into<InteractKey>) -> Self {
+        self.inner = self.inner.key(key);
+        self
+    }
+
+    /// Sets the accessible name of the grid.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.inner = self.inner.label(label);
+        self
+    }
+
+    /// Sets the logical height of each data row in pixels (defaults to `32.0`).
+    pub fn row_height(mut self, height: f32) -> Self {
+        self.inner = self.inner.row_height(height);
+        self
+    }
+
+    /// Sets a fixed logical width for the grid.
+    pub fn w(mut self, width: impl Into<Pixels>) -> Self {
+        self.inner = self.inner.w(width);
+        self
+    }
+
+    /// Sets a fixed logical height for the grid.
+    pub fn h(mut self, height: impl Into<Pixels>) -> Self {
+        self.inner = self.inner.h(height);
+        self
+    }
+
+    /// Stretches grid width to 100% of parent.
+    pub fn w_full(mut self) -> Self {
+        self.inner = self.inner.w_full();
+        self
+    }
+
+    /// Stretches grid height to 100% of parent.
+    pub fn h_full(mut self) -> Self {
+        self.inner = self.inner.h_full();
+        self
+    }
+
+    /// Stretches grid width and height to 100% of parent.
+    pub fn size_full(mut self) -> Self {
+        self.inner = self.inner.size_full();
+        self
+    }
+
+    /// Replaces the view-scoped [`UiAction`] receiving [`DataGridEvent`] emissions.
+    pub fn on_event(mut self, action: UiAction<DataGridEvent>) -> Self {
+        self.on_event = action;
+        self
+    }
+}
+
+impl UiElement for BoundDataGrid {
+    type RequestLayoutState = DataGridLayoutState;
+    type PrepaintState = ();
+
+    fn request_layout(
+        &mut self,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) -> (Element, Self::RequestLayoutState) {
+        self.inner.request_layout(window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        window.bind_model_event(
+            &self.inner.model,
+            self.inner.key.clone(),
+            self.on_event.clone(),
+            cx,
+        );
+        self.inner.prepaint(bounds, node, layout, window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+        scene: &mut Scene,
+    ) {
+        self.inner
+            .paint(bounds, node, layout, prepaint, window, cx, scene);
     }
 }
 

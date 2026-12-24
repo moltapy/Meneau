@@ -56,6 +56,7 @@ type End = Box<dyn FnOnce(CaptureEndReason, &mut WindowContext, &mut AppContext)
 struct Capture {
     lease: PointerCaptureLease,
     owner: Option<u64>,
+    tracks_node_end: bool,
     on_move: Option<CaptureMoveFn>,
     on_up: Option<CaptureUpFn>,
     end: Option<End>,
@@ -118,16 +119,22 @@ impl PressTarget {
 
 impl WindowContext {
     /// Captures moves and the matching release. The initiating handler owns the lease.
+    ///
+    /// When called outside a routed element press handler, captured events use
+    /// the unrouted window-origin coordinate frame (`bounds == Rect::ZERO`).
     pub fn capture_pointer(
         &mut self,
         on_move: impl FnMut(&MouseMoveEvent, &mut Self, &mut AppContext) + 'static,
         on_up: impl FnMut(&MouseUpEvent, &mut Self, &mut AppContext) + 'static,
     ) -> PointerCaptureLease {
-        self.install_capture(Box::new(on_move), Some(Box::new(on_up)), None)
+        self.install_capture(Box::new(on_move), Some(Box::new(on_up)), None, false)
     }
 
     /// Captures a drag and reports every terminal transition exactly once at
     /// the end of dispatch, reconciliation or window teardown.
+    ///
+    /// When called outside a routed element press handler, captured events use
+    /// the unrouted window-origin coordinate frame (`bounds == Rect::ZERO`).
     pub fn capture_drag(
         &mut self,
         on_move: impl FnMut(&MouseMoveEvent, &mut Self, &mut AppContext) + 'static,
@@ -137,8 +144,38 @@ impl WindowContext {
             Box::new(on_move),
             None,
             Some(Box::new(move |reason, _, cx| end(reason, cx))),
+            false,
         )
     }
+
+    pub(crate) fn capture_div(
+        &mut self,
+        owner_gen: u64,
+        on_move: crate::runtime::UiAction<MouseMoveEvent>,
+        on_up: crate::runtime::UiAction<MouseUpEvent>,
+    ) -> PointerCaptureLease {
+        let end_rc = self
+            .hit_nodes
+            .iter()
+            .find(|n| n.meta.generation == owner_gen)
+            .and_then(|n| n.meta.capture_end.clone());
+        let end: Option<End> = end_rc.map(|cb| -> End {
+            Box::new(move |reason, w, cx| {
+                cb(reason, w, cx);
+            })
+        });
+        self.install_capture(
+            Box::new(move |ev, w, cx| {
+                on_move.dispatch_captured(ev, w, cx);
+            }),
+            Some(Box::new(move |ev, w, cx| {
+                on_up.dispatch_captured(ev, w, cx);
+            })),
+            end,
+            true,
+        )
+    }
+
     pub(crate) fn capture_surface(
         &mut self,
         action: crate::runtime::UiAction<crate::runtime::SurfaceEvent>,
@@ -177,6 +214,7 @@ impl WindowContext {
                     cx,
                 );
             })),
+            false,
         )
     }
     fn install_capture(
@@ -184,6 +222,7 @@ impl WindowContext {
         on_move: CaptureMoveFn,
         on_up: Option<CaptureUpFn>,
         end: Option<End>,
+        tracks_node_end: bool,
     ) -> PointerCaptureLease {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let (pointer_id, button, owner) =
@@ -209,6 +248,7 @@ impl WindowContext {
         self.capture.active = Some(Capture {
             lease,
             owner,
+            tracks_node_end,
             on_move: Some(on_move),
             on_up,
             end,
@@ -239,28 +279,60 @@ impl WindowContext {
         self.capture.active.is_some()
     }
 
+    pub(crate) fn active_press_owner(&self) -> Option<u64> {
+        let (_, Some(_), Some(owner_gen)) = self.capture.source? else {
+            return None;
+        };
+        Some(owner_gen)
+    }
+
+    fn resolve_capture_owner_bounds(&self, owner_gen: u64) -> Option<Rect> {
+        self.hit_nodes
+            .iter()
+            .find(|n| {
+                self.in_scope(n)
+                    && !n.meta.passive
+                    && !n.meta.semantic.disabled
+                    && n.meta.generation == owner_gen
+            })
+            .map(|n| n.bounds)
+    }
+
     pub(super) fn capture_move(
         &mut self,
         id: PointerId,
         ev: &MouseMoveEvent,
         cx: &mut AppContext,
     ) -> bool {
-        let Some(active) = self
+        let Some((lease, owner)) = self
             .capture
             .active
-            .as_mut()
+            .as_ref()
             .filter(|a| a.lease.pointer_id == id)
+            .map(|a| (a.lease, a.owner))
         else {
             return false;
         };
-        let lease = active.lease;
-        let Some(handler) = active.on_move.take() else {
+        let localized = if let Some(owner_gen) = owner {
+            let Some(bounds) = self.resolve_capture_owner_bounds(owner_gen) else {
+                self.capture.finish(CaptureEndReason::Unmounted);
+                self.interactive_resizing = false;
+                return true;
+            };
+            ev.with_bounds(bounds)
+        } else {
+            *ev
+        };
+        let Some(handler) = self
+            .capture
+            .active
+            .as_mut()
+            .filter(|a| a.lease == lease)
+            .and_then(|a| a.on_move.take())
+        else {
             return true;
         };
-        let previous = self
-            .capture
-            .source
-            .replace((id, lease.button, active.owner));
+        let previous = self.capture.source.replace((id, lease.button, owner));
         self.with_restore(
             handler,
             |w, h| {
@@ -269,7 +341,7 @@ impl WindowContext {
                     current.on_move = Some(h);
                 }
             },
-            |w, h| h(ev, w, cx),
+            |w, h| h(&localized, w, cx),
         );
         true
     }
@@ -279,25 +351,34 @@ impl WindowContext {
         ev: &MouseUpEvent,
         cx: &mut AppContext,
     ) -> bool {
-        let Some(active) =
-            self.capture.active.as_mut().filter(|a| {
-                a.lease.pointer_id == id && a.lease.button.is_none_or(|b| b == ev.button)
-            })
+        let Some(owner) = self
+            .capture
+            .active
+            .as_ref()
+            .filter(|a| a.lease.pointer_id == id && a.lease.button.is_none_or(|b| b == ev.button))
+            .map(|a| a.owner)
         else {
             return false;
         };
-        let up = active.on_up.take();
-        let previous = self
-            .capture
-            .source
-            .replace((id, Some(ev.button), active.owner));
+        let localized = if let Some(owner_gen) = owner {
+            let Some(bounds) = self.resolve_capture_owner_bounds(owner_gen) else {
+                self.capture.finish(CaptureEndReason::Unmounted);
+                self.interactive_resizing = false;
+                return true;
+            };
+            ev.with_bounds(bounds)
+        } else {
+            *ev
+        };
+        let up = self.capture.active.as_mut().and_then(|a| a.on_up.take());
+        let previous = self.capture.source.replace((id, Some(ev.button), owner));
         self.release_pointer_capture();
         self.with_restore(
             previous,
             |w, p| w.capture.source = p,
             |w, _| {
                 if let Some(mut handler) = up {
-                    handler(ev, w, cx);
+                    handler(&localized, w, cx);
                 }
             },
         );
@@ -344,6 +425,20 @@ impl WindowContext {
         {
             self.capture.finish(CaptureEndReason::Unmounted);
             self.interactive_resizing = false;
+        } else if let Some(active) = self.capture.active.as_mut()
+            && active.tracks_node_end
+            && let Some(owner_gen) = active.owner
+        {
+            let refreshed = self
+                .hit_nodes
+                .iter()
+                .find(|n| n.meta.generation == owner_gen)
+                .and_then(|n| n.meta.capture_end.clone());
+            active.end = refreshed.map(|cb| -> End {
+                Box::new(move |reason, w, cx| {
+                    cb(reason, w, cx);
+                })
+            });
         }
         self.flush_capture(cx);
     }
@@ -367,6 +462,7 @@ impl WindowContext {
     pub fn unmount(&mut self, cx: &mut AppContext) {
         self.retained = None;
         self.paint_slots.clear();
+        self.path_cache = Default::default();
         self.change_focus(None);
         self.flush_cancelled_surface(cx);
         self.reset_input(CaptureEndReason::Unmounted, cx);

@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - Unreleased
+
+### Added
+
+- View-bound `UiAction` callbacks (`on_change_action`, `on_submit_action`, `on_select_action`, `on_close_action`, `on_dismiss_action`, `on_link_action`, `on_event`, `on_resize`, `on_scroll_change`, and `on_key_intercept_action`) across interactive widgets and editors, plus full `Ui` and `Transaction` context accessors (`weak`, `global`, `get`, `read_signal`, `memo`, `new_entity`, `signal`, `new_memo`, `update_signal`, `theme`, `text_scale`, `scale_factor`, `set_global`, `update_global`, `wake_handle`, `motion_preference`, clipboard image/file helpers, `set_window_title`, `request_close`, `focus_next`, and `focus_previous`).
+- Asynchronous parented native file, folder, save, message, and confirmation dialogs (`tx.pick_file`, `tx.pick_files`, `tx.pick_folder`, `tx.save_file`, `tx.message_dialog`, `tx.confirm_dialog`) with mount-scoped `tx.on_complete` task delivery and deterministic `TestSession` dialog injection (`pending_dialogs`, `respond_dialog`, `queue_dialog_response`, `assert_no_pending_dialogs`).
+- Listener-relative pointer coordinates (`local_position` and `bounds` with `currentTarget` semantics) across `ClickEvent`, `MouseDownEvent`, `MouseMoveEvent`, `MouseUpEvent`, `ScrollEvent`, and `SurfaceEvent`, plus `tx.capture_drag`, `Div::on_capture_end`, and `Div::on_file_drop_local`.
+- Vector `Path` / `PathBuilder`, `StrokeStyle`, `FillRule`, `Painter` path/polygon/polyline/circle/line/icon drawing backed by DPI-aware straight-alpha `zeno` coverage rasterization and an LRU cache, plus 32 built-in vector `Icon` variants and the `icon(...)` UI element.
+- `Div` gradient backgrounds (`bg_gradient`, `bg_gradient_signal`, `hover_bg_gradient`), layered box shadows (`shadows`, `add_shadow`, `clear_shadows`), panel gradient/shadow helpers on overlay and scroll widgets, and `Application::background` / `Application::motion_preference`.
+- Application-clock-driven `Signal` animations (`tx.animate`, `tx.animate_with`, `tx.spring`, `cancel_animation`, `stop_animation`, `is_animating`) with preemption, `MotionPreference::Reduced` snapping, `VirtualClock` determinism, zero-layout `PaintSlotId` updates, and keyed declarative `Div::transition(...)`.
+
+### Fixed
+
+- Preserved window input/service capabilities and `last_action_error` diagnostics when dispatching widget-bound `UiAction` handlers.
+- Synchronized default opaque `Application` window backgrounds and atomic Win32 `WM_ERASEBKGND` brushes with `Theme.background` to eliminate transient resize border flashes on Windows.
+- Unified `ordered-float` below `5.5` under `meneau-render/gpu` and added fresh unlocked Rust 1.89 external consumer resolution checks (`scripts/msrv_consumer.py`).
+- Preserved unclipped `Surface` region origin bounds for local pointer coordinates even when partially clipped by the surface viewport.
+
+### Compatibility
+
+- All `0.3.0` callback signatures, `SceneCommand` variants, and MSRV **Rust 1.89** remain backward-compatible.
+
 ## [0.3.0] - 2026-12-23
 
 - Use read-only `View` roots and explicit update transactions (`ui.action`). Removed the legacy host, executor, and v1 widget families.

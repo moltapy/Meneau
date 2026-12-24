@@ -28,6 +28,7 @@ use crate::runtime::element::{
 use crate::runtime::store::{
     AppContext, Entity, EntityContext, EventEmitter, SharedString, Subscription,
 };
+use crate::runtime::transaction::UiAction;
 
 /// One top-level menu entry in a [`MenuBarModel`].
 #[must_use]
@@ -461,6 +462,14 @@ impl MenuBar {
         self
     }
 
+    /// Binds a view-scoped [`UiAction`] receiving [`MenuBarEvent`] emissions from the underlying [`MenuBarModel`].
+    pub fn on_event(self, action: UiAction<MenuBarEvent>) -> BoundMenuBar {
+        BoundMenuBar {
+            inner: self,
+            on_event: action,
+        }
+    }
+
     fn build_bar(&self, bar_bounds: &Rc<Cell<Rect>>, cx: &AppContext) -> AnyElement {
         let theme = cx.theme();
         struct MenuEntryView {
@@ -772,6 +781,83 @@ impl UiElement for MenuBar {
         scene: &mut Scene,
     ) {
         layout.inner.paint(bounds, node, window, cx, scene);
+    }
+}
+
+/// Action-bound [`MenuBar`] element returned by [`MenuBar::on_event`].
+#[must_use]
+pub struct BoundMenuBar {
+    inner: MenuBar,
+    on_event: UiAction<MenuBarEvent>,
+}
+
+impl BoundMenuBar {
+    /// Sets a stable identity for input and semantic automation.
+    pub fn key(mut self, key: impl Into<InteractKey>) -> Self {
+        self.inner = self.inner.key(key);
+        self
+    }
+
+    /// Sets the accessible name of the menu bar.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.inner = self.inner.label(label);
+        self
+    }
+
+    /// Sets the deferred dropdown overlay `z_index` (defaults to `90`).
+    pub fn z_index(mut self, z: i32) -> Self {
+        self.inner = self.inner.z_index(z);
+        self
+    }
+
+    /// Replaces the view-scoped [`UiAction`] receiving [`MenuBarEvent`] emissions.
+    pub fn on_event(mut self, action: UiAction<MenuBarEvent>) -> Self {
+        self.on_event = action;
+        self
+    }
+}
+
+impl UiElement for BoundMenuBar {
+    type RequestLayoutState = MenuBarLayoutState;
+    type PrepaintState = ();
+
+    fn request_layout(
+        &mut self,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) -> (Element, Self::RequestLayoutState) {
+        self.inner.request_layout(window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+    ) {
+        window.bind_model_event(
+            &self.inner.model,
+            self.inner.key.clone(),
+            self.on_event.clone(),
+            cx,
+        );
+        self.inner.prepaint(bounds, node, layout, window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        bounds: Rect,
+        node: &LayoutNode,
+        layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut WindowContext,
+        cx: &mut AppContext,
+        scene: &mut Scene,
+    ) {
+        self.inner
+            .paint(bounds, node, layout, prepaint, window, cx, scene);
     }
 }
 

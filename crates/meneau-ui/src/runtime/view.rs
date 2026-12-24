@@ -1,10 +1,10 @@
 //! Immutable structural views and the bridge into the existing element tree.
 
 use super::{
-    AnyElement, AnyView, AppContext, Entity, FocusId, IntoUiElement, Memo, ReadSignal, Signal,
-    WeakEntity, WindowContext, div, element::ViewMountId,
+    AnyElement, AnyView, AppContext, Entity, FocusId, IntoUiElement, Memo, ReadSignal,
+    SharedString, Signal, WeakEntity, WindowContext, div, element::ViewMountId,
 };
-use meneau_core::Size;
+use meneau_core::{Size, TextDirection};
 use meneau_theme::Theme;
 
 /// A model that describes its UI without leasing the model for mutation.
@@ -50,6 +50,22 @@ impl<V: View> Ui<'_, V> {
     pub fn weak_entity(&self) -> WeakEntity<V> {
         self.owner.clone()
     }
+    /// Shorthand alias for [`Self::weak_entity`].
+    pub fn weak(&self) -> WeakEntity<V> {
+        self.weak_entity()
+    }
+    /// Reads an application global singleton and tracks a structural dependency on `G`.
+    pub fn global<G: 'static>(&self) -> Option<&G> {
+        self.app.global::<G>()
+    }
+    /// Currently focused [`FocusId`] in this window, if any.
+    pub fn focused(&self) -> Option<FocusId> {
+        self.focused
+    }
+    /// Current application [`MotionPreference`](crate::MotionPreference), tracked as a structural dependency.
+    pub fn motion_preference(&self) -> crate::MotionPreference {
+        self.app.motion_preference()
+    }
     /// Current theme.
     pub fn theme(&self) -> Theme {
         self.app.theme()
@@ -57,6 +73,18 @@ impl<V: View> Ui<'_, V> {
     /// Available logical window size.
     pub fn viewport(&self) -> Size {
         self.viewport
+    }
+    /// Available logical window size (alias for [`Self::viewport`]).
+    pub fn viewport_size(&self) -> Size {
+        self.viewport
+    }
+    /// Current application BCP-47 locale tag, tracked as a structural dependency.
+    pub fn locale(&self) -> SharedString {
+        self.app.locale()
+    }
+    /// Current application [`TextDirection`], tracked as a structural dependency.
+    pub fn text_direction(&self) -> TextDirection {
+        self.app.text_direction()
     }
     /// Physical pixels per logical pixel.
     pub fn scale_factor(&self) -> f32 {

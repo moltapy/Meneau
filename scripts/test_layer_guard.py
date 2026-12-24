@@ -90,6 +90,50 @@ class Graph(unittest.TestCase):
                                           (RENDER, UI), (UI, UI), (WINDOW, CONFIG)})
         self.assertEqual(guard.check_layers(self.data), [])
 
+    def test_ui_forbidden_exact_set_and_zeno_allowed(self):
+        self.assertEqual(
+            guard.UI_FORBIDDEN,
+            frozenset({"wgpu", "winit", "rfd", "raw-window-handle", WINDOW, RENDER}),
+        )
+        ui_deps = {d["name"] for d in self.packages[UI]["dependencies"] if d["kind"] is None}
+        self.assertIn("zeno", ui_deps)
+        self.assertEqual(guard.check_layers(self.data), [])
+
+    def test_ui_forbids_rfd_and_raw_window_handle_across_all_dependency_kinds(self):
+        for forbidden_dep in ("rfd", "raw-window-handle"):
+            for label, kwargs in [
+                ("normal", {}),
+                ("renamed", {"rename": "native_bridge"}),
+                ("target", {"target": 'cfg(target_os = "windows")'}),
+                ("optional", {"optional": True}),
+                ("build", {"kind": "build"}),
+                ("renamed_optional_target", {"rename": "bridge", "optional": True, "target": "cfg(unix)"}),
+            ]:
+                with self.subTest(dep=forbidden_dep, case=label):
+                    self.setUp()
+                    self.add(UI, forbidden_dep, **kwargs)
+                    self.reject("layer", UI, forbidden_dep)
+                    self.reject("ui-closure", UI, forbidden_dep)
+            # Unresolved platform dependency (omitted from active target resolve nodes) must still fail.
+            with self.subTest(dep=forbidden_dep, case="unresolved_platform"):
+                self.setUp()
+                self.add(UI, forbidden_dep, rename="platform_only", target="cfg(target_os = \"macos\")", optional=True)
+                self.nodes[self.packages[UI]["id"]]["deps"].pop()
+                self.reject("layer", UI, forbidden_dep)
+            # Transitive production reachability via an allowed dependency must also fail ui-closure.
+            with self.subTest(dep=forbidden_dep, case="transitive_closure"):
+                self.setUp()
+                self.add(THEME, forbidden_dep)
+                self.reject("ui-closure", UI, forbidden_dep)
+
+    def test_core_forbids_native_dependencies(self):
+        for native_dep in ("rfd", "raw-window-handle", "winit", "wgpu"):
+            for kind in (None, "build"):
+                with self.subTest(dep=native_dep, kind=kind):
+                    self.setUp()
+                    self.add(CORE, native_dep, kind=kind)
+                    self.reject("core", CORE, native_dep)
+
     def test_matrix_and_cycles(self):
         for source, dep in [(CORE, CONFIG), (UI, WINDOW), (UI, RENDER), (WINDOW, UI),
                             (WINDOW, THEME), (TEXT, RENDER), (RENDER, UI)]:
@@ -167,6 +211,16 @@ class Graph(unittest.TestCase):
         ]):
             errors = guard.check_headless_features(ROOT)
             self.assertEqual([(e.package, e.dependency) for e in errors], [(UI, RENDER)])
+        for forbidden_native in ("rfd", "raw-window-handle"):
+            with self.subTest(forbidden_native=forbidden_native), patch("subprocess.check_output", side_effect=[
+                facade + f"{forbidden_native} v1\n", software, facade, software, software, software,
+                facade, software, software, ui + f"{forbidden_native} v1\n",
+            ]):
+                errors = guard.check_headless_features(ROOT)
+                self.assertEqual(
+                    [(e.package, e.dependency) for e in errors],
+                    [("meneau", forbidden_native), (UI, forbidden_native)],
+                )
 
 
 class Sources(unittest.TestCase):
@@ -199,6 +253,19 @@ class Sources(unittest.TestCase):
         self.assertEqual(guard.check_unsafe(self.meta, self.root), [])
         self.lib.with_name("extra.rs").write_text("fn f() { unsafe {} }")
         self.assertEqual([e.code for e in guard.check_unsafe(self.meta, self.root)], ["unsafe"])
+
+    def test_ui_forbids_unsafe_native_handle_bridge(self):
+        ui_lib = self.root / "crates" / UI / "src/lib.rs"
+        ui_lib.parent.mkdir(parents=True)
+        ui_lib.write_text("#![forbid(unsafe_code)]\npub mod bridge;\n", encoding="utf-8")
+        (ui_lib.parent / "bridge.rs").write_text(
+            "pub fn raw_handle_ptr(p: *const ()) { unsafe { let _ = *p; } }\n",
+            encoding="utf-8",
+        )
+        ui_meta = {"workspace_members": [UI], "packages": [
+            {"id": UI, "name": UI, "targets": [{"kind": ["lib"], "src_path": str(ui_lib)}]},
+        ]}
+        self.assertEqual([e.code for e in guard.check_unsafe(ui_meta, self.root)], ["unsafe"])
 
     def test_domain_policy_and_event_drift(self):
         path = self.root / "crates" / UI / "src/runtime/element.rs"

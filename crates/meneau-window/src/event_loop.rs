@@ -317,7 +317,34 @@ impl ApplicationHandler<WindowUserEvent> for WindowApp {
                     slot.state.background = Some(color);
                     #[cfg(target_os = "macos")]
                     macos_window::set_background_color(&slot.state.window, color);
+                    #[cfg(windows)]
+                    if let Err(error) =
+                        crate::erase_background::install_or_update(&slot.state.window, color)
+                    {
+                        tracing::warn!(
+                            target: "meneau::window",
+                            %error,
+                            "failed to update window background brush"
+                        );
+                    }
                 }
+            }
+            WindowUserEvent::SetTitle { id, title } => {
+                if let Some(slot) = self.slots.iter().find(|slot| slot.state.window.id() == id) {
+                    slot.state.window.set_title(&title);
+                }
+            }
+            WindowUserEvent::BeginDialog {
+                id,
+                request,
+                complete,
+            } => {
+                let window = self
+                    .slots
+                    .iter()
+                    .find(|slot| slot.state.window.id() == id)
+                    .map(|slot| std::sync::Arc::clone(&slot.state.window));
+                crate::dialog::begin_native_dialog(window, request, complete);
             }
             WindowUserEvent::SetUnifiedTitlebarHeight { id, height } => {
                 if let Some(slot) = self

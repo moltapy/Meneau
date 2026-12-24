@@ -100,7 +100,10 @@ impl SurfaceContext<'_> {
     }
 
     /// Registers a keyed region. Keys and focus owners must be unique.
-    pub fn register_region(&mut self, mut region: HitRegion) -> Result<(), SurfaceError> {
+    ///
+    /// Hit-testing and visibility are clipped to the surface bounds, while
+    /// routed pointer events retain `region.bounds` for listener-relative coordinates.
+    pub fn register_region(&mut self, region: HitRegion) -> Result<(), SurfaceError> {
         if region.bounds.is_empty() {
             return Err(SurfaceError::InvalidGeometry);
         }
@@ -110,7 +113,6 @@ impl SurfaceContext<'_> {
         if region.focus.is_some() && self.regions.iter().any(|old| old.focus == region.focus) {
             return Err(SurfaceError::InvalidFocusOwner);
         }
-        region.bounds = region.bounds.intersect(self.bounds);
         self.regions.push(region);
         Ok(())
     }
@@ -275,10 +277,11 @@ impl<S: Surface> UiElement for Leaf<S> {
         _: &LayoutNode,
         _: &mut (),
         recording: &mut Recording,
-        _: &mut WindowContext,
+        window: &mut WindowContext,
         _: &mut AppContext,
         scene: &mut Scene,
     ) {
-        recording.play(scene);
+        let scale = window.scale_factor();
+        recording.play_with_cache(scene, window.path_cache(), scale);
     }
 }

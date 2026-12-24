@@ -420,3 +420,43 @@ fn quit_requested_coordinates_keep_open_defer_and_allow_across_windows() {
     handle.request_close(id_a);
     assert!(handle.begin(id_a, None).is_none());
 }
+
+#[test]
+fn background_policy_follows_theme_for_default_opaque_and_preserves_explicit_and_transparent() {
+    let dark = meneau_theme::Theme::dark();
+    let dark_rgb = [dark.background.r, dark.background.g, dark.background.b];
+
+    // S13: default opaque window uses Theme.background and FollowTheme policy.
+    let (opaque_opt, opaque_policy) =
+        application::resolve_window_options(WindowSpec::new("Default"), dark_rgb);
+    assert_eq!(opaque_opt.background, Some(dark_rgb));
+    assert_eq!(
+        opaque_policy,
+        BackgroundPolicy::FollowTheme { last_rgb: dark_rgb }
+    );
+
+    // S14: explicit background is preserved and Fixed.
+    let explicit_rgb = [12, 34, 56];
+    let (exp_opt, exp_policy) = application::resolve_window_options(
+        WindowSpec::new("Explicit").with_background(explicit_rgb),
+        dark_rgb,
+    );
+    assert_eq!(exp_opt.background, Some(explicit_rgb));
+    assert_eq!(exp_policy, BackgroundPolicy::Fixed);
+
+    // S15: transparent window without explicit background does not force an opaque clear color.
+    let (trans_opt, trans_policy) = application::resolve_window_options(
+        WindowSpec::new("Transparent").with_transparent(true),
+        dark_rgb,
+    );
+    assert_eq!(trans_opt.background, None);
+    assert_eq!(trans_policy, BackgroundPolicy::Fixed);
+}
+
+#[test]
+fn application_builders_configure_background_and_motion_preference() {
+    let custom_bg = meneau_core::Color::rgb(21, 42, 84);
+    let _app = Application::new()
+        .background(custom_bg)
+        .motion_preference(meneau_ui::MotionPreference::Reduced);
+}

@@ -11,14 +11,20 @@ use crate::session::Session;
 pub use application::Application;
 pub use window_host::{WindowHost, WindowUpdate};
 
-use meneau_core::{CapabilityStatus, Scene, TrayLeaseId};
+use meneau_core::{
+    CapabilityStatus, DesktopDialogRequest, DesktopDialogResponse, DesktopError, DialogRequestId,
+    Scene, TrayLeaseId,
+};
 use meneau_text::CosmicTextEngine;
-use meneau_ui::runtime::AppContext;
+use meneau_ui::runtime::{AppContext, DesktopWindowCommand};
 use meneau_window::{
     DeviceLostReason, FrameStats, RedrawHandle, SystemTray, TrayError, TrayEvent, Viewport,
 };
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+    sync::mpsc,
     time::Instant,
 };
 
@@ -124,11 +130,59 @@ struct Hooks {
     shortcut: Option<Option<meneau_ui::KeyChord>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum BackgroundPolicy {
+    /// Opaque window tracking `AppContext::theme().background`.
+    FollowTheme { last_rgb: [u8; 3] },
+    /// Explicit `.background(...)` or transparent window without explicit background.
+    Fixed,
+}
+
+impl BackgroundPolicy {
+    pub(super) fn from_options(options: &WindowSpec, theme_rgb: [u8; 3]) -> Self {
+        if options.background.is_some() || options.transparent {
+            Self::Fixed
+        } else {
+            Self::FollowTheme {
+                last_rgb: theme_rgb,
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DialogFallbackKind {
+    Path,
+    Paths,
+    Message,
+}
+
+impl DialogFallbackKind {
+    const fn of(request: &DesktopDialogRequest) -> Self {
+        match request {
+            DesktopDialogRequest::PickFile(_)
+            | DesktopDialogRequest::PickFolder(_)
+            | DesktopDialogRequest::SaveFile(_) => Self::Path,
+            DesktopDialogRequest::PickFiles(_) => Self::Paths,
+            DesktopDialogRequest::Message(_) | _ => Self::Message,
+        }
+    }
+
+    fn into_error_response(self, err: DesktopError) -> DesktopDialogResponse {
+        match self {
+            Self::Path => DesktopDialogResponse::Path(Err(err)),
+            Self::Paths => DesktopDialogResponse::Paths(Err(err)),
+            Self::Message => DesktopDialogResponse::Message(Err(err)),
+        }
+    }
+}
+
 // Shared only on the UI thread. The oldest live window drives updates.
 // Rebinding wakes the successor so timers survive closing the first window.
 struct HostedWindow {
     scope: meneau_ui::runtime::WindowScope,
     redraw: Option<RedrawHandle>,
+    background_policy: BackgroundPolicy,
 }
 struct DesktopSession {
     core: Session,
@@ -136,6 +190,8 @@ struct DesktopSession {
     windows: BTreeMap<WindowId, HostedWindow>,
     hidden: BTreeSet<WindowId>,
     tray: Option<SystemTray>,
+    dialog_tx: mpsc::Sender<(DialogRequestId, DesktopDialogResponse)>,
+    dialog_rx: mpsc::Receiver<(DialogRequestId, DesktopDialogResponse)>,
 }
 impl DesktopSession {
     fn new(app: AppContext, mut hooks: Hooks, tray: Option<TraySpec>) -> Self {
@@ -153,18 +209,39 @@ impl DesktopSession {
                 }
             }
         });
+        let (dialog_tx, dialog_rx) = mpsc::channel();
         Self {
             core,
             hooks,
             windows: Default::default(),
             hidden: Default::default(),
             tray,
+            dialog_tx,
+            dialog_rx,
         }
     }
     fn bind(&self) {
         if let Some(redraw) = self.windows.values().find_map(|w| w.redraw.as_ref()) {
             let wake = redraw.clone();
             self.core.app.set_update_waker(move || wake.wake_update());
+        }
+    }
+    fn drain_dialog_completions(&mut self) {
+        while let Ok((id, response)) = self.dialog_rx.try_recv() {
+            let _ = self.core.app.complete_desktop_dialog(id, response);
+        }
+    }
+    fn sync_window_backgrounds(&mut self) {
+        let bg = self.core.app.theme().background;
+        let rgb = [bg.r, bg.g, bg.b];
+        for window in self.windows.values_mut() {
+            if let BackgroundPolicy::FollowTheme { last_rgb } = &mut window.background_policy
+                && *last_rgb != rgb
+                && let Some(redraw) = window.redraw.as_ref()
+            {
+                *last_rgb = rgb;
+                redraw.set_background_color(rgb);
+            }
         }
     }
     fn lease(&self) -> Option<TrayLeaseId> {
@@ -239,10 +316,12 @@ impl DesktopSession {
                 _ => {}
             }
         }
+        self.drain_dialog_completions();
         if let Some(f) = &mut self.hooks.update {
             f(&mut self.core.app, &mut update);
         }
         let timer = self.core.app.update_foreground(now);
+        self.sync_window_backgrounds();
         if self.core.app.needs_redraw() {
             for redraw in self
                 .windows
@@ -255,5 +334,68 @@ impl DesktopSession {
             }
         }
         timer.into_iter().chain(update.deadline).min()
+    }
+}
+
+/// Drains and dispatches pending window-service and native-dialog commands across
+/// all opened windows outside any `Rc<RefCell<DesktopSession>>` borrow.
+fn flush_desktop_commands(shared: &Rc<RefCell<DesktopSession>>) {
+    let (batch, app_handle, dialog_tx, app_wake) = {
+        let mut session = shared.borrow_mut();
+        session.drain_dialog_completions();
+        session.sync_window_backgrounds();
+        let ready_windows: Vec<(WindowId, meneau_ui::runtime::WindowScope, RedrawHandle)> = session
+            .windows
+            .iter()
+            .filter_map(|(&id, hosted)| {
+                hosted
+                    .redraw
+                    .as_ref()
+                    .map(|redraw| (id, hosted.scope, redraw.clone()))
+            })
+            .collect();
+        let mut batch = Vec::new();
+        for (win_id, scope, redraw) in ready_windows {
+            for cmd in session.core.app.take_desktop_commands(scope, 64) {
+                batch.push((win_id, redraw.clone(), cmd));
+            }
+        }
+        (
+            batch,
+            session.core.handle.clone(),
+            session.dialog_tx.clone(),
+            session.core.app.wake_handle(),
+        )
+    };
+    for (win_id, redraw, cmd) in batch {
+        match cmd {
+            DesktopWindowCommand::SetTitle(title) => {
+                redraw.set_title(title);
+            }
+            DesktopWindowCommand::RequestClose => {
+                app_handle.request_close(win_id);
+            }
+            DesktopWindowCommand::Dialog { id, request } => {
+                let fallback_kind = DialogFallbackKind::of(&request);
+                let tx = dialog_tx.clone();
+                let wake_handle = app_wake.clone();
+                let wake_redraw = redraw.clone();
+                if let Err(err) = redraw.begin_dialog(request, move |response| {
+                    let _ = tx.send((id, response));
+                    wake_handle.wake();
+                    wake_redraw.wake_update();
+                }) {
+                    let fallback = fallback_kind.into_error_response(err);
+                    let _ = shared
+                        .borrow_mut()
+                        .core
+                        .app
+                        .complete_desktop_dialog(id, fallback);
+                    app_wake.wake();
+                    redraw.wake_update();
+                }
+            }
+            _ => {}
+        }
     }
 }

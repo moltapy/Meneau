@@ -36,8 +36,8 @@ pub use command_palette::{
     CommandPaletteLayoutState, CommandPaletteModel, CommandPaletteState, command_palette,
 };
 pub use data_grid::{
-    DataGrid, DataGridColumn, DataGridEvent, DataGridLayoutState, DataGridModel, DataGridRow,
-    DataGridSort, SortDirection, data_grid,
+    BoundDataGrid, DataGrid, DataGridColumn, DataGridEvent, DataGridLayoutState, DataGridModel,
+    DataGridRow, DataGridSort, SortDirection, data_grid,
 };
 pub use dialog::{Dialog, DialogLayoutState, dialog};
 pub use dock::{Dock, DockEvent, DockLayoutState, DockModel, DockNode, DockPaneId, dock};
@@ -50,7 +50,7 @@ pub use menu::{
     Menu, MenuEvent, MenuItemSpec, MenuLayoutState, MenuModel, MenuPrepaintState, menu,
 };
 pub use menu_bar::{
-    MenuBar, MenuBarEvent, MenuBarItem, MenuBarLayoutState, MenuBarModel, menu_bar,
+    BoundMenuBar, MenuBar, MenuBarEvent, MenuBarItem, MenuBarLayoutState, MenuBarModel, menu_bar,
 };
 pub use modal::{Modal, ModalLayoutState, modal};
 pub use popover::{Popover, PopoverLayoutState, PopoverPrepaintState, popover};
@@ -61,22 +61,26 @@ pub use radio::{
 };
 pub use rich_text::{RichSpan, RichText, RichTextLayoutState, rich_text};
 pub use scroll_view::{
-    ScrollAxis, ScrollBarMetrics, ScrollView, ScrollViewLayoutState, ScrollViewModel,
+    ScrollAxis, ScrollBarMetrics, ScrollChange, ScrollView, ScrollViewLayoutState, ScrollViewModel,
     ScrollViewPrepaintState, scroll_view,
 };
-pub use select::{Select, SelectEvent, SelectLayoutState, SelectModel, SelectOption, select};
+pub use select::{
+    Select, SelectChange, SelectEvent, SelectLayoutState, SelectModel, SelectOption, select,
+};
 pub use selection::{TextSelectionModel, TextSelectionPoint};
 pub use slider::{Slider, SliderEvent, SliderLayoutState, SliderModel, slider};
 pub use spin_box::{SpinBox, SpinBoxEvent, SpinBoxLayoutState, SpinBoxModel, spin_box};
-pub use splitter::{SplitDirection, Splitter, SplitterModel, SplitterPrepaintState, splitter};
+pub use splitter::{
+    SplitDirection, SplitResize, Splitter, SplitterModel, SplitterPrepaintState, splitter,
+};
 pub use switch::{Switch, SwitchLayoutState, switch};
 pub use tab_bar::{TabBar, TabBarEvent, TabBarLayoutState, TabBarModel, TabSpec, tab_bar};
 #[cfg(feature = "editing")]
 pub use text_area::{
-    ControlledTextArea, DocumentKey, EditIntent, EditOutcome, EditRejection, EditRequest,
-    EditTicket, PendingEdit, PreeditState, ProjectionError, ProjectionSpec, TextArea,
-    TextAreaDiagnostic, TextAreaEvent, TextAreaLayoutState, TextAreaModel, TextAreaPrepaintState,
-    TextSnapshot, ViewKey, text_area,
+    BoundControlledTextArea, ControlledTextArea, DocumentKey, EditIntent, EditOutcome,
+    EditRejection, EditRequest, EditTicket, PendingEdit, PreeditState, ProjectionError,
+    ProjectionSpec, TextArea, TextAreaDiagnostic, TextAreaEvent, TextAreaHit, TextAreaHover,
+    TextAreaLayoutState, TextAreaModel, TextAreaPrepaintState, TextSnapshot, ViewKey, text_area,
 };
 #[cfg(feature = "editing")]
 pub use text_field::{
@@ -84,7 +88,9 @@ pub use text_field::{
     text_field,
 };
 pub use toast::{Toast, ToastKind, ToastLayoutState, toast};
-pub use toolbar::{Toolbar, ToolbarEvent, ToolbarItem, ToolbarLayoutState, ToolbarModel, toolbar};
+pub use toolbar::{
+    BoundToolbar, Toolbar, ToolbarEvent, ToolbarItem, ToolbarLayoutState, ToolbarModel, toolbar,
+};
 pub use tooltip::{Tooltip, TooltipLayoutState, TooltipPrepaintState, tooltip};
-pub use tree::{Tree, TreeEvent, TreeItem, TreeLayoutState, TreeModel, tree};
+pub use tree::{BoundTree, Tree, TreeEvent, TreeItem, TreeLayoutState, TreeModel, tree};
 pub use virtual_list::VariableHeightVirtualList;
