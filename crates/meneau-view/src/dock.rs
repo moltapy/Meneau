@@ -59,6 +59,32 @@ impl PaneGraph {
             panes: BTreeMap::from([(pane, PaneNode::Tabs(vec![tab], tab))]),
         }
     }
+    /// Locate a tab by business identity after a move or split collapse.
+    pub fn pane_for_tab(&self, tab: TabId) -> Option<PaneId> {
+        self.panes.iter().find_map(|(&pane, node)| match node {
+            PaneNode::Tabs(tabs, _) if tabs.contains(&tab) => Some(pane),
+            _ => None,
+        })
+    }
+    /// Plan a keyboard move between groups in visual traversal order, wrapping at either end.
+    pub fn move_to_adjacent(&self, tab: TabId, forward: bool) -> Option<DockOp> {
+        let source = self.pane_for_tab(tab)?;
+        let mut panes = Vec::new();
+        self.layout(meneau_kernel::Rect::new(0., 0., 1., 1.), |id, _, _, _| {
+            panes.push(id)
+        })
+        .ok()?;
+        if panes.len() < 2 {
+            return None;
+        }
+        let i = panes.iter().position(|&p| p == source)?;
+        let step = if forward { 1 } else { panes.len() - 1 };
+        Some(DockOp::MoveTab(
+            source,
+            tab,
+            panes[(i + step) % panes.len()],
+        ))
+    }
     /// Reject cycles, orphans, duplicate tabs and non-normalized ratios.
     pub fn validate(&self) -> Result<(), InvalidDock> {
         let mut seen = HashSet::new();

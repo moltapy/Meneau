@@ -4,7 +4,7 @@ use meneau::{
     desktop::{self, DesktopProgram, Wake},
     kernel::*,
     view::{Axis, DockOp, PaneGraph, PaneNode, Region, TabId, ViewBuilder},
-    widgets::{self, DockResize, VirtualListSource, WidgetExt},
+    widgets::{self, DockDrag, DockResize, VirtualListSource, WidgetExt},
     window::{
         SystemTray, TrayConfig, TrayEvent, TrayMenuEntry,
         protocol::*,
@@ -81,9 +81,16 @@ impl Workspace {
             self.shown.insert(PREVIEW);
             return;
         }
+        let Some(pane) = self
+            .graphs
+            .get(&MAIN)
+            .and_then(|g| g.pane_for_tab(TabId(4)))
+        else {
+            return;
+        };
         self.pending = Some(PendingDetach {
             source: MAIN,
-            pane: PaneId(2),
+            pane,
             tab: TabId(4),
             target: PREVIEW,
         });
@@ -154,7 +161,7 @@ fn item(
     d.props.ink = INK;
     d.props.radius = 4.;
     d.props.hover = action.map(|_| Color::rgb(48, 86, 115));
-    d.props.action = action;
+    d.props.action = action.map(|a| ui.bind(a));
     d.style.size.height = taffy::Dimension::length(height);
     d.style.flex_shrink = 0.;
     ui.node(d, [])
@@ -246,18 +253,22 @@ impl Projection<'_> {
                     .unwrap_or_else(|_| ui.label("Invalid split"))
             }
             PaneNode::Tabs(tabs, active) => {
-                let mut buttons = vec![];
-                for tab in tabs {
-                    buttons.push(item(
-                        ui,
-                        &format!("   {}   ", label(*tab)),
-                        tab.0,
-                        34.,
-                        Some(tab.0),
-                        if tab == active { ACTIVE } else { PANEL },
-                    ));
-                }
-                let mut nodes = vec![ui.stack(false, buttons)];
+                let strip = ui
+                    .tabs(tabs.iter().map(|tab| {
+                        ui.tab(label(*tab), tab == active)
+                            .key(tab.0)
+                            .height(34)
+                            .grow()
+                            .padding_x(6)
+                            .fill(if tab == active { ACTIVE } else { PANEL })
+                            .hover_bg(Color::rgb(48, 86, 115))
+                            .color(INK)
+                            .rounded(4)
+                            .on_click(tab.0)
+                    }))
+                    .height(34)
+                    .build();
+                let mut nodes = vec![strip];
                 match active.0 {
                     1 => nodes.extend(widgets::project_rows(
                         self.files,
@@ -297,7 +308,7 @@ impl Projection<'_> {
                         } else {
                             nodes.push(item(
                                 ui,
-                                "    Drag Preview outside the window or press F4.",
+                                "    Drag tabs between panels. Drag Preview outside or press F4.",
                                 12,
                                 30.,
                                 None,
@@ -307,6 +318,7 @@ impl Projection<'_> {
                     }
                 }
                 ui.column(nodes)
+                    .key(pane.0)
                     .full_width()
                     .full_height()
                     .background(DARK)
@@ -325,7 +337,10 @@ struct Workbench {
     first: usize,
     selected: u64,
     palette: bool,
-    drag: Option<TabId>,
+    drag: Option<DockDrag>,
+    refocus: Option<TabId>,
+    undo: Option<(PaneGraph, PaneGraph, TabId)>,
+    shift: bool,
     resize: Option<DockResize>,
     cursor: Point,
     outside: bool,
@@ -357,11 +372,49 @@ impl Workbench {
             self.commit_resize(k, drag);
         }
     }
+    fn commit_drop(&mut self, op: DockOp) {
+        let tab = match op {
+            DockOp::MoveTab(_, t, _) | DockOp::ReorderTab(_, t, _) => t,
+            _ => return,
+        };
+        if self.model.pending.is_none()
+            && let Some(g) = self.model.graphs.get_mut(&MAIN)
+            && let Ok(before) = g.apply(op)
+        {
+            self.undo = Some((before, g.clone(), tab));
+            self.refocus = Some(tab);
+            self.model.revision += 1;
+        }
+    }
+    fn undo_drop(&mut self) {
+        if self.model.pending.is_some() || self.drag.is_some() || self.resize.is_some() {
+            return;
+        }
+        if let Some((before, after, tab)) = self.undo.take()
+            && let Some(g) = self.model.graphs.get_mut(&MAIN)
+            && *g == after
+        {
+            self.refocus =
+                before
+                    .pane_for_tab(tab)
+                    .and_then(|pane| match before.panes.get(&pane)? {
+                        PaneNode::Tabs(_, active) => Some(*active),
+                        _ => None,
+                    });
+            *g = before;
+            self.model.revision += 1;
+        }
+    }
     fn activate(&mut self, action: u64) {
         match action {
-            2 | 4 => {
-                if let Some(g) = self.model.graphs.get_mut(&MAIN) {
-                    let _ = g.apply(DockOp::ActivateTab(PaneId(2), TabId(action)));
+            1..=4 => {
+                let tab = TabId(action);
+                if let Some(g) = self.model.graphs.get_mut(&MAIN)
+                    && let Some(pane) = g.pane_for_tab(tab)
+                {
+                    let _ = g.apply(DockOp::ActivateTab(pane, tab));
+                } else {
+                    return;
                 }
             }
             10 => self.palette = !self.palette,
@@ -436,7 +489,7 @@ impl DesktopProgram for Workbench {
             return Err(ProjectionError::Unmounted);
         };
         let status = format!(
-            "   {}  ·  {} files  ·  first row {}",
+            "   {}  ·  {} files  ·  first row {}  ·  Ctrl+Z undoes a tab move",
             self.model.error.as_deref().unwrap_or("Ready"),
             FILES,
             self.first + 1
@@ -453,10 +506,44 @@ impl DesktopProgram for Workbench {
             .views
             .entry(key)
             .or_insert_with(|| Region::new(RegionId(1), None));
-        view.project(k, Some(DataVersion(self.model.revision)), |ui| {
+        let root = view.project(k, Some(DataVersion(self.model.revision)), |ui| {
             p.pane(ui, graph.root.expect("nonempty graph"), r.width, r.height)
         })?;
+        if key == MAIN
+            && let Some(tab) = self.refocus.take()
+        {
+            let mut nodes = vec![root];
+            while let Some(id) = nodes.pop() {
+                if DockDrag::identify(k, graph, id).is_some_and(|(_, t)| t == tab) {
+                    k.set_focus(Some(id));
+                    break;
+                }
+                if let Some(n) = k.node(id) {
+                    nodes.extend(n.children.iter().copied());
+                }
+            }
+        }
         Ok(())
+    }
+    fn overlay(&self, k: &Kernel, scene: &mut core::Scene) {
+        if k.window() == MAIN
+            && !self.outside
+            && let Some(drag) = &self.drag
+            && let Some(graph) = self.model.graphs.get(&MAIN)
+            && let Some(target) = drag.preview(k, graph, self.cursor)
+        {
+            let rect = target.highlight;
+            scene.push(core::SceneCommand::FillRect {
+                rect,
+                color: Color::rgba(75, 205, 202, 50),
+                radius: [4.; 2],
+            });
+            scene.push(core::SceneCommand::FillRect {
+                rect: Rect::new(rect.x, rect.y, rect.width, 3.),
+                color: Color::rgb(113, 228, 219),
+                radius: [1.; 2],
+            });
+        }
     }
     fn input(&mut self, k: &mut Kernel, event: &Native, delivery: Option<Delivery>) {
         if k.window() == MAIN {
@@ -515,6 +602,9 @@ impl DesktopProgram for Workbench {
         }
         match event {
             Native::Resized(_) | Native::ScaleFactorChanged { .. } => {
+                if k.window() == MAIN {
+                    self.drag = None;
+                }
                 if let Some(v) = self.views.get_mut(&k.window()) {
                     v.invalidate()
                 }
@@ -529,13 +619,42 @@ impl DesktopProgram for Workbench {
                     as usize;
                 self.model.revision += 1;
             }
-            Native::ModifiersChanged(m) => self.ctrl = m.state().control_key(),
+            Native::ModifiersChanged(m) => {
+                self.ctrl = m.state().control_key();
+                self.shift = m.state().shift_key();
+            }
             Native::KeyboardInput { event, .. } if event.state.is_pressed() => match &event
                 .logical_key
             {
                 Key::Character(c) if self.ctrl && c.eq_ignore_ascii_case("p") => self.activate(10),
+                Key::Character(c)
+                    if self.ctrl
+                        && !self.shift
+                        && !event.repeat
+                        && k.window() == MAIN
+                        && c.eq_ignore_ascii_case("z") =>
+                {
+                    self.undo_drop()
+                }
+                Key::Named(key @ (NamedKey::PageUp | NamedKey::PageDown))
+                    if self.ctrl
+                        && self.shift
+                        && !event.repeat
+                        && self.drag.is_none()
+                        && k.window() == MAIN =>
+                {
+                    if let Some(g) = self.model.graphs.get(&MAIN)
+                        && let Some((_, tab)) =
+                            k.focus().and_then(|id| DockDrag::identify(k, g, id))
+                        && let Some(op) = g.move_to_adjacent(tab, *key == NamedKey::PageDown)
+                    {
+                        self.commit_drop(op);
+                    }
+                }
                 Key::Named(NamedKey::Enter | NamedKey::Space) => {
-                    if let Some(action) = delivery.and_then(|d| d.action) {
+                    if let Some(action) =
+                        delivery.and_then(|d| self.views.get_mut(&k.window())?.take_action(k, &d))
+                    {
                         self.activate(action)
                     }
                 }
@@ -545,7 +664,11 @@ impl DesktopProgram for Workbench {
                     | NamedKey::ArrowLeft
                     | NamedKey::ArrowRight),
                 ) => {
-                    if let Some(id) = k.focus() {
+                    if let Some(action) =
+                        delivery.and_then(|d| self.views.get_mut(&k.window())?.take_action(k, &d))
+                    {
+                        self.activate(action);
+                    } else if let Some(id) = k.focus() {
                         let vertical = matches!(key, NamedKey::ArrowUp | NamedKey::ArrowDown);
                         let distance = if matches!(key, NamedKey::ArrowUp | NamedKey::ArrowLeft) {
                             -12.
@@ -572,12 +695,11 @@ impl DesktopProgram for Workbench {
                 button: MouseButton::Left,
                 ..
             } if k.window() == MAIN => {
-                self.drag = k
-                    .capture()
-                    .and_then(|n| k.props(n))
-                    .and_then(|p| p.action)
-                    .filter(|v| matches!(v, 2 | 4))
-                    .map(TabId);
+                self.drag = self
+                    .model
+                    .graphs
+                    .get(&MAIN)
+                    .and_then(|g| DockDrag::begin(k, g));
             }
             Native::MouseInput {
                 state: ElementState::Released,
@@ -585,33 +707,31 @@ impl DesktopProgram for Workbench {
                 ..
             } => {
                 if k.window() == MAIN
-                    && let Some(tab) = self.drag.take()
+                    && let Some(drag) = self.drag.take()
+                    && let Some(g) = self.model.graphs.get(&MAIN)
                 {
-                    if tab == TabId(4) && self.outside {
+                    if self.outside && drag.source(k, g).is_some_and(|(_, tab)| tab == TabId(4)) {
                         self.activate(11);
                         return;
                     }
                     if !self.outside
-                        && let Some(target) = k
-                            .hit_test(self.cursor)
-                            .and_then(|n| k.props(n))
-                            .and_then(|p| p.action)
-                        && matches!(target, 2 | 4)
-                        && target != tab.0
-                        && let Some(graph) = self.model.graphs.get_mut(&MAIN)
-                        && graph
-                            .apply(DockOp::ReorderTab(PaneId(2), tab, TabId(target)))
-                            .is_ok()
+                        && let Some(target) = drag.preview(k, g, self.cursor)
                     {
-                        self.model.revision += 1;
+                        self.commit_drop(target.operation);
                         return;
                     }
                 }
-                if let Some(action) = delivery.and_then(|d| d.action) {
+                if let Some(action) =
+                    delivery.and_then(|d| self.views.get_mut(&k.window())?.take_action(k, &d))
+                {
                     self.activate(action)
                 }
             }
-            Native::Focused(false) if k.window() == MAIN => self.drag = None,
+            Native::Focused(false) if k.window() == MAIN => {
+                self.drag = None;
+                self.shift = false;
+                self.ctrl = false;
+            }
             _ => {}
         }
     }
@@ -632,7 +752,10 @@ impl DesktopProgram for Workbench {
             );
         }
         if r.action == accesskit::Action::Click
-            && let Some(a) = d.action
+            && let Some(a) = self
+                .views
+                .get_mut(&k.window())
+                .and_then(|v| v.take_action(k, &d))
         {
             self.activate(a)
         }
@@ -718,9 +841,8 @@ impl DesktopProgram for Workbench {
         self.smoke && self.seen.len() == 2
     }
 }
-fn main() -> Result<(), String> {
-    let smoke = std::env::args().any(|s| s == "--smoke");
-    let app = Workbench {
+fn workbench(smoke: bool) -> Result<Workbench, String> {
+    Ok(Workbench {
         #[cfg(all(feature = "devtools", any(windows, unix)))]
         observer: std::env::args()
             .find_map(|arg| arg.strip_prefix("--inspect=").map(str::to_owned))
@@ -734,6 +856,9 @@ fn main() -> Result<(), String> {
         selected: 1,
         palette: false,
         drag: None,
+        refocus: None,
+        undo: None,
+        shift: false,
         resize: None,
         cursor: Point::new(0., 0.),
         outside: false,
@@ -746,7 +871,11 @@ fn main() -> Result<(), String> {
         probe: None,
         reopened: false,
         seen: BTreeSet::new(),
-    };
+    })
+}
+fn main() -> Result<(), String> {
+    let smoke = std::env::args().any(|s| s == "--smoke");
+    let app = workbench(smoke)?;
     let policy = if !smoke && SystemTray::is_supported() {
         AppExitPolicy::ExplicitOnly
     } else {
@@ -812,6 +941,148 @@ mod tests {
         };
         assert!((r[0] - 0.66).abs() < 0.001);
         assert_eq!(k.node(left).unwrap().bounds.width, 270.);
+    }
+    fn commit(app: &mut Workbench, k: &mut Kernel) {
+        app.project(k).unwrap();
+        let f = k.prepare_frame().unwrap();
+        assert!(k.acknowledge_frame(f.token));
+    }
+    fn tab_node(k: &Kernel, graph: &PaneGraph, tab: TabId) -> NodeId {
+        let mut nodes = vec![k.root().unwrap()];
+        while let Some(id) = nodes.pop() {
+            if DockDrag::identify(k, graph, id).is_some_and(|(_, t)| t == tab) {
+                return id;
+            }
+            nodes.extend(k.node(id).unwrap().children.iter().copied());
+        }
+        panic!("missing tab");
+    }
+    fn press(app: &mut Workbench, k: &mut Kernel, tab: TabId) {
+        let id = tab_node(k, &app.model.graphs[&MAIN], tab);
+        let b = k.node(id).unwrap().bounds;
+        app.cursor = Point::new(b.x + b.width * 0.5, b.y + 15.);
+        assert_eq!(k.press(app.cursor), Some(id));
+        app.input(k, &mouse(ElementState::Pressed), None);
+        assert!(app.drag.is_some());
+    }
+    fn mouse(state: ElementState) -> Native {
+        Native::MouseInput {
+            device_id: meneau::window::winit::event::DeviceId::dummy(),
+            state,
+            button: MouseButton::Left,
+        }
+    }
+    fn release(app: &mut Workbench, k: &mut Kernel) {
+        let d = k.release(app.cursor);
+        app.input(k, &mouse(ElementState::Released), d);
+        commit(app, k);
+    }
+    #[test]
+    fn drop_moves_refocuses_and_detaches_from_the_new_owner() {
+        let mut app = workbench(false).unwrap();
+        let mut k = Kernel::new(MAIN, Size::new(1000., 600.));
+        commit(&mut app, &mut k);
+        let before = app.model.graphs[&MAIN].clone();
+        press(&mut app, &mut k, TabId(4));
+        let p = Point::new(500., 536.);
+        app.cursor = p;
+        let target = app.drag.as_ref().unwrap().preview(&k, &before, p).unwrap();
+        assert_eq!(
+            target.operation,
+            DockOp::MoveTab(PaneId(2), TabId(4), PaneId(3))
+        );
+        assert!(target.highlight.contains(p.x, p.y));
+        let f = k.prepare_frame().unwrap();
+        assert_eq!(f.trace.diagnostics.regions_reprojected, 0);
+        assert!(k.acknowledge_frame(f.token));
+        assert_eq!(app.model.graphs[&MAIN], before);
+        release(&mut app, &mut k);
+        let g = &app.model.graphs[&MAIN];
+        assert_eq!(k.focus(), Some(tab_node(&k, g, TabId(4))));
+        assert_eq!(g.pane_for_tab(TabId(4)), Some(PaneId(3)));
+        press(&mut app, &mut k, TabId(3));
+        release(&mut app, &mut k);
+        assert!(matches!(
+            app.model.graphs[&MAIN].panes[&PaneId(3)],
+            PaneNode::Tabs(_, TabId(3))
+        ));
+        app.model.detach();
+        assert_eq!(app.model.pending.unwrap().pane, PaneId(3));
+        assert!(
+            app.model
+                .observe(WindowEvent::Created(PREVIEW, (500, 340), 1.))
+        );
+        assert_eq!(app.model.graphs[&MAIN].pane_for_tab(TabId(4)), None);
+        assert_eq!(
+            app.model.graphs[&PREVIEW].pane_for_tab(TabId(4)),
+            Some(PaneId(6))
+        );
+    }
+    #[test]
+    fn cancelled_or_reprojected_drag_cannot_move_tabs() {
+        let mut app = workbench(false).unwrap();
+        let mut k = Kernel::new(MAIN, Size::new(1000., 600.));
+        commit(&mut app, &mut k);
+        let saved = app.model.graphs[&MAIN].clone();
+        press(&mut app, &mut k, TabId(2));
+        k.blur();
+        app.input(&mut k, &Native::Focused(false), None);
+        assert!(app.drag.is_none());
+        press(&mut app, &mut k, TabId(2));
+        app.model.revision += 1;
+        commit(&mut app, &mut k);
+        app.cursor = Point::new(120., 200.);
+        assert!(
+            app.drag
+                .as_ref()
+                .unwrap()
+                .preview(&k, &saved, app.cursor)
+                .is_none()
+        );
+        release(&mut app, &mut k);
+        assert_eq!(app.model.graphs[&MAIN], saved);
+    }
+    #[test]
+    fn adjacent_move_collapses_empty_panes_and_wraps() {
+        let mut app = workbench(false).unwrap();
+        let mut k = Kernel::new(MAIN, Size::new(1000., 600.));
+        commit(&mut app, &mut k);
+        let op = app.model.graphs[&MAIN]
+            .move_to_adjacent(TabId(1), false)
+            .unwrap();
+        assert_eq!(op, DockOp::MoveTab(PaneId(1), TabId(1), PaneId(3)));
+        app.commit_drop(op);
+        commit(&mut app, &mut k);
+        let g = &app.model.graphs[&MAIN];
+        g.validate().unwrap();
+        assert_eq!(g.root, Some(PaneId(5)));
+        assert_eq!(k.focus(), Some(tab_node(&k, g, TabId(1))));
+        assert_eq!(
+            g.move_to_adjacent(TabId(1), true),
+            Some(DockOp::MoveTab(PaneId(3), TabId(1), PaneId(2)))
+        );
+    }
+    #[test]
+    fn undo_restores_collapsed_splits_but_never_duplicates_a_detached_tab() {
+        let mut app = workbench(false).unwrap();
+        let saved = app.model.graphs.clone();
+        app.commit_drop(DockOp::MoveTab(PaneId(1), TabId(1), PaneId(2)));
+        assert_ne!(app.model.graphs, saved);
+        app.undo_drop();
+        assert_eq!(app.model.graphs, saved);
+        app.commit_drop(DockOp::MoveTab(PaneId(2), TabId(4), PaneId(3)));
+        app.model.detach();
+        app.undo_drop();
+        assert_eq!(
+            app.model.graphs[&MAIN].pane_for_tab(TabId(4)),
+            Some(PaneId(3))
+        );
+        assert!(
+            app.model
+                .observe(WindowEvent::Created(PREVIEW, (500, 340), 1.))
+        );
+        app.undo_drop();
+        assert_eq!(app.model.graphs[&MAIN].pane_for_tab(TabId(4)), None);
     }
     #[test]
     fn tree_keys_survive_collapse() {

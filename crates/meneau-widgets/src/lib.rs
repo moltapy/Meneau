@@ -5,6 +5,8 @@ mod cache;
 pub use cache::ImageCache;
 mod code;
 mod controls;
+mod drag;
+pub use drag::*;
 mod field;
 mod split;
 mod workspace;
