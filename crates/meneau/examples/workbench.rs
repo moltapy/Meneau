@@ -566,11 +566,13 @@ impl DesktopProgram for Workbench {
         }
         false
     }
-    fn presented(&mut self, t: &FrameTraceRecord) -> bool {
-        #[cfg(all(feature = "devtools", any(windows, unix)))]
+    #[cfg(all(feature = "devtools", any(windows, unix)))]
+    fn inspect(&mut self, k: &Kernel, t: &FrameTraceRecord) {
         if let Some(server) = &self.observer {
-            server.observe(t);
+            server.observe_tree(k, t);
         }
+    }
+    fn presented(&mut self, t: &FrameTraceRecord) -> bool {
         if self.smoke {
             println!(
                 "Presented {:?}, {} nodes",

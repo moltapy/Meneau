@@ -33,10 +33,12 @@ mod timeline {
         Older,
         Newer,
         Select(usize),
+        Pick(usize),
     }
     struct History {
         samples: VecDeque<Sample>,
         selected: usize,
+        picked: usize,
         paused: bool,
         skipped: u64,
         closed: bool,
@@ -109,6 +111,142 @@ mod timeline {
             .enumerate()
             {
                 text(title, r(38. + i as f32 * 110., 161., 102., 22.), 12., MUTED);
+            }
+            if let Some(detail) = self
+                .samples
+                .get(self.selected)
+                .and_then(|s| s.detail.as_ref())
+            {
+                let id = |v: Option<u64>| v.map_or_else(|| "—".to_owned(), |v| v.to_string());
+                let damage = match detail.damage {
+                    0 => "partial or idle",
+                    1 => "first frame",
+                    2 => "resize",
+                    3 => "coverage",
+                    _ => "other",
+                };
+                text(
+                    &format!("Nodes   /   {} mounted", detail.total),
+                    r(852., 19., 295., 32.),
+                    19.,
+                    INK,
+                );
+                text(
+                    &format!(
+                        "Focus {}    Capture {}    IME {}",
+                        id(detail.owners[0]),
+                        id(detail.owners[1]),
+                        id(detail.owners[2])
+                    ),
+                    r(852., 55., 295., 24.),
+                    13.,
+                    MUTED,
+                );
+                text(
+                    &format!("Damage   {damage}"),
+                    r(852., 84., 290., 24.),
+                    14.,
+                    ACCENT,
+                );
+                text(
+                    &format!("Last rejected mount   {}", id(detail.rejected)),
+                    r(852., 110., 290., 24.),
+                    13.,
+                    MUTED,
+                );
+                text(
+                    "REGION     VERSION     TRANSACTION",
+                    r(26., 540., 780., 20.),
+                    12.,
+                    MUTED,
+                );
+                for (i, v) in detail.regions.iter().enumerate() {
+                    text(
+                        &format!(
+                            "R{}    {} → {}     tx {}    {}",
+                            v.region.0,
+                            id(v.previous.map(|v| v.0)),
+                            id(v.version.map(|v| v.0)),
+                            v.transaction.0,
+                            if v.projected { "projected" } else { "cached" }
+                        ),
+                        r(
+                            26. + (i % 2) as f32 * 390.,
+                            567. + (i / 2) as f32 * 24.,
+                            384.,
+                            22.,
+                        ),
+                        14.,
+                        INK,
+                    );
+                }
+                text(
+                    "SAMPLE     /     LAYOUT   +   PAINT",
+                    r(852., 340., 282., 20.),
+                    12.,
+                    MUTED,
+                );
+                let picked = self.picked.min(detail.nodes.len().saturating_sub(1));
+                if let Some(n) = detail.nodes.get(picked) {
+                    let [x, y, w, h] = n.rect;
+                    text(
+                        &format!(
+                            "#{}   parent {}    {}, {}    {} × {}",
+                            n.id,
+                            id(n.parent),
+                            x,
+                            y,
+                            w,
+                            h
+                        ),
+                        r(852., 303., 288., 24.),
+                        13.,
+                        INK,
+                    );
+                    let scale = (276. / detail.size[0].max(1) as f32)
+                        .min(146. / detail.size[1].max(1) as f32);
+                    nodes.push(
+                        ui.panel()
+                            .at(r(
+                                852.,
+                                149.,
+                                scale * detail.size[0] as f32,
+                                scale * detail.size[1] as f32,
+                            )
+                            .scale(z))
+                            .background(Color::rgb(226, 234, 241))
+                            .decorative()
+                            .build(),
+                    );
+                    let box_ = r(
+                        852. + x as f32 * scale,
+                        149. + y as f32 * scale,
+                        (w as f32 * scale).max(2.),
+                        (h as f32 * scale).max(2.),
+                    )
+                    .intersect(r(852., 149., 276., 146.));
+                    nodes.push(
+                        ui.panel()
+                            .at(box_.scale(z))
+                            .background(ACCENT)
+                            .decorative()
+                            .build(),
+                    );
+                }
+                for (i, n) in detail.nodes.iter().take(8).enumerate() {
+                    nodes.push(
+                        ui.button(&format!(
+                            "#{}     {}     {}",
+                            n.id,
+                            if n.layout { "Layout" } else { "—" },
+                            if n.paint { "Paint" } else { "—" }
+                        ))
+                        .at(r(852., 366. + i as f32 * 31., 276., 28.).scale(z))
+                        .font_size(13. * z)
+                        .selected(i == picked)
+                        .on_click(Action::Pick(i)),
+                    );
+                }
             }
             for (i, (title, action, disabled)) in [
                 (
@@ -196,7 +334,7 @@ mod timeline {
                 .collect::<Vec<_>>();
                 nodes.push(ui.node(row, cells));
             }
-            let mut root = NodeDesc::new(WidgetKind::Container).at(r(0., 0., 840., 552.).scale(z));
+            let mut root = NodeDesc::new(WidgetKind::Container).at(r(0., 0., 1152., 628.).scale(z));
             root.props.fill = Color::WHITE;
             ui.node(root, nodes)
         }
@@ -230,6 +368,10 @@ mod timeline {
                 Action::Newer => {
                     h.paused = true;
                     h.selected = (h.selected + 1).min(h.samples.len().saturating_sub(1));
+                }
+                Action::Pick(i) => {
+                    h.paused = true;
+                    h.picked = i;
                 }
                 Action::Select(i) => {
                     h.paused = true;
@@ -267,7 +409,7 @@ mod timeline {
     }
     impl DesktopProgram for Inspector {
         fn windows(&self) -> WindowSet {
-            let mut d = WindowDesc::new("Meneau Inspector", (840, 552));
+            let mut d = WindowDesc::new("Meneau Inspector", (1152, 628));
             d.resizable = false;
             if self.open {
                 WindowSet::from([(KEY, d)])
@@ -285,7 +427,7 @@ mod timeline {
         }
         fn project(&mut self, k: &mut Kernel) -> Result<(), ProjectionError> {
             let size = k.viewport();
-            let z = (size.width / 840.).min(size.height / 552.);
+            let z = (size.width / 1152.).min(size.height / 628.);
             if self.scale != z {
                 self.scale = z;
                 self.region.invalidate();
@@ -333,6 +475,7 @@ mod timeline {
             history: History {
                 samples: VecDeque::new(),
                 selected: 0,
+                picked: 0,
                 paused: false,
                 skipped: 0,
                 closed: false,

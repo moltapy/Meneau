@@ -173,6 +173,13 @@ impl Server {
     }
     /// Record a frame without blocking on serialization, pipe writes or the client.
     pub fn observe(&self, t: &FrameTraceRecord) {
+        self.record(t, None)
+    }
+    /// Attach a bounded, redacted geometry sample from the same window.
+    pub fn observe_tree(&self, k: &crate::kernel::Kernel, t: &FrameTraceRecord) {
+        self.record(t, crate::devtools::Detail::capture(k, t))
+    }
+    fn record(&self, t: &FrameTraceRecord, detail: Option<crate::devtools::Detail>) {
         let d = &t.diagnostics;
         self.ring.push(Sample {
             window: t.window,
@@ -183,6 +190,7 @@ impl Server {
             painted: d.paint_slots_patched,
             rejected: d.rejected.len(),
             timings: d.timings_us.clone(),
+            detail,
             dropped: 0,
         });
     }

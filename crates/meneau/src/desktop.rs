@@ -100,6 +100,8 @@ pub trait DesktopProgram {
     fn commands(&mut self) -> Vec<WindowCommand> {
         vec![]
     }
+    /// Inspect the acknowledged frame and its tree without changing the next frame.
+    fn inspect(&mut self, _kernel: &Kernel, _trace: &FrameTraceRecord) {}
     /// Allow the host to terminate once an automated run has completed.
     fn presented(&mut self, _trace: &FrameTraceRecord) -> bool {
         false
@@ -319,6 +321,7 @@ impl Surface {
         if self.window.is_visible() != Some(true) {
             self.window.set_visible(true);
         }
+        app.inspect(&self.kernel, &frame.trace);
         let exit = app.presented(&frame.trace);
         self.animate = !exit && app.animate(&mut self.kernel);
         Ok(exit)

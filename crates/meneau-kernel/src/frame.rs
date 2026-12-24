@@ -23,6 +23,15 @@ pub struct RegionTrace {
 /// Per-frame evidence emitted by the execution path.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct KernelDiagnostics {
+    /// Commit time on the host's monotonic clock, in microseconds.
+    #[serde(default)]
+    pub timestamp_us: u64,
+    /// First layout box changes for bounded sampling.
+    #[serde(default)]
+    pub layout_sample: Vec<SemanticId>,
+    /// First paint slot changes for bounded sampling.
+    #[serde(default)]
+    pub paint_sample: Vec<SemanticId>,
     /// Stage durations when a driver clock is attached.
     pub timings_us: FrameTimingsUs,
     /// Work executed by this frame.

@@ -667,6 +667,9 @@ impl Kernel {
         }
         if n.dirty.intersects(D::STYLE | D::MEASURE) || local != n.local {
             self.stats.nodes_laid_out += 1;
+            if self.stats.layout_sample.len() < 8 {
+                self.stats.layout_sample.push(n.semantic);
+            }
         }
         let transform = parent
             * Affine::translate((local.x as f64, local.y as f64))
@@ -812,6 +815,9 @@ impl Kernel {
             self.invalidate(old.damage)
         }
         self.stats.paint_slots_patched += 1;
+        if self.stats.paint_sample.len() < 8 {
+            self.stats.paint_sample.push(self.nodes[id.1].semantic);
+        }
         self.invalidate(damage);
     }
     fn paint(&self, id: NodeId, scene: &mut Scene) {
@@ -1010,7 +1016,8 @@ impl Kernel {
         } else {
             FrameWorkScope::Idle
         };
-        self.stats.timings_us.commit = self.micros().saturating_sub(commit_start);
+        self.stats.timestamp_us = self.micros();
+        self.stats.timings_us.commit = self.stats.timestamp_us.saturating_sub(commit_start);
         self.pending = Some((token, damage.clone()));
         Some(CommittedFrame {
             token,

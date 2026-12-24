@@ -419,7 +419,8 @@ fn external_timeline_presents_production_sample() {
     let mut k = window(3);
     let buttons = panel(&mut k);
     k.hover(Some(buttons[1]));
-    server.observe(&committed(&mut k).trace);
+    let frame = committed(&mut k);
+    server.observe_tree(&k, &frame.trace);
     let mut child = Command::new(env!("CARGO_BIN_EXE_meneau-inspector"))
         .args([name.as_str(), "--smoke"])
         .spawn()
@@ -699,4 +700,26 @@ fn workspace_only_requests_visible_rows_and_active_documents() {
     assert!(k.node_count() < 50);
     let root = k.node(k.root().unwrap()).unwrap();
     assert_eq!(k.node(root.children[1]).unwrap().bounds.x, 180.);
+}
+
+#[cfg(feature = "devtools")]
+#[test]
+fn inspected_geometry_and_chrome_counters_exclude_payloads() {
+    use meneau::devtools::{Detail, Timeline};
+    let mut k = window(42);
+    let buttons = panel(&mut k);
+    k.set_focus(Some(buttons[0]));
+    let mut t = committed(&mut k).trace;
+    t.diagnostics.full_damage_reason = Some("sensitive message".into());
+    let d = Detail::capture(&k, &t).unwrap();
+    assert_eq!(d.damage, 4);
+    assert_eq!(d.nodes[0].rect, [0, 0, 90, 44]);
+    assert_eq!(d.owners[0], Some(d.nodes[0].id));
+    assert!(d.nodes[0].paint);
+    assert!(Detail::capture(&window(43), &t).is_none());
+    let mut log = Timeline::new(1);
+    log.observe(&t);
+    let trace = log.chrome_trace().unwrap();
+    assert!(trace.contains("traceEvents"));
+    assert!(!trace.contains("sensitive message"));
 }

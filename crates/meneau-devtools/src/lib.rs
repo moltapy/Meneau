@@ -40,6 +40,20 @@ impl Timeline {
     pub fn records(&self) -> impl ExactSizeIterator<Item = &FrameTraceRecord> {
         self.records.iter()
     }
+    /// Export stage durations as Chrome Trace counters at actual commit timestamps.
+    /// These counters do not infer overlapping spans from aggregated measurements.
+    pub fn chrome_trace(&self) -> Result<String, serde_json::Error> {
+        let events: Vec<_> = self
+            .records
+            .iter()
+            .map(|r| {
+                let d = &r.diagnostics;
+                serde_json::json!({"ph":"C","cat":"meneau","name":"Stage time (us)","pid":1,
+                "tid":r.window.0,"id":r.window.0,"ts":d.timestamp_us,"args":d.timings_us})
+            })
+            .collect();
+        serde_json::to_string(&serde_json::json!({"traceEvents":events}))
+    }
     /// Export the protocol and complete retained records.
     pub fn export(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(&(PROTOCOL, &self.records))
@@ -66,6 +80,98 @@ pub struct Sample {
     pub rejected: usize,
     /// Per-stage CPU timings in microseconds.
     pub timings: FrameTimingsUs,
+    /// Read-only numeric diagnostics from the committed tree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<Detail>,
     /// Cumulative server queue overruns.
     pub dropped: u64,
+}
+
+/// A node box in logical window coordinates. No names, keys or text are transferred.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeBox {
+    /// Semantic identifier.
+    pub id: u64,
+    /// Direct parent, absent at the root.
+    pub parent: Option<u64>,
+    /// Rounded x, y, width, height.
+    pub rect: [i32; 4],
+    /// Whether observed in the layout sample.
+    pub layout: bool,
+    /// Whether observed in the paint sample.
+    pub paint: bool,
+}
+/// Bounded production diagnostics. Regions and nodes are samples, not totals.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Detail {
+    /// Focus, capture and IME lifetime.
+    pub owners: [Option<u64>; 3],
+    /// First frame, resize, coverage, other or no full damage.
+    pub damage: u8,
+    /// Logical surface dimensions.
+    pub size: [u32; 2],
+    /// Live tree size.
+    pub total: usize,
+    /// Latest projection decisions.
+    pub regions: Vec<RegionTrace>,
+    /// Most recent rejected lifetime.
+    pub rejected: Option<u64>,
+    /// Sampled geometry, including interaction owners when available.
+    pub nodes: Vec<NodeBox>,
+}
+impl Detail {
+    /// Limit work independently of tree size. The tree and record must be from one presentation.
+    pub fn capture(k: &meneau_kernel::Kernel, t: &FrameTraceRecord) -> Option<Self> {
+        if k.window() != t.window {
+            return None;
+        }
+        let d = &t.diagnostics;
+        let mut nodes = vec![];
+        for id in [d.focused_node, d.pointer_capture]
+            .into_iter()
+            .flatten()
+            .chain(d.layout_sample.iter().take(8).copied())
+            .chain(d.paint_sample.iter().take(8).copied())
+            .chain(d.changed.iter().take(8).copied())
+        {
+            let Some(n) = k.resolve(id).and_then(|id| k.node(id)) else {
+                continue;
+            };
+            if nodes.iter().any(|b: &NodeBox| b.id == id.0.get()) {
+                continue;
+            }
+            let r = n.bounds;
+            nodes.push(NodeBox {
+                id: id.0.get(),
+                parent: n.parent.and_then(|p| k.node(p)).map(|p| p.semantic.0.get()),
+                rect: [r.x, r.y, r.width, r.height].map(|v| v.round() as i32),
+                layout: d.layout_sample.iter().take(8).any(|s| *s == id),
+                paint: d.paint_sample.iter().take(8).any(|s| *s == id),
+            });
+            if nodes.len() == 8 {
+                break;
+            }
+        }
+        Some(Self {
+            owners: [
+                d.focused_node.map(|i| i.0.get()),
+                d.pointer_capture.map(|i| i.0.get()),
+                d.active_ime_mount.map(|i| i.0),
+            ],
+            damage: match d.full_damage_reason.as_deref() {
+                None => 0,
+                Some("first frame") => 1,
+                Some("resize") => 2,
+                Some("damage coverage") => 3,
+                _ => 4,
+            },
+            size: [k.viewport().width as u32, k.viewport().height as u32],
+            total: k.node_count(),
+            nodes,
+            regions: d.regions.iter().rev().take(4).cloned().collect(),
+            rejected: d.rejected.last().map(|m| m.0),
+        })
+    }
 }
