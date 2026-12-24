@@ -64,3 +64,7 @@ required-features = ["window", "software"]
 name = "gpu_studio"
 path = "examples/gpu_studio/main.rs"
 required-features = ["window", "render", "software"]
+
+[[test]]
+name = "route_e"
+required-features = ["software"]

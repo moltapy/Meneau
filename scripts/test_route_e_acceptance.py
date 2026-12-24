@@ -1,0 +1,30 @@
+"""Cadence qualification must fail closed on partial or ineligible runs."""
+import unittest
+
+from route_e_acceptance import cadence
+
+
+class Cadence(unittest.TestCase):
+    adapter = "Test Adapter Dx12 DiscreteGpu"
+
+    def sample(self, hz=120000, p99=8330, count=2, calls=0):
+        lines = [f"Adapter {self.adapter}"]
+        for n in range(1, count+1):
+            lines.extend([f"Window {n} refresh Some({hz}) mHz",
+                          f"Window {n} samples 240 P50 2000 P95 4000 P99 {p99} max 9000 us, "
+                          f"steady view calls {calls}, prepares 1"])
+        return "\n".join(lines)
+
+    def test_reference_match_required(self):
+        self.assertFalse(cadence(self.sample(), None)["qualified_display_run"])
+        self.assertFalse(cadence(self.sample(), "Other")["qualified_display_run"])
+        self.assertTrue(cadence(self.sample(), self.adapter)["qualified_display_run"])
+
+    def test_missing_window_or_slow_display(self):
+        for log in (self.sample(hz=60000), self.sample(count=1), ""):
+            self.assertFalse(cadence(log, self.adapter)["qualified_display_run"])
+
+    def test_p99_and_projection_independent(self):
+        self.assertTrue(cadence(self.sample(), self.adapter)["within_budget"])
+        self.assertFalse(cadence(self.sample(p99=8331), self.adapter)["within_budget"])
+        self.assertFalse(cadence(self.sample(calls=1), self.adapter)["zero_projection"])
