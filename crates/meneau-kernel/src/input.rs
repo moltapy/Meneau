@@ -91,13 +91,30 @@ impl Kernel {
             }
         }
     }
+    fn release_capture(&mut self) -> Option<NodeId> {
+        let id = self.interaction.capture.take()?;
+        if self
+            .props(id)
+            .is_some_and(|p| p.pressed.is_some() || p.hover.is_some())
+        {
+            self.mark(id, DirtyFlags::PAINT_PROP);
+        }
+        Some(id)
+    }
     /// Begin a pointer gesture. Its owner survives moves outside the client area.
     pub fn press(&mut self, p: Point) -> Option<NodeId> {
         let id = self.pointer_owner(self.hit_test(p)?)?;
         if !self.set_focus(Some(id)) {
             return None;
         }
+        self.release_capture();
         self.interaction.capture = Some(id);
+        if self
+            .props(id)
+            .is_some_and(|p| p.pressed.is_some() || p.hover.is_some())
+        {
+            self.mark(id, DirtyFlags::PAINT_PROP);
+        }
         Some(id)
     }
     fn delivery(&self, id: NodeId) -> Option<Delivery> {
@@ -113,7 +130,7 @@ impl Kernel {
     /// Complete a gesture and activate only inside the original owner.
     pub fn release(&mut self, p: Point) -> Option<Delivery> {
         self.begin();
-        let id = self.interaction.capture.take()?;
+        let id = self.release_capture()?;
         if !self.inside(id, p) {
             return None;
         }
@@ -142,7 +159,7 @@ impl Kernel {
                 return self.release(Point::new(p.x as f32, p.y as f32));
             }
             Cancel(_) => {
-                self.interaction.capture = None;
+                self.release_capture();
                 self.hover(None)
             }
             Leave(_) => self.hover(None),
@@ -164,7 +181,10 @@ impl Kernel {
                     }
                     if matches!(
                         n.kind,
-                        WidgetKind::Button | WidgetKind::Editor | WidgetKind::Viewport
+                        WidgetKind::Button
+                            | WidgetKind::Slider
+                            | WidgetKind::Editor
+                            | WidgetKind::Viewport
                     ) {
                         order.push(id)
                     }
@@ -181,7 +201,7 @@ impl Kernel {
             }
             InputKey::Escape => {
                 self.begin();
-                self.interaction.capture = None;
+                self.release_capture();
                 if self.interaction.ime.take().is_some() {
                     self.interaction.reset_ime = true;
                 }
@@ -199,7 +219,7 @@ impl Kernel {
     }
     /// Cancel platform-bound ownership on native focus loss.
     pub fn blur(&mut self) {
-        self.interaction.capture = None;
+        self.release_capture();
         self.hover(None);
         self.set_focus(None);
     }
@@ -250,6 +270,7 @@ impl Kernel {
         let p = self.props(id).expect("live properties");
         let mut out = accesskit::Node::new(match n.kind {
             WidgetKind::Button => Role::Button,
+            WidgetKind::Slider => Role::Slider,
             WidgetKind::Text if p.run.is_some() => Role::TextRun,
             WidgetKind::Text => Role::Label,
             WidgetKind::Editor => Role::MultilineTextInput,
@@ -281,12 +302,35 @@ impl Kernel {
         } else if !p.text.is_empty() {
             out.set_label(p.text.to_string())
         }
+        if p.decorative {
+            out.set_hidden();
+        }
+        if let Some(name) = &p.name {
+            out.set_label(name.to_string());
+        }
+        if let Some(selected) = p.selected {
+            out.set_toggled(if selected {
+                accesskit::Toggled::True
+            } else {
+                accesskit::Toggled::False
+            });
+        }
+        if let Some(slider) = p.slider {
+            out.set_numeric_value(slider.fraction as f64);
+            out.set_min_numeric_value(0.);
+            out.set_max_numeric_value(1.);
+            if !p.disabled {
+                for a in [Action::SetValue, Action::Increment, Action::Decrement] {
+                    out.add_action(a)
+                }
+            }
+        }
         if p.disabled {
             out.set_disabled()
         } else {
             if matches!(
                 n.kind,
-                WidgetKind::Button | WidgetKind::Editor | WidgetKind::Viewport
+                WidgetKind::Button | WidgetKind::Slider | WidgetKind::Editor | WidgetKind::Viewport
             ) {
                 out.add_action(Action::Focus);
                 out.add_action(Action::Blur)

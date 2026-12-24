@@ -155,7 +155,7 @@ impl VirtualListSource<()> for Rows {
         (i < self.row_count()).then(|| format!("row {i}"))
     }
     fn project_item(&self, i: usize, ui: &mut ViewBuilder<'_, ()>) -> Node {
-        ui.button(self.item_key(i), &self.summary(i).unwrap(), ())
+        ui.keyed_button(self.item_key(i), &self.summary(i).unwrap(), ())
     }
 }
 #[test]
@@ -178,4 +178,151 @@ fn virtual_table_is_bounded() {
     }
     assert_eq!(high, 46);
     println!("100000 rows, peak {high} active rows");
+}
+
+#[test]
+fn application_controls_and_typography() {
+    use meneau::{
+        core::{BoxShadow, LinearGradient},
+        prelude::{Icon, WidgetExt},
+        theme::Theme,
+    };
+    let mut k = window(1);
+    let mut region = Region::new(RegionId(1), None);
+    for theme in [Theme::light(), Theme::dark()] {
+        region.set_theme(theme);
+        let root = region
+            .project(&mut k, Some(DataVersion(1)), |ui| {
+                let button = ui
+                    .button("Play all")
+                    .icon(Icon::Play)
+                    .height(40)
+                    .padding_x(20)
+                    .rounded_full()
+                    .primary()
+                    .pressed_bg(Color::BLACK)
+                    .on_click(7);
+                let line = ui
+                    .rich_text()
+                    .font_size(16)
+                    .span("let ", Color::rgb(255, 0, 0))
+                    .span("x", Color::rgb(0, 255, 0))
+                    .build();
+                let off = ui.button("Off").disabled(true).on_click(8);
+                ui.row([button, line, off]).center().build()
+            })
+            .unwrap();
+        committed(&mut k);
+        let ids = k.node(root).unwrap().children.clone();
+        let b = ids[0];
+        let rect = k.node(b).unwrap().bounds;
+        assert_eq!(rect.height, 40.);
+        assert!(rect.width > 60.);
+        assert_eq!(k.props(b).unwrap().fill, theme.accent);
+        let label = k.node(b).unwrap().children[1];
+        let l = k.node(label).unwrap().bounds;
+        let pt = Point::new(l.x + 2., l.y + 3.);
+        assert_eq!(k.press(pt), Some(b));
+        let d = committed(&mut k).trace.diagnostics;
+        assert_eq!((d.layout_passes, d.regions_reprojected), (0, 0));
+        assert!(k.scene().iter_commands().any(|cmd| matches!(
+            cmd,
+            core::SceneCommand::FillRect {
+                color: Color::BLACK,
+                radius: [20., 20.],
+                ..
+            }
+        )));
+        let click = k.release(pt).unwrap();
+        assert_eq!(region.take_action(&k, &click), Some(7));
+        assert_eq!(k.key(&core::InputKey::Space, false).unwrap().target, b);
+        let q = accesskit::ActionRequest {
+            action: accesskit::Action::Click,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node: accesskit::NodeId(k.node(b).unwrap().semantic.0.get()),
+            data: None,
+        };
+        let delivery = k.accessibility_action(&q).unwrap();
+        assert_eq!(region.take_action(&k, &delivery), Some(7));
+        let off = k.node(ids[2]).unwrap().bounds;
+        assert!(k.press(Point::new(off.x + 2., off.y + 3.)).is_none());
+        assert!(!k.set_focus(Some(ids[2])));
+        committed(&mut k);
+        let scene = k.scene();
+        let text = scene
+            .texts()
+            .iter()
+            .find(|r| r.text.as_ref() == "let x")
+            .unwrap();
+        assert_eq!(text.spans.len(), 2);
+        assert_eq!(text.spans[1].range, 4..5);
+        assert!(k.semantic_snapshot().contains("Play all"));
+        let mut fonts = CosmicTextEngine::new();
+        for scale in [1., 1.5, 2.] {
+            let im = meneau::render::retained_image(
+                &k.scene().into_scaled(scale),
+                (360. * scale) as u16,
+                (240. * scale) as u16,
+                &mut fonts,
+            )
+            .unwrap();
+            assert!(
+                im.pixels()
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|p| p[0] > 220 && p[1] < 20 && p[3] > 80)
+            );
+            assert!(
+                im.pixels()
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|p| p[1] > 220 && p[0] < 20 && p[3] > 80)
+            );
+        }
+    }
+    let mut fonts = CosmicTextEngine::new();
+    let root = region
+        .project(&mut k, None, |ui| {
+            let a = ui
+                .text("Cafe\u{301} 🧑‍💻 long text")
+                .width(46)
+                .ellipsis()
+                .build();
+            let b = ui
+                .button("OK")
+                .gradient(
+                    LinearGradient::new(Point::new(0., 0.), Point::new(1., 0.))
+                        .with_stop(0., Color::BLACK)
+                        .with_stop(1., Color::WHITE),
+                )
+                .shadow(BoxShadow::new(Color::BLACK, Point::new(0., 3.), 4., 0.))
+                .build();
+            let c = ui.slider(0.5).name("Volume").on_change(10);
+            ui.column([a, b, c]).build()
+        })
+        .unwrap();
+    committed(&mut k);
+    let scene = k.scene();
+    assert!(scene.texts()[0].text.ends_with('…'));
+    assert!(!scene.texts()[0].text.ends_with("e…"));
+    assert!(k.semantic_snapshot().contains("long text"));
+    let _ = meneau::render::retained_image(&scene, 360, 240, &mut fonts).unwrap();
+    let range = k.node(root).unwrap().children[2];
+    let rect = k.node(range).unwrap().bounds;
+    assert_eq!(
+        k.slider_fraction(range, Point::new(rect.x + rect.width / 2., rect.y)),
+        Some(0.5)
+    );
+    assert!(k.set_slider_fraction(range, 0.25));
+    let d = committed(&mut k).trace.diagnostics;
+    assert_eq!(
+        (
+            d.regions_reprojected,
+            d.layout_passes,
+            d.paint_slots_patched
+        ),
+        (0, 0, 1)
+    );
 }

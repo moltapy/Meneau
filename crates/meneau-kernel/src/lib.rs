@@ -5,6 +5,7 @@
 mod description;
 mod frame;
 mod input;
+mod paint;
 mod tree;
 pub use accesskit;
 pub use description::*;

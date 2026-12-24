@@ -41,5 +41,14 @@
       "Region",
       "ViewBuilder"
     ]
+  },
+  {
+    "group": "Controls",
+    "source": "meneau_widgets",
+    "feature": null,
+    "names": [
+      "Icon",
+      "WidgetExt"
+    ]
   }
 ]

@@ -1880,6 +1880,7 @@ version = "0.4.0"
 dependencies = [
  "meneau-core",
  "meneau-kernel",
+ "meneau-theme",
  "serde",
  "serde_json",
 ]

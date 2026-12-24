@@ -19,6 +19,8 @@ pub enum WidgetKind {
     Scroll,
     /// Native or embedded drawing surface.
     Viewport,
+    /// Application-controlled horizontal range.
+    Slider,
     /// Controlled editable text.
     Editor,
 }
@@ -53,6 +55,31 @@ pub struct Typography {
     pub letter_spacing: f32,
 }
 
+/// Optional paint effects. Kept off the common property path.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Decoration {
+    /// Background when idle.
+    pub gradient: Option<core::LinearGradient>,
+    /// Outer shadow, including damage outside the border box.
+    pub shadow: Option<core::BoxShadow>,
+    /// Resolve the radius from the final shortest side.
+    pub pill: bool,
+}
+
+/// Normalized application value and presentation for a range control.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SliderPaint {
+    /// Value between zero and one.
+    pub fraction: f32,
+    /// Inactive track.
+    pub track: Color,
+    /// Active track and thumb.
+    pub accent: Color,
+    /// Horizontal thumb-center inset.
+    pub inset: f32,
+}
+
 /// Application-supplied values. Interaction state never lives here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Props {
@@ -60,6 +87,22 @@ pub struct Props {
     pub text: Arc<str>,
     /// Optional shared typography for the text leaf.
     pub typography: Option<Arc<Typography>>,
+    /// Color runs sharing the text's layout and shaping cache.
+    pub spans: Option<Arc<[core::TextStyleSpan]>>,
+    /// Preserve the full accessible name while truncating visible text.
+    pub ellipsis: bool,
+    /// Accessible label for controls with decorative children.
+    pub name: Option<Arc<str>>,
+    /// Exclude a decorative child from the accessible tree.
+    pub decorative: bool,
+    /// Optional painting beyond a flat fill.
+    pub decoration: Option<Arc<Decoration>>,
+    /// Captured pointer fill.
+    pub pressed: Option<Color>,
+    /// Controlled toggle state, if applicable.
+    pub selected: Option<bool>,
+    /// Controlled range.
+    pub slider: Option<SliderPaint>,
     /// Optional accessibility run for editable text.
     pub run: Option<Arc<TextRunMetrics>>,
     /// Window-local GPU viewport and its device generation.
@@ -100,6 +143,14 @@ impl Default for Props {
         Self {
             text: "".into(),
             typography: None,
+            spans: None,
+            ellipsis: false,
+            name: None,
+            decorative: false,
+            decoration: None,
+            pressed: None,
+            selected: None,
+            slider: None,
             run: None,
             viewport: None,
             highlight: None,
@@ -129,6 +180,18 @@ pub struct NodeDesc {
     pub(crate) children: std::ops::Range<usize>,
 }
 impl NodeDesc {
+    /// Position a primitive in an explicitly sized canvas or overlay.
+    pub fn at(mut self, rect: Rect) -> Self {
+        use taffy::{Dimension, LengthPercentageAuto, Position};
+        self.style.position = Position::Absolute;
+        self.style.inset.left = LengthPercentageAuto::length(rect.x);
+        self.style.inset.top = LengthPercentageAuto::length(rect.y);
+        self.style.size = taffy::Size {
+            width: Dimension::length(rect.width.max(0.)),
+            height: Dimension::length(rect.height.max(0.)),
+        };
+        self
+    }
     /// Empty primitive.
     pub fn new(kind: WidgetKind) -> Self {
         Self {

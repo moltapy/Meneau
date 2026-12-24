@@ -70,6 +70,8 @@ pub trait CustomWidgetHost {
 struct Fragment {
     fill: Color,
     radius: f32,
+    damage: Rect,
+    gradient: bool,
     text: Option<SceneTextRun>,
 }
 
@@ -391,7 +393,9 @@ impl Kernel {
             host.unmount(n.mount)
         }
         self.layout.remove(n.layout).expect("live layout");
-        self.slots.remove(id.1);
+        if let Some(old) = self.slots.remove(id.1) {
+            self.invalidate(old.damage);
+        }
         self.props.remove(id.1);
         self.dirty.remove(&id);
         self.mounts.remove(&n.mount);
@@ -469,12 +473,31 @@ impl Kernel {
                 }
                 if props.run != d.props.run
                     || props.disabled != d.props.disabled
-                    || props.action != d.props.action
+                    || props.action.is_some() != d.props.action.is_some()
+                    || props.name != d.props.name
+                    || props.selected != d.props.selected
+                    || props.slider != d.props.slider
+                    || props.decorative != d.props.decorative
                 {
                     changes |= D::SEMANTICS;
                 }
                 if props.transform != d.props.transform {
                     changes |= D::HIT_TREE | D::STYLE;
+                }
+                let changed_visibility = props.decorative != d.props.decorative;
+                if d.props.disabled && !props.disabled {
+                    if self.interaction.capture == Some(id) {
+                        self.interaction.capture = None;
+                    }
+                    if self.interaction.hover == Some(id) {
+                        self.interaction.hover = None;
+                    }
+                    if self.interaction.focus == Some(id) {
+                        self.set_focus(None);
+                    }
+                }
+                if changed_visibility && let Some(p) = parent {
+                    self.mark(p, D::SEMANTICS);
                 }
                 self.props[id.1] = d.props.clone();
                 changes |= D::PAINT_PROP;
@@ -657,32 +680,104 @@ impl Kernel {
     fn patch(&mut self, id: NodeId) {
         let n = &self.nodes[id.1];
         let props = &self.props[id.1];
-        let fill = if self.interaction.hover == Some(id) {
-            props.hover.unwrap_or(props.fill)
+        let active = if props.disabled {
+            None
+        } else if self.interaction.capture == Some(id) {
+            props.pressed.or(props.hover)
+        } else if self.interaction.hover == Some(id) {
+            props.hover
         } else {
-            props.fill
+            None
         };
-        let text = (!props.text.is_empty()).then(|| props.text_run(n.bounds));
-        self.slots.insert(
+        let fill = n.animated_fill.or(active).unwrap_or(props.fill);
+        let effects = props.decoration.as_deref();
+        let radius = if effects.is_some_and(|e| e.pill) {
+            n.bounds.width.min(n.bounds.height) * 0.5
+        } else {
+            props.radius
+        };
+        let mut damage = n.bounds;
+        if let Some(shadow) = effects.and_then(|e| e.shadow) {
+            let pad = shadow.effective_blur() * 2. + shadow.effective_spread().max(0.);
+            let dx = pad + shadow.offset.x.abs();
+            let dy = pad + shadow.offset.y.abs();
+            damage = Rect::new(
+                damage.x - dx,
+                damage.y - dy,
+                damage.width + 2. * dx,
+                damage.height + 2. * dy,
+            );
+        }
+        let damage = damage.intersect(n.clip);
+        let text = (!props.text.is_empty()).then(|| {
+            let mut run = props.text_run(n.bounds);
+            if props.ellipsis {
+                crate::paint::truncate(&mut run, &mut self.fonts);
+            }
+            if let Some(spans) = &props.spans {
+                let end = if run.text != props.text {
+                    run.text.trim_end_matches('…').len()
+                } else {
+                    run.text.len()
+                };
+                run.spans = spans
+                    .iter()
+                    .filter(|s| s.range.start < end)
+                    .cloned()
+                    .map(|mut s| {
+                        s.range.end = s.range.end.min(end);
+                        s
+                    })
+                    .collect();
+            }
+            run
+        });
+        let previous = self.slots.insert(
             id.1,
             Fragment {
-                fill: n.animated_fill.unwrap_or(fill),
-                radius: props.radius,
+                fill,
+                radius,
+                damage,
                 text,
+                gradient: active.is_none() && n.animated_fill.is_none() && !props.disabled,
             },
         );
+        if let Some(old) = previous
+            && old.damage != damage
+        {
+            self.invalidate(old.damage)
+        }
         self.stats.paint_slots_patched += 1;
-        self.invalidate(n.bounds.intersect(n.clip));
+        self.invalidate(damage);
     }
     fn paint(&self, id: NodeId, scene: &mut Scene) {
         let n = &self.nodes[id.1];
         if let Some(p) = self.slots.get(id.1) {
-            if p.fill.a > 0 {
+            let props = &self.props[id.1];
+            let effects = props.decoration.as_deref();
+            if let Some(shadow) = effects.and_then(|e| e.shadow) {
+                scene.push(SceneCommand::ShadowRect {
+                    rect: n.bounds,
+                    radius: [p.radius; 2],
+                    color: shadow.color,
+                    offset: shadow.offset,
+                    blur: shadow.effective_blur(),
+                    spread: shadow.effective_spread(),
+                });
+            }
+            if p.gradient
+                && let Some(g) = effects.and_then(|e| e.gradient.as_ref())
+            {
+                scene.push_gradient(n.bounds, [p.radius; 2], g.clone());
+            } else if p.fill.a > 0 {
                 scene.push(SceneCommand::FillRect {
                     rect: n.bounds,
                     color: p.fill,
                     radius: [p.radius; 2],
                 });
+            }
+            if let Some(slider) = props.slider {
+                crate::paint::slider(scene, n.bounds, slider);
             }
             if n.kind == WidgetKind::Viewport
                 && let Some((viewport, generation)) = self.props[id.1].viewport
@@ -991,6 +1086,34 @@ impl Kernel {
             self.write_bounds(child, tx, clip, true)
         }
         self.mark(id, D::PAINT_PROP | D::SEMANTICS);
+        true
+    }
+    /// Resolve a horizontal slider in local coordinates, including captured drags.
+    pub fn slider_fraction(&self, id: NodeId, point: Point) -> Option<f32> {
+        let n = self.node(id)?;
+        let p = self.props(id)?;
+        let track = p.slider?;
+        if p.disabled || n.kind != WidgetKind::Slider {
+            return None;
+        }
+        let x = self.local_point(id, point)?.x;
+        let width = n.local.width - 2. * track.inset;
+        (width > 0.).then(|| ((x - track.inset) / width).clamp(0., 1.))
+    }
+    /// Refresh the displayed fraction without a projection or layout pass.
+    pub fn set_slider_fraction(&mut self, id: NodeId, value: f32) -> bool {
+        if !value.is_finite() || self.node(id).is_none_or(|n| n.kind != WidgetKind::Slider) {
+            return false;
+        }
+        let Some(p) = self.props[id.1].slider.as_mut() else {
+            return false;
+        };
+        let value = value.clamp(0., 1.);
+        if value != p.fraction {
+            p.fraction = value;
+            self.begin();
+            self.mark(id, D::PAINT_PROP | D::SEMANTICS);
+        }
         true
     }
     /// Update a divider preview without changing the application's graph.

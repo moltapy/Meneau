@@ -14,6 +14,7 @@ readme = "README.md"
 
 [dependencies]
 meneau-core.workspace = true
+meneau-theme.workspace = true
 meneau-kernel.workspace = true
 serde.workspace = true
 

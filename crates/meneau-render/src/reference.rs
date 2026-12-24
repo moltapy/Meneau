@@ -80,7 +80,13 @@ pub fn retained_image(
             || run.underline
             || run.strikethrough
             || run.decoration != Default::default()
-            || !run.spans.is_empty()
+            || run.spans.iter().any(|s| {
+                s.background.is_some()
+                    || s.weight.is_some()
+                    || s.italic.is_some()
+                    || s.underline.is_some()
+                    || s.strikethrough.is_some()
+            })
             || run.text.contains(['\n', '\r'])
         {
             return Err(ReferenceError::Unsupported);
@@ -97,12 +103,28 @@ pub fn retained_image(
         } else {
             run.bounds.x
         };
-        ctx.set_paint(rgba(run.color));
-        for group in line
-            .glyphs
-            .chunk_by(|a, b| a.font == b.font && a.font_size == b.font_size)
-        {
+        let ordered = run
+            .spans
+            .windows(2)
+            .all(|s| s[0].range.end <= s[1].range.start);
+        let ink = |byte: usize| {
+            let span = if ordered {
+                run.spans
+                    .get(run.spans.partition_point(|s| s.range.end <= byte))
+                    .filter(|s| s.range.contains(&byte))
+            } else {
+                run.spans
+                    .iter()
+                    .rev()
+                    .find(|s| s.range.contains(&byte) && s.color.is_some())
+            };
+            span.and_then(|s| s.color).unwrap_or(run.color)
+        };
+        for group in line.glyphs.chunk_by(|a, b| {
+            a.font == b.font && a.font_size == b.font_size && ink(a.start) == ink(b.start)
+        }) {
             let first = &group[0];
+            ctx.set_paint(rgba(ink(first.start)));
             let data = faces
                 .entry((first.font, style.weight))
                 .or_insert_with(|| engine.font_data(first.font, style.weight))
@@ -189,6 +211,28 @@ fn raster(
                             .to_rounded_rect((radius[0] as f64 - w * 0.5).max(0.))
                             .to_path(0.1),
                     );
+                }
+            }
+            Cmd::GradientRect {
+                rect: r,
+                radius,
+                gradient,
+            } => {
+                let Some(meneau_core::Gradient::Linear(g)) = scene.gradient(gradient) else {
+                    return Err(ReferenceError::Unsupported);
+                };
+                if radius[0] != radius[1] {
+                    return Err(ReferenceError::Unsupported);
+                }
+                let point = |p: meneau_core::Point| (p.x as f64, p.y as f64);
+                let mut brush =
+                    meneau_core::peniko::Gradient::new_linear(point(g.start()), point(g.end()));
+                for s in g.stops() {
+                    brush.stops.push((s.offset, rgba(s.color)).into())
+                }
+                if !brush.stops.is_empty() {
+                    ctx.set_paint(brush);
+                    ctx.fill_path(&rect(r).to_rounded_rect(radius[0] as f64).to_path(0.1));
                 }
             }
             Cmd::ShadowRect {

@@ -52,10 +52,15 @@ pub trait AppProjection {
 
 /// Typed input builder backed by a reusable flat description arena.
 pub struct ViewBuilder<'a, A> {
+    theme: meneau_theme::Theme,
     arena: &'a mut DescriptionArena,
     actions: &'a mut Vec<A>,
 }
 impl<'a, A> ViewBuilder<'a, A> {
+    /// Resolve semantic colors from the current region.
+    pub fn theme(&self) -> meneau_theme::Theme {
+        self.theme
+    }
     /// Append a customized primitive.
     pub fn node(&mut self, desc: NodeDesc, children: impl IntoIterator<Item = Node>) -> Node {
         self.arena.push(desc, children)
@@ -67,7 +72,7 @@ impl<'a, A> ViewBuilder<'a, A> {
         self.node(d, [])
     }
     /// A button with a typed activation binding.
-    pub fn button(&mut self, key: u64, text: &str, action: A) -> Node {
+    pub fn keyed_button(&mut self, key: u64, text: &str, action: A) -> Node {
         let mut d = NodeDesc::new(WidgetKind::Button);
         d.key = Some(key);
         d.props.text = text.into();
@@ -98,6 +103,7 @@ impl<'a, A> ViewBuilder<'a, A> {
 pub struct Region<A> {
     key: RegionId,
     root: Option<NodeId>,
+    theme: meneau_theme::Theme,
     arena: DescriptionArena,
     actions: Vec<A>,
     projected_at: Option<kernel::TransactionId>,
@@ -109,10 +115,18 @@ impl<A> Region<A> {
         Self {
             key,
             root,
+            theme: meneau_theme::Theme::light(),
             arena: Default::default(),
             actions: vec![],
             projected_at: None,
             invalid: true,
+        }
+    }
+    /// Updating a region palette forces exactly one fresh projection.
+    pub fn set_theme(&mut self, theme: meneau_theme::Theme) {
+        if self.theme != theme {
+            self.theme = theme;
+            self.invalidate()
         }
     }
     /// Current mount point.
@@ -135,6 +149,7 @@ impl<A> Region<A> {
         let render = |a: &mut DescriptionArena| {
             ran = true;
             build(&mut ViewBuilder {
+                theme: self.theme,
                 arena: a,
                 actions: &mut bindings,
             })
@@ -156,6 +171,39 @@ impl<A> Region<A> {
         self.invalid = false;
         Ok(id)
     }
+    /// Resolve a live binding directly for a host with its own state reducer.
+    /// An unversioned region is invalidated just as it is for dispatch.
+    pub fn take_action(&mut self, k: &Kernel, delivery: &Delivery) -> Option<A>
+    where
+        A: Clone,
+    {
+        let mut node = delivery.target;
+        if self.projected_at != Some(delivery.projected_at)
+            || k.node(node).is_none_or(|n| {
+                n.mount != delivery.mount || n.projected_at != delivery.projected_at
+            })
+            || k.props(node)
+                .is_none_or(|p| p.disabled || p.action != delivery.action)
+        {
+            return None;
+        }
+        while Some(node) != self.root {
+            let n = k.node(node)?;
+            if n.region.is_some() {
+                return None;
+            }
+            node = n.parent?;
+        }
+        let (key, version) = k.node(node)?.region?;
+        if key != self.key {
+            return None;
+        }
+        let action = self.actions.get(usize::try_from(delivery.action?).ok()?)?;
+        if version.is_none() {
+            self.invalid = true;
+        }
+        Some(action.clone())
+    }
     /// Dispatch within this region, rejecting stale deliveries and nested region bindings.
     pub fn dispatch<P: AppProjection<Action = A>>(
         &mut self,
@@ -168,40 +216,10 @@ impl<A> Region<A> {
     where
         A: Clone,
     {
-        let mut node = delivery.target;
-        if self.projected_at != Some(delivery.projected_at)
-            || k.node(node).is_none_or(|n| {
-                n.mount != delivery.mount || n.projected_at != delivery.projected_at
-            })
-            || k.props(node)
-                .is_none_or(|p| p.disabled || p.action != delivery.action)
-        {
-            return false;
-        }
-        while Some(node) != self.root {
-            let Some(n) = k.node(node) else { return false };
-            if n.region.is_some() {
-                return false;
-            }
-            let Some(parent) = n.parent else { return false };
-            node = parent;
-        }
-        let Some((key, version)) = k.node(node).and_then(|n| n.region) else {
+        let Some(action) = self.take_action(k, delivery) else {
             return false;
         };
-        if key != self.key {
-            return false;
-        }
-        let Some(action) = delivery
-            .action
-            .and_then(|i| self.actions.get(usize::try_from(i).ok()?))
-        else {
-            return false;
-        };
-        app.apply(state, action.clone(), commands);
-        if version.is_none() {
-            self.invalid = true
-        }
+        app.apply(state, action, commands);
         true
     }
     /// Default invalidation mode. Only the originating region is refreshed.

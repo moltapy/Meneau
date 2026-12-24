@@ -26,7 +26,7 @@ impl AppProjection for Counter {
     type State = u64;
     type Action = u64;
     fn view(&self, state: &u64, ui: &mut ViewBuilder<'_, u64>) -> Node {
-        ui.button(1, &state.to_string(), 3)
+        ui.keyed_button(1, &state.to_string(), 3)
     }
     fn apply(&mut self, state: &mut u64, action: u64, commands: &mut CommandQueue<u64>) {
         *state += action;
@@ -100,7 +100,7 @@ fn deferred_actions_are_bound_to_the_installed_projection() {
     let mut k = Kernel::new(WindowKey(1), Size::new(200., 50.));
     let mut r = Region::new(RegionId(9), None);
     let list = |ui: &mut ViewBuilder<'_, u64>, rows: [(u64, u64); 2]| {
-        let buttons = rows.map(|(key, value)| ui.button(key, "row", value));
+        let buttons = rows.map(|(key, value)| ui.keyed_button(key, "row", value));
         ui.stack(false, buttons)
     };
     let root = r
