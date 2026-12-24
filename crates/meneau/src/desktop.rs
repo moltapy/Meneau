@@ -2,6 +2,7 @@
 mod effects;
 #[cfg(feature = "render")]
 mod graphics;
+mod single;
 mod text;
 use crate::{
     kernel::*,
@@ -22,6 +23,7 @@ use crate::{
 pub use effects::{Effects, Refresh};
 #[cfg(feature = "render")]
 pub use graphics::Graphics;
+pub use single::SingleWindow;
 use std::{cell::RefCell, collections::BTreeMap, num::NonZeroU32, rc::Rc, sync::Arc};
 pub use text::TextInput;
 
