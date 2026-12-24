@@ -38,12 +38,13 @@ def run(*args):
 
 def cadence(log, reference):
     frames = {}
-    refresh = dict(re.findall(r"Window (\d+) refresh Some\((\d+)\) mHz", log))
+    refresh = {key: int(rate or 0) for key, rate in re.findall(
+        r"Window (\d+) refresh (?:Some\((\d+)\)|None) mHz", log)}
     for row in FRAME.findall(log):
         frames[row[0]] = dict(zip(
             ("samples", "p50_us", "p95_us", "p99_us", "max_us", "steady_view_calls", "prepares"),
             map(int, row[1:]), strict=True))
-        frames[row[0]]["refresh_millihertz"] = int(refresh.get(row[0], 0))
+        frames[row[0]]["refresh_millihertz"] = refresh.get(row[0], 0)
     adapter = next((line[8:] for line in log.splitlines() if line.startswith("Adapter ")), "")
     valid = set(frames) == {"1", "2"} and all(f["samples"] >= 240 for f in frames.values())
     matched = bool(reference and reference == adapter and
@@ -68,6 +69,7 @@ def phase4_entry(checks):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference-adapter", help="Exact predesignated adapter, backend and device type")
+    parser.add_argument("--positions", help="Optional physical desktop positions: x1,y1;x2,y2")
     parser.add_argument("--output", type=Path, default=ROOT / "target/route-e-acceptance.json")
     parser.add_argument("--development", action="store_true",
                         help="Exit by Phase 4 entry status only. The full report stays strict.")
@@ -97,7 +99,11 @@ def main():
     recovery = native("gpu_studio", "--smoke")
     checks["11"] &= all(re.search(rf"Window {k} generation 2 frames \d+ loss 1 ", recovery)
                         is not None for k in (1, 2))
-    perf = cadence(native("gpu_studio", "--measure"), args.reference_adapter)
+    flags = ["--measure"]
+    if args.positions is not None:
+        flags.append(f"--positions={args.positions}")
+        report["requested_positions"] = args.positions
+    perf = cadence(native("gpu_studio", *flags), args.reference_adapter)
     checks["3"] &= perf["zero_projection"]
     checks["12"] = perf["qualified_display_run"] and perf["within_budget"]
     report.update(checks=checks, cadence=perf, phase4_entry=phase4_entry(checks),

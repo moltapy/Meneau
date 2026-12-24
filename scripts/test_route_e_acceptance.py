@@ -24,6 +24,13 @@ class Cadence(unittest.TestCase):
         for log in (self.sample(hz=60000), self.sample(count=1), ""):
             self.assertFalse(cadence(log, self.adapter)["qualified_display_run"])
 
+    def test_use_last_reported_rate_even_if_unknown(self):
+        log = self.sample(hz=200000) + "\nWindow 2 refresh Some(144000) mHz"
+        self.assertEqual(cadence(log, self.adapter)["windows"]["2"]["refresh_millihertz"], 144000)
+        for value in ("Some(60000)", "None"):
+            moved = log + f"\nWindow 2 refresh {value} mHz"
+            self.assertFalse(cadence(moved, self.adapter)["qualified_display_run"])
+
     def test_p99_and_projection_independent(self):
         self.assertTrue(cadence(self.sample(), self.adapter)["within_budget"])
         self.assertFalse(cadence(self.sample(p99=8331), self.adapter)["within_budget"])

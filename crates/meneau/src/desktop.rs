@@ -69,7 +69,7 @@ pub trait DesktopProgram {
         _delivery: Delivery,
     ) {
     }
-    /// Refresh rate reported by the window's initial monitor, if available.
+    /// Report the initial refresh rate and observed changes after moving or resizing.
     fn monitor(&mut self, _key: WindowKey, _millihertz: Option<u32>) {}
     /// Startup hook for background or notification services.
     fn start(&mut self, _proxy: EventLoopProxy<Wake>) {}
@@ -158,8 +158,20 @@ struct Surface {
     next_transition: Option<std::time::Duration>,
     animate: bool,
     shift: bool,
+    refresh_millihertz: Option<u32>,
 }
 impl Surface {
+    fn report_monitor(&mut self, app: &mut impl DesktopProgram, key: WindowKey, initial: bool) {
+        let current = self
+            .window
+            .current_monitor()
+            .and_then(|m| m.refresh_rate_millihertz());
+        if initial || current != self.refresh_millihertz {
+            self.refresh_millihertz = current;
+            app.monitor(key, current);
+        }
+    }
+
     fn create(
         el: &ActiveEventLoop,
         proxy: EventLoopProxy<Wake>,
@@ -202,6 +214,7 @@ impl Surface {
             next_transition: None,
             animate: false,
             shift: false,
+            refresh_millihertz: None,
         })
     }
     fn present(
@@ -353,12 +366,7 @@ impl<P: DesktopProgram> Host<P> {
                                 s.window.inner_size().into(),
                                 s.window.scale_factor(),
                             );
-                            self.app.monitor(
-                                key,
-                                s.window
-                                    .current_monitor()
-                                    .and_then(|m| m.refresh_rate_millihertz()),
-                            );
+                            s.report_monitor(&mut self.app, key, true);
                             self.surfaces.insert(key, s);
                             e
                         }
@@ -558,6 +566,12 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             return;
         };
         s.adapter.process_event(&s.window, &event);
+        if matches!(
+            event,
+            Native::Moved(_) | Native::Resized(_) | Native::ScaleFactorChanged { .. }
+        ) {
+            s.report_monitor(&mut self.app, key, false);
+        }
         let mut delivery = s
             .pointer
             .convert(&event, s.window.scale_factor())

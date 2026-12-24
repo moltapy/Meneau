@@ -137,3 +137,18 @@ fn viewport_composition_and_recovery() {
         }
     }
 }
+
+#[test]
+fn explicit_window_positions_accept_negative_desktop_coordinates() {
+    let positions = placement("100,80;-2100,90").expect("two desktop positions");
+    assert!(matches!(
+        positions.as_slice(),
+        [
+            WindowCommand(_, WindowKey(1), NativeAction::Position(100, 80)),
+            WindowCommand(_, WindowKey(2), NativeAction::Position(-2100, 90))
+        ]
+    ));
+    for value in ["0,0", "0,0;1,2;3,4", "1,2;-3,", "0,0;2147483648,0"] {
+        assert!(placement(value).is_err());
+    }
+}

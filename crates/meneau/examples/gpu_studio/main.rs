@@ -71,9 +71,32 @@ struct Studio {
     smoke: bool,
     measure: bool,
     recovering: bool,
+    placement: Vec<WindowCommand>,
+}
+// Use native desktop pixels, including negative coordinates on secondary monitors.
+fn placement(value: &str) -> Result<Vec<WindowCommand>, String> {
+    let invalid = || "expected --positions=x1,y1;x2,y2 in physical desktop pixels".to_owned();
+    let (first, second) = value.split_once(';').ok_or_else(invalid)?;
+    [(1, first), (2, second)]
+        .into_iter()
+        .map(|(id, pair)| {
+            let (x, y) = pair.split_once(',').ok_or_else(invalid)?;
+            let x = x.parse().map_err(|_| invalid())?;
+            let y = y.parse().map_err(|_| invalid())?;
+            Ok(WindowCommand(
+                CommandId(id),
+                WindowKey(id),
+                NativeAction::Position(x, y),
+            ))
+        })
+        .collect()
 }
 impl Studio {
     fn new(smoke: bool, measure: bool) -> Result<Self, String> {
+        let placement = std::env::args()
+            .find_map(|arg| arg.strip_prefix("--positions=").map(placement))
+            .transpose()?
+            .unwrap_or_default();
         let mut profile = std::env::args().any(|arg| arg == "--profile");
         #[cfg(all(feature = "devtools", any(windows, unix)))]
         let observer = std::env::args()
@@ -107,6 +130,7 @@ impl Studio {
             smoke,
             measure,
             recovering: false,
+            placement,
         })
     }
     fn lose(&mut self) {
@@ -196,7 +220,18 @@ impl DesktopProgram for Studio {
             })
             .collect()
     }
+    fn commands(&mut self) -> Vec<WindowCommand> {
+        std::mem::take(&mut self.placement)
+    }
     fn monitor(&mut self, key: WindowKey, millihertz: Option<u32>) {
+        // Keep both samples in one stable refresh configuration, including warm-up.
+        if self.measure {
+            for panel in self.panels.values_mut() {
+                panel.frames = 0;
+                panel.previous = None;
+                panel.intervals.clear();
+            }
+        }
         if self.measure || self.smoke {
             println!("Window {} refresh {:?} mHz", key.0, millihertz)
         }
