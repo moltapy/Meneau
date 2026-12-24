@@ -100,6 +100,7 @@ pub struct Region<A> {
     root: Option<NodeId>,
     arena: DescriptionArena,
     actions: Vec<A>,
+    projected_at: Option<kernel::TransactionId>,
     invalid: bool,
 }
 impl<A> Region<A> {
@@ -110,6 +111,7 @@ impl<A> Region<A> {
             root,
             arena: Default::default(),
             actions: vec![],
+            projected_at: None,
             invalid: true,
         }
     }
@@ -147,6 +149,7 @@ impl<A> Region<A> {
             id
         };
         if ran {
+            self.projected_at = k.node(id).map(|n| n.projected_at);
             self.actions = bindings
         }
         self.root = Some(id);
@@ -166,7 +169,13 @@ impl<A> Region<A> {
         A: Clone,
     {
         let mut node = delivery.target;
-        if k.node(node).is_none_or(|n| n.mount != delivery.mount) {
+        if self.projected_at != Some(delivery.projected_at)
+            || k.node(node).is_none_or(|n| {
+                n.mount != delivery.mount || n.projected_at != delivery.projected_at
+            })
+            || k.props(node)
+                .is_none_or(|p| p.disabled || p.action != delivery.action)
+        {
             return false;
         }
         while Some(node) != self.root {
@@ -177,13 +186,20 @@ impl<A> Region<A> {
             let Some(parent) = n.parent else { return false };
             node = parent;
         }
-        let Some(action) = delivery.action.and_then(|i| self.actions.get(i as usize)) else {
+        let Some((key, version)) = k.node(node).and_then(|n| n.region) else {
+            return false;
+        };
+        if key != self.key {
+            return false;
+        }
+        let Some(action) = delivery
+            .action
+            .and_then(|i| self.actions.get(usize::try_from(i).ok()?))
+        else {
             return false;
         };
         app.apply(state, action.clone(), commands);
-        if k.node(node)
-            .is_some_and(|n| n.region.is_none_or(|(_, v)| v.is_none()))
-        {
+        if version.is_none() {
             self.invalid = true
         }
         true

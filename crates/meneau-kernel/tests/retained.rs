@@ -246,3 +246,46 @@ fn keyboard_navigation_and_cancel() {
     let d = commit(&mut k).trace.diagnostics;
     assert_eq!((d.nodes_reconciled, d.nodes_laid_out), (0, 0));
 }
+
+#[test]
+fn decorative_text_and_press_resolve_the_same_owner() {
+    for (action, disabled) in [(None, false), (Some(2), false), (None, true)] {
+        let mut k = window();
+        let mut a = DescriptionArena::default();
+        let mut label = desc(WidgetKind::Text, 2);
+        label.props.action = action;
+        label.props.hover = None;
+        let child = a.push(label, []);
+        let mut button = desc(WidgetKind::Button, 1);
+        button.props.disabled = disabled;
+        let button = a.push(button, [child]);
+        let root = k.project(&a, button, true).unwrap();
+        commit(&mut k);
+        let pt = Point::new(3., 3.);
+        let leaf = k.node(root).unwrap().children[0];
+        assert_eq!(k.hit_test(pt), Some(leaf));
+        k.hover(Some(leaf));
+        let f = commit(&mut k);
+        assert_eq!(f.trace.diagnostics.layout_passes, 0);
+        let hovered = k.scene().iter_commands().any(|cmd| {
+            matches!(
+                cmd,
+                core::SceneCommand::FillRect {
+                    color: Color::BLACK,
+                    ..
+                }
+            )
+        });
+        assert_eq!(hovered, action.is_none() && !disabled);
+        assert_eq!(
+            k.press(pt),
+            if disabled {
+                None
+            } else if action.is_some() {
+                Some(leaf)
+            } else {
+                Some(root)
+            }
+        );
+    }
+}

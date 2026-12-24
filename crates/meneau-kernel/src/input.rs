@@ -19,6 +19,8 @@ pub struct Delivery {
     pub target: NodeId,
     /// Validate again after asynchronous work.
     pub mount: MountId,
+    /// Projection that supplied the binding. Mount identity alone survives reorders.
+    pub projected_at: TransactionId,
     /// Binding in the component's local action table.
     pub action: Option<u64>,
 }
@@ -62,10 +64,25 @@ impl Kernel {
         }
         true
     }
-    /// Set hover directly for a resolved target.
+    // A label without an action is part of the enclosing control. Keep hit_test
+    // geometric so text selection and diagnostics can still resolve the leaf.
+    fn pointer_owner(&self, mut id: NodeId) -> Option<NodeId> {
+        loop {
+            let node = self.node(id)?;
+            let props = self.props(id)?;
+            if props.disabled {
+                return None;
+            }
+            if node.kind != WidgetKind::Text || props.action.is_some() {
+                return Some(id);
+            }
+            id = node.parent?;
+        }
+    }
+    /// Resolve hover from the geometric hit using the same owner as a press.
     pub fn hover(&mut self, target: Option<NodeId>) {
         self.begin();
-        let target = target.filter(|id| self.props(*id).is_some_and(|p| !p.disabled));
+        let target = target.and_then(|id| self.pointer_owner(id));
         let old = self.interaction.hover;
         if old != target {
             self.interaction.hover = target;
@@ -76,10 +93,7 @@ impl Kernel {
     }
     /// Begin a pointer gesture. Its owner survives moves outside the client area.
     pub fn press(&mut self, p: Point) -> Option<NodeId> {
-        let mut id = self.hit_test(p)?;
-        while self.node(id)?.kind == WidgetKind::Text && self.props(id)?.action.is_none() {
-            id = self.node(id)?.parent?;
-        }
+        let id = self.pointer_owner(self.hit_test(p)?)?;
         if !self.set_focus(Some(id)) {
             return None;
         }
@@ -92,6 +106,7 @@ impl Kernel {
         (!props.disabled).then_some(Delivery {
             target: id,
             mount: n.mount,
+            projected_at: n.projected_at,
             action: props.action,
         })
     }

@@ -39,6 +39,8 @@ pub struct WidgetNode {
     pub semantic: SemanticId,
     /// Identity of this lifetime.
     pub mount: MountId,
+    /// Transaction that last installed this node's action table entry.
+    pub projected_at: TransactionId,
     /// Primitive class.
     pub kind: WidgetKind,
     /// Effective bounds in window coordinates.
@@ -299,7 +301,7 @@ impl Kernel {
         }
         Ok(next)
     }
-    fn mount(&mut self, d: &NodeDesc, parent: Option<NodeId>) -> NodeId {
+    fn mount(&mut self, d: &NodeDesc, parent: Option<NodeId>, tx: TransactionId) -> NodeId {
         let mount = MountId(unique());
         let semantic = SemanticId(NonZeroU64::new(unique()).expect("nonzero sequence"));
         let layout = self
@@ -309,6 +311,7 @@ impl Kernel {
         let key = self.nodes.insert(WidgetNode {
             key: d.key,
             kind: d.kind,
+            projected_at: tx,
             parent,
             children: SmallVec::new(),
             mount,
@@ -411,6 +414,7 @@ impl Kernel {
                     return id;
                 }
             }
+            self.nodes[id.1].projected_at = tx;
             let mut changes = D::empty();
             if self.layout.style(layout).ok() != Some(&d.style) {
                 self.layout
@@ -445,7 +449,7 @@ impl Kernel {
             if let Some(old) = old {
                 self.remove(old)
             }
-            self.mount(d, parent)
+            self.mount(d, parent, tx)
         };
         self.stats.nodes_reconciled += 1;
         let prev = std::mem::take(&mut self.nodes[id.1].children);

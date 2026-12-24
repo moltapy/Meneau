@@ -93,3 +93,48 @@ fn dialog_reply_is_single_use_and_mount_bound() {
         [mount]
     );
 }
+
+#[test]
+fn deferred_actions_are_bound_to_the_installed_projection() {
+    let mut k = Kernel::new(WindowKey(1), Size::new(200., 50.));
+    let mut r = Region::new(RegionId(9), None);
+    let list = |ui: &mut ViewBuilder<'_, u64>, rows: [(u64, u64); 2]| {
+        let buttons = rows.map(|(key, value)| ui.button(key, "row", value));
+        ui.stack(false, buttons)
+    };
+    let root = r
+        .project(&mut k, Some(DataVersion(1)), |ui| {
+            list(ui, [(1, 1), (2, 2)])
+        })
+        .unwrap();
+    let id = k.node(root).unwrap().children[0];
+    k.set_focus(Some(id));
+    let enter = |k: &mut Kernel| k.key(&kernel::core::InputKey::Enter, false).unwrap();
+    let old = enter(&mut k);
+    r.project(&mut k, Some(DataVersion(2)), |ui| {
+        list(ui, [(2, 2), (1, 1)])
+    })
+    .unwrap();
+    assert_eq!(k.focus(), Some(id));
+    assert_eq!(k.node(id).unwrap().mount, old.mount);
+    let mut value = 0;
+    let mut q = CommandQueue::new();
+    assert!(!r.dispatch(&k, &old, &mut Counter, &mut value, &mut q));
+    let moved = enter(&mut k);
+    r.invalidate();
+    r.project(&mut k, Some(DataVersion(2)), |ui| {
+        list(ui, [(2, 2), (1, 9)])
+    })
+    .unwrap();
+    assert!(!r.dispatch(&k, &moved, &mut Counter, &mut value, &mut q));
+    assert!(q.is_empty());
+    let fresh = enter(&mut k);
+    r.project(&mut k, Some(DataVersion(2)), |_| unreachable!())
+        .unwrap();
+    assert_eq!(
+        r.project(&mut k, None, |ui| list(ui, [(1, 4), (1, 5)])),
+        Err(ProjectionError::DuplicateKey)
+    );
+    assert!(r.dispatch(&k, &fresh, &mut Counter, &mut value, &mut q));
+    assert_eq!(value, 9);
+}
