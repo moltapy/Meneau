@@ -42,6 +42,20 @@ impl DockDrag {
         let tab = TabId(n.key?);
         (graph.pane_for_tab(tab) == Some(pane)).then_some((pane, tab))
     }
+    /// Resolve a tab in a newly projected dock, for example to restore keyboard focus.
+    pub fn find(k: &Kernel, graph: &PaneGraph, root: NodeId, tab: TabId) -> Option<NodeId> {
+        let pane = graph.pane_for_tab(tab)?;
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            let node = k.node(id)?;
+            if group(k, id) == Some(pane) {
+                let target = k.child_by_key(*node.children.first()?, tab.0)?;
+                return (Self::identify(k, graph, target) == Some((pane, tab))).then_some(target);
+            }
+            stack.extend(node.children.iter().copied());
+        }
+        None
+    }
     /// Start only from a captured tab in the authoritative graph.
     pub fn begin(k: &Kernel, graph: &PaneGraph) -> Option<Self> {
         let origin = k.capture()?;

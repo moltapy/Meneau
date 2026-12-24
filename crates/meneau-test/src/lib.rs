@@ -67,11 +67,21 @@ impl Session {
     }
     /// Obtain an independent, full semantic snapshot and fixed-font pixel image.
     pub fn snapshot(&mut self) -> Result<Snapshot, ReferenceError> {
+        self.snapshot_with_overlay(|_, _| {})
+    }
+    /// Capture the retained scene with the same logical-coordinate overlay used on desktop.
+    /// The overlay is applied only to the captured scene, without modifying kernel state.
+    pub fn snapshot_with_overlay(
+        &mut self,
+        overlay: impl FnOnce(&Kernel, &mut kernel::core::Scene),
+    ) -> Result<Snapshot, ReferenceError> {
         self.kernel.request_accessibility_snapshot();
         let frame = self.kernel.prepare_frame().ok_or(ReferenceError::Scene)?;
         let size = self.kernel.viewport();
+        let mut scene = self.kernel.scene();
+        overlay(&self.kernel, &mut scene);
         let pixels = retained_image(
-            &self.kernel.scene(),
+            &scene,
             size.width as u16,
             size.height as u16,
             &mut self.fonts.borrow_mut(),

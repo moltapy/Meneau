@@ -511,17 +511,9 @@ impl DesktopProgram for Workbench {
         })?;
         if key == MAIN
             && let Some(tab) = self.refocus.take()
+            && let Some(id) = DockDrag::find(k, graph, root, tab)
         {
-            let mut nodes = vec![root];
-            while let Some(id) = nodes.pop() {
-                if DockDrag::identify(k, graph, id).is_some_and(|(_, t)| t == tab) {
-                    k.set_focus(Some(id));
-                    break;
-                }
-                if let Some(n) = k.node(id) {
-                    nodes.extend(n.children.iter().copied());
-                }
-            }
+            k.set_focus(Some(id));
         }
         Ok(())
     }
@@ -873,9 +865,59 @@ fn workbench(smoke: bool) -> Result<Workbench, String> {
         seen: BTreeSet::new(),
     })
 }
+#[cfg(feature = "ui-testing")]
+fn preview_drop(mut app: Workbench) -> Result<meneau::test::Snapshot, String> {
+    use meneau::window::winit::{dpi::PhysicalPosition, event::DeviceId};
+    let mut session = meneau::test::Session::new(MAIN, 1040, 660);
+    app.project(&mut session.kernel)
+        .map_err(|e| format!("{e:?}"))?;
+    session.present(true);
+    let k = &mut session.kernel;
+    let device_id = DeviceId::dummy();
+    let id = DockDrag::find(
+        k,
+        &app.model.graphs[&MAIN],
+        k.root().ok_or("missing root")?,
+        TabId(4),
+    )
+    .ok_or("missing preview tab")?;
+    let b = k.node(id).ok_or("missing preview bounds")?.bounds;
+    app.cursor = Point::new(b.x + b.width * 0.5, b.y + b.height * 0.5);
+    k.press(app.cursor).ok_or("no capture")?;
+    app.input(
+        k,
+        &Native::MouseInput {
+            device_id,
+            state: ElementState::Pressed,
+            button: MouseButton::Left,
+        },
+        None,
+    );
+    app.input(
+        k,
+        &Native::CursorMoved {
+            device_id,
+            position: PhysicalPosition::new(560., 550.),
+        },
+        None,
+    );
+    app.drag
+        .as_ref()
+        .and_then(|drag| drag.preview(k, &app.model.graphs[&MAIN], app.cursor))
+        .ok_or("no drop target")?;
+    session
+        .snapshot_with_overlay(|k, scene| app.overlay(k, scene))
+        .map_err(|e| format!("{e:?}"))
+}
 fn main() -> Result<(), String> {
     let smoke = std::env::args().any(|s| s == "--smoke");
     let app = workbench(smoke)?;
+    #[cfg(feature = "ui-testing")]
+    if let Some(path) =
+        std::env::args().find_map(|s| s.strip_prefix("--preview=").map(str::to_owned))
+    {
+        return preview_drop(app)?.save_png(path).map_err(|e| e.to_string());
+    }
     let policy = if !smoke && SystemTray::is_supported() {
         AppExitPolicy::ExplicitOnly
     } else {
@@ -948,14 +990,24 @@ mod tests {
         assert!(k.acknowledge_frame(f.token));
     }
     fn tab_node(k: &Kernel, graph: &PaneGraph, tab: TabId) -> NodeId {
-        let mut nodes = vec![k.root().unwrap()];
-        while let Some(id) = nodes.pop() {
-            if DockDrag::identify(k, graph, id).is_some_and(|(_, t)| t == tab) {
-                return id;
-            }
-            nodes.extend(k.node(id).unwrap().children.iter().copied());
-        }
-        panic!("missing tab");
+        DockDrag::find(k, graph, k.root().unwrap(), tab).unwrap()
+    }
+    #[cfg(feature = "ui-testing")]
+    #[test]
+    fn drop_overlay_changes_only_the_target_and_leaves_retained_pixels_intact() {
+        let mut app = workbench(false).unwrap();
+        let mut session = meneau::test::Session::new(MAIN, 1040, 660);
+        commit(&mut app, &mut session.kernel);
+        press(&mut app, &mut session.kernel, TabId(4));
+        app.cursor = Point::new(560., 550.);
+        let original = session.snapshot().unwrap();
+        let drag = session
+            .snapshot_with_overlay(|k, scene| app.overlay(k, scene))
+            .unwrap();
+        assert_ne!(drag.image.pixel(560, 550), original.image.pixel(560, 550));
+        assert_eq!(drag.image.pixel(560, 280), original.image.pixel(560, 280));
+        assert_eq!(original.semantics, drag.semantics);
+        assert!(session.snapshot().unwrap().image.pixels() == original.image.pixels());
     }
     fn press(app: &mut Workbench, k: &mut Kernel, tab: TabId) {
         let id = tab_node(k, &app.model.graphs[&MAIN], tab);
