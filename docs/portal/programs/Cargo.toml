@@ -1,0 +1,12 @@
+[package]
+name = "meneau-lab"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+default-run = "hello"
+
+[dependencies]
+meneau = { path = "../Meneau/crates/meneau", default-features = false, features = ["window", "software", "ui-testing"] }
+
+[workspace]

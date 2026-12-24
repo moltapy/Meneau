@@ -72,6 +72,10 @@ jobs:
             PYTHONPATH=scripts python3 -c 'import verify; verify.examples()'
           else
             node scripts/site-test.cjs --public
+            node --check docs/portal/site.js
+            node --check docs/portal/theme.js
+            node --check scripts/portal-test.cjs
+            python3 scripts/build_portal.py
             python3 scripts/verify.py --mode development --examples
           fi
           python3 scripts/layer_guard.py

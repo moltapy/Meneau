@@ -1,0 +1,117 @@
+// Offline browser regression checks. Run after scripts/build_portal.py.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { execFileSync } = require("node:child_process");
+const { chromium } = require("playwright");
+const root = path.resolve(__dirname, "..");
+const target = path.join(root, "target");
+const portal = process.argv[2] || path.join(target, "portal-0.4");
+
+async function test(browser) {
+  const page = await browser.newPage({ viewport: {width:1400, height:900}, colorScheme: "light" });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("request", r => { if (!r.url().startsWith("file:")) errors.push(r.url()); });
+  const go = file => page.goto(pathToFileURL(path.join(portal, file)).href);
+  const text = selector => page.locator(selector).textContent();
+  await go("index.html");
+  await page.locator("[data-pane=checklist] input").nth(1).check();
+  assert.equal(await text("[data-pane=checklist] output"), "2 / 3");
+  await page.click("[data-pane=checklist] .reset");
+  assert.equal(await text("[data-pane=checklist] output"), "1 / 3");
+  await page.click("[data-show=hello]");
+  await page.click(".add");
+  assert.equal(await text("[data-pane=hello] output"), "1");
+  await page.click("[data-show=settings]");
+  await page.focus("input[type=range]");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await text("[data-pane=settings] output"), "5%");
+  await page.keyboard.press("Control+k");
+  await page.fill("#query","ui.button");
+  assert.equal(await page.getAttribute(".chosen","href"), "ref-widgets-WidgetExt.html#method-button");
+  await page.fill("#query","on_value_change");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/ref-widgets-Slider.html#method-on_value_change");
+  await page.click("[data-lang]");
+  await page.waitForURL("**/en-ref-widgets-Slider.html#method-on_value_change");
+  await page.keyboard.press("/");
+  await page.fill("#query","meneau::widgets::Slider");
+  assert.equal(await page.getAttribute(".chosen","href"),"en-ref-widgets-Slider.html");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.isVisible("dialog"), false);
+  await page.click("[data-theme]");
+  assert.equal(await page.getAttribute("html","data-scheme"), "dark");
+  await go("first.html");
+  await page.click('.quiz [data-answer="0"]');
+  assert.match(await text(".quiz p"),/^再想想/);
+  await page.click('.quiz [data-answer="1"]');
+  assert.match(await text(".quiz p"),/^答对了/);
+  await go("ref-widgets-WidgetExt.html");
+  const declaration = await text(".signature code");
+  assert.match(declaration,/\n    fn button/);
+  assert.doesNotMatch(declaration,/Show \d+ methods/);
+  await go("catalog.html");
+  assert.equal(await page.locator("td a").count(),42);
+  await page.click(".try-button");
+  assert.equal(await text(".lab-stage output"),"1");
+  await page.check("[name=full]");
+  const project = path.join(target,"portal-lab-check");
+  fs.mkdirSync(path.join(project,"src/bin"),{recursive:true});
+  for (const file of ["Cargo.toml","Cargo.lock"]) {
+    fs.copyFileSync(path.join(target,"portal-consumer",file),path.join(project,file));
+  }
+  for (const variant of ["primary","standard","ghost"]) {
+    await page.selectOption("[name=variant]",{label:variant});
+    if (variant === "standard") {
+      await page.uncheck("[name=pill]");
+      await page.uncheck("[name=icon]");
+      await page.selectOption("[name=height]",{label:"48"});
+    }
+    if (variant === "ghost") {
+      await page.check("[name=disabled]");
+      assert(await page.isDisabled(".try-button"));
+    }
+    const code = await text("[data-lab] code");
+    assert.match(code,/fn main\(\)/);
+    if (variant === "standard") assert.match(code,/\.height\(48\)/);
+    if (variant === "ghost") assert.match(code,/\.disabled\(true\)/);
+    fs.writeFileSync(path.join(project,"src/bin",variant==="primary"?"hello.rs":variant+".rs"),code);
+  }
+  await page.click("[data-lab] .restore");
+  assert.equal(await text(".lab-stage output"), "0");
+  assert.equal(await page.isDisabled(".try-button"), false);
+  for (const width of [320,390,768,920,1024,1400]) {
+    await page.setViewportSize({width,height:840});
+    for (const file of ["index","first","catalog","examples","api","ref-desktop-DesktopProgram","example-gpu_studio","performance"]) {
+      for (const locale of ["","en-"]) {
+        await go(locale+file+".html");
+        assert(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth),locale+file+" @ "+width);
+        assert.equal(await page.locator("h1").count(),1);
+      }
+    }
+  }
+  await page.setViewportSize({width:390,height:840});
+  await page.click("[data-menu]");
+  assert(await page.isVisible(".mobile"));
+  await page.click('.mobile a[href="en-catalog.html"]');
+  await page.waitForURL("**/en-catalog.html");
+  await page.click(".chapters");
+  assert(await page.isVisible(".sidebar"));
+  await page.keyboard.press("Escape");
+  assert.equal(await page.isVisible(".sidebar"),false);
+  assert.deepEqual(errors,[]);
+  execFileSync("cargo",["check","--locked","--offline","--manifest-path",path.join(project,"Cargo.toml"),"--bins"],
+    {cwd:root,stdio:"inherit"});
+  console.log("Offline navigation, keyboard search, quizzes, demos, 96 layout cases and 3 generated Rust programs passed.");
+}
+
+(async()=>{
+  const browser = await chromium.launch({headless:true});
+  try { await test(browser); } finally { await browser.close(); }
+})().catch(e=>{console.error(e); process.exitCode=1;});
