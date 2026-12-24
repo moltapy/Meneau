@@ -16,6 +16,7 @@ mod timeline {
     use meneau::{
         desktop::ipc::{Client, Sample},
         desktop::{self, DesktopProgram, Effects, Refresh},
+        devtools::TreeSnapshot,
         kernel::*,
         view::{Region, Subscription, ViewBuilder},
         widgets::WidgetExt,
@@ -34,9 +35,16 @@ mod timeline {
         Newer,
         Select(usize),
         Pick(usize),
+        Tree(bool),
+        CycleWindow,
+        Jump(usize),
     }
     struct History {
         samples: VecDeque<Sample>,
+        trees: VecDeque<TreeSnapshot>,
+        tree_mode: bool,
+        window: usize,
+        row: usize,
         selected: usize,
         picked: usize,
         paused: bool,
@@ -44,7 +52,270 @@ mod timeline {
         closed: bool,
     }
     impl History {
+        fn accept_tree(&mut self, tree: TreeSnapshot) {
+            if let Some(i) = self.trees.iter().position(|t| t.window == tree.window) {
+                if self.window == i {
+                    self.row = self.trees[i]
+                        .rows
+                        .get(self.row)
+                        .and_then(|n| tree.rows.iter().position(|v| v.id == n.id))
+                        .unwrap_or_default();
+                }
+                self.trees[i] = tree;
+            } else {
+                if self.trees.len() == 8 {
+                    self.trees.pop_front();
+                    if self.window == 0 {
+                        self.row = 0;
+                    } else {
+                        self.window -= 1;
+                    }
+                }
+                self.trees.push_back(tree);
+            }
+        }
+        fn topology(&self, ui: &ViewBuilder<'_, Action>, z: f32) -> Node {
+            let r = |x, y, w, h| Rect::new(x, y, w, h).scale(z);
+            let label = |s: &str, x, y, w, size: f32, color| {
+                ui.text(s)
+                    .at(r(x, y, w, size * 1.65))
+                    .font_size(size * z)
+                    .line_height(size * 1.35 * z)
+                    .color(color)
+                    .ellipsis()
+                    .build()
+            };
+            let button = |s: &str, x, y, w, disabled: bool, a| {
+                ui.button(s)
+                    .at(r(x, y, w, 34.))
+                    .padding_x(6. * z)
+                    .font_size(14. * z)
+                    .line_height(20. * z)
+                    .rounded(7. * z)
+                    .fill(ACCENT)
+                    .color(Color::WHITE)
+                    .disabled(disabled)
+                    .on_click(a)
+            };
+            let mut nodes = vec![
+                label("Widget tree", 26., 18., 300., 24., INK),
+                button("Timeline", 1014., 22., 110., false, Action::Tree(false)),
+                button(
+                    if self.paused { "Resume" } else { "Pause" },
+                    898.,
+                    22.,
+                    100.,
+                    self.closed,
+                    Action::Pause,
+                ),
+                button(
+                    "Next window",
+                    746.,
+                    22.,
+                    136.,
+                    self.trees.len() < 2,
+                    Action::CycleWindow,
+                ),
+            ];
+            if let Some(tree) = self.trees.get(self.window)
+                && let Some(node) = tree.rows.get(self.row)
+            {
+                let state = if self.closed {
+                    "Disconnected"
+                } else if self.paused {
+                    "Paused"
+                } else {
+                    "Live"
+                };
+                nodes.push(label(
+                    &format!(
+                        "{}    /    Window {}    /    Snapshot {}    /    {} of {} nodes",
+                        state,
+                        tree.window.0,
+                        tree.frame,
+                        tree.rows.len(),
+                        tree.total
+                    ),
+                    26.,
+                    62.,
+                    700.,
+                    14.,
+                    MUTED,
+                ));
+                let page = 14;
+                let first = self.row / page * page;
+                let end = tree.rows.len().min(first + page);
+                nodes.push(label("HIERARCHY", 26., 98., 300., 12., MUTED));
+                nodes.push(label(
+                    "POSITION                 SIZE",
+                    438.,
+                    98.,
+                    246.,
+                    12.,
+                    MUTED,
+                ));
+                for i in first..end {
+                    let n = &tree.rows[i];
+                    let y = 124. + (i - first) as f32 * 30.;
+                    let [x0, y0, w, h] = n.bounds;
+                    let indent = 14. + f32::from(n.depth.min(16)) * 13.;
+                    let title = format!("{}   #{}", n.label(), n.id);
+                    let selected = i == self.row;
+                    let children = [
+                        label(&title, indent, 2., 405. - indent, 14., INK),
+                        label(&format!("{x0}, {y0}"), 412., 2., 116., 14., MUTED),
+                        label(&format!("{w} × {h}"), 544., 2., 120., 14., INK),
+                    ];
+                    nodes.push(
+                        ui.row(children)
+                            .at(r(26., y, 672., 28.))
+                            .key(n.id)
+                            .rounded(4. * z)
+                            .background(if selected {
+                                Color::rgb(203, 239, 228)
+                            } else {
+                                Color::rgb(244, 247, 250)
+                            })
+                            .hover_bg(Color::rgb(219, 236, 242))
+                            .ink(ACCENT)
+                            .selected(selected)
+                            .name(&title)
+                            .on_click(Action::Jump(i)),
+                    );
+                }
+                nodes.push(button(
+                    "Previous",
+                    26.,
+                    566.,
+                    116.,
+                    first == 0,
+                    Action::Jump(first.saturating_sub(page)),
+                ));
+                nodes.push(label(
+                    &format!("{} – {}   /   {}", first + 1, end, tree.rows.len()),
+                    170.,
+                    569.,
+                    300.,
+                    15.,
+                    INK,
+                ));
+                nodes.push(button(
+                    "Next",
+                    592.,
+                    566.,
+                    106.,
+                    end == tree.rows.len(),
+                    Action::Jump(end),
+                ));
+                nodes.push(label(
+                    &format!("{}   #{}", node.label(), node.id),
+                    746.,
+                    94.,
+                    372.,
+                    20.,
+                    ACCENT,
+                ));
+                nodes.push(label(
+                    &format!("Mount {}    /    {} children", node.mount, node.children),
+                    746.,
+                    132.,
+                    372.,
+                    14.,
+                    MUTED,
+                ));
+                let scale =
+                    (376. / tree.size[0].max(1) as f32).min(172. / tree.size[1].max(1) as f32);
+                let surface = Rect::new(
+                    746.,
+                    171.,
+                    tree.size[0] as f32 * scale,
+                    tree.size[1] as f32 * scale,
+                );
+                nodes.push(
+                    ui.panel()
+                        .at(surface.scale(z))
+                        .background(Color::rgb(228, 235, 243))
+                        .decorative()
+                        .build(),
+                );
+                let [x, y, w, h] = node.visible.map(|v| v as f32 * scale);
+                if w > 0. && h > 0. {
+                    nodes.push(
+                        ui.panel()
+                            .at(
+                                Rect::new(surface.x + x, surface.y + y, w.max(2.), h.max(2.))
+                                    .intersect(surface)
+                                    .scale(z),
+                            )
+                            .background(ACCENT)
+                            .decorative()
+                            .build(),
+                    );
+                }
+                let [x, y, w, h] = node.visible;
+                nodes.push(label(
+                    &format!("Visible    {x}, {y}    /    {w} × {h}"),
+                    746.,
+                    355.,
+                    380.,
+                    14.,
+                    INK,
+                ));
+                nodes.push(label(
+                    if node.absolute {
+                        "ABSOLUTE    /    WIDTH × HEIGHT"
+                    } else {
+                        "RELATIVE    /    WIDTH × HEIGHT"
+                    },
+                    746.,
+                    398.,
+                    380.,
+                    12.,
+                    MUTED,
+                ));
+                for (i, title) in ["Preferred", "Minimum", "Maximum"].into_iter().enumerate() {
+                    let [w, h] = node.constraints[i];
+                    nodes.push(label(title, 746., 428. + i as f32 * 33., 100., 14., MUTED));
+                    nodes.push(label(
+                        &format!("{w}  ×  {h}"),
+                        852.,
+                        428. + i as f32 * 33.,
+                        278.,
+                        14.,
+                        INK,
+                    ));
+                }
+                if let Some(parent) = node.parent
+                    && let Some(i) = tree.rows.iter().position(|n| n.id == parent)
+                {
+                    nodes.push(button(
+                        &format!("Parent   #{parent}"),
+                        746.,
+                        566.,
+                        185.,
+                        false,
+                        Action::Jump(i),
+                    ));
+                }
+            } else {
+                nodes.push(label(
+                    "Waiting for a workspace snapshot",
+                    26.,
+                    108.,
+                    840.,
+                    18.,
+                    MUTED,
+                ));
+            }
+            ui.row(nodes)
+                .at(r(0., 0., 1152., 628.))
+                .background(Color::WHITE)
+                .build()
+        }
         fn view(&self, ui: &mut ViewBuilder<'_, Action>, z: f32) -> Node {
+            if self.tree_mode {
+                return self.topology(ui, z);
+            }
             let r = Rect::new;
             let mut nodes = Vec::new();
             let mut text = |t: &str, b: Rect, size: f32, ink: Color| {
@@ -248,6 +519,14 @@ mod timeline {
                     );
                 }
             }
+            nodes.push(
+                ui.button("Widget tree")
+                    .at(r(336., 27., 143., 34.).scale(z))
+                    .font_size(14. * z)
+                    .padding_x(5. * z)
+                    .disabled(self.trees.is_empty())
+                    .on_click(Action::Tree(true)),
+            );
             for (i, (title, action, disabled)) in [
                 (
                     if self.paused { "Resume" } else { "Pause" },
@@ -355,6 +634,31 @@ mod timeline {
             };
             let h = &mut self.history;
             match action {
+                Action::Tree(open) => {
+                    h.tree_mode = open;
+                    if open
+                        && let Some(s) = h.samples.get(h.selected)
+                        && let Some(i) = h.trees.iter().position(|t| t.window == s.window)
+                    {
+                        h.window = i;
+                        h.row = s
+                            .detail
+                            .as_ref()
+                            .and_then(|d| d.nodes.get(h.picked))
+                            .and_then(|n| h.trees[i].rows.iter().position(|r| r.id == n.id))
+                            .unwrap_or_default();
+                    }
+                }
+                Action::CycleWindow => {
+                    h.window = (h.window + 1) % h.trees.len().max(1);
+                    h.row = 0;
+                }
+                Action::Jump(index) => {
+                    if h.trees.get(h.window).is_some_and(|t| index < t.rows.len()) {
+                        h.row = index;
+                        h.paused = true;
+                    }
+                }
                 Action::Pause => {
                     h.paused = !h.paused;
                     if !h.paused {
@@ -383,6 +687,13 @@ mod timeline {
         fn collect(&mut self, _: &mut Kernel, (): ()) -> Refresh {
             let h = &mut self.history;
             let mut changed = false;
+            for _ in 0..8 {
+                let Some(tree) = self.client.try_tree() else {
+                    break;
+                };
+                h.accept_tree(tree);
+                changed = true;
+            }
             for _ in 0..120 {
                 let Some(s) = self.client.try_next() else {
                     break;
@@ -460,7 +771,9 @@ mod timeline {
             }
         }
         fn presented(&mut self, _: &FrameTraceRecord) -> bool {
-            self.smoke && !self.history.samples.is_empty()
+            self.smoke
+                && !self.history.samples.is_empty()
+                && (!self.history.tree_mode || !self.history.trees.is_empty())
         }
     }
     pub(super) fn run() -> Result<(), String> {
@@ -474,6 +787,10 @@ mod timeline {
             scale: 0.,
             history: History {
                 samples: VecDeque::new(),
+                trees: VecDeque::new(),
+                tree_mode: std::env::args().any(|s| s == "--tree"),
+                window: 0,
+                row: 0,
                 selected: 0,
                 picked: 0,
                 paused: false,

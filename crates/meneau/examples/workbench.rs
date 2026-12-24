@@ -689,7 +689,7 @@ impl DesktopProgram for Workbench {
     #[cfg(all(feature = "devtools", any(windows, unix)))]
     fn inspect(&mut self, k: &Kernel, t: &FrameTraceRecord) {
         if let Some(server) = &self.observer {
-            server.observe_tree(k, t);
+            server.observe_workspace(k, t);
         }
     }
     fn presented(&mut self, t: &FrameTraceRecord) -> bool {

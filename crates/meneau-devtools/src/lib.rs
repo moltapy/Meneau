@@ -1,9 +1,11 @@
 //! Passive, bounded observers of production frame records.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+mod topology;
 use meneau_kernel::{FrameTimingsUs, WindowKey};
 pub use meneau_kernel::{FrameTraceRecord, KernelDiagnostics, RegionTrace};
 use std::collections::VecDeque;
+pub use topology::*;
 /// Protocol shared with local diagnostic clients.
 pub const PROTOCOL: &str = "meneau-devtools/v1";
 /// A bounded timeline. No widget data or input payloads are retained.

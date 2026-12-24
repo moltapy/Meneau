@@ -1,6 +1,6 @@
 //! Local diagnostic transport with bounded queues on both sides.
 pub use crate::devtools::Sample;
-use crate::devtools::{FrameTraceRecord, PROTOCOL};
+use crate::devtools::{FrameTraceRecord, PAGE_LIMIT, PROTOCOL, TREE_LIMIT, TreeSnapshot};
 #[cfg(test)]
 use crate::kernel::WindowKey;
 use concurrent_queue::ConcurrentQueue;
@@ -22,6 +22,7 @@ use tokio::{
 
 struct Ring {
     frames: ConcurrentQueue<Sample>,
+    trees: ConcurrentQueue<TreeSnapshot>,
     dropped: AtomicU64,
     ready: Notify,
 }
@@ -35,9 +36,14 @@ impl Ring {
         }
         Ok(Arc::new(Self {
             frames: ConcurrentQueue::bounded(capacity),
+            trees: ConcurrentQueue::bounded(8),
             dropped: AtomicU64::new(0),
             ready: Notify::new(),
         }))
+    }
+    fn tree(&self, s: TreeSnapshot) {
+        let _ = self.trees.force_push(s);
+        self.ready.notify_one();
     }
     fn push(&self, s: Sample) {
         if matches!(self.frames.force_push(s), Ok(Some(_))) {
@@ -179,6 +185,20 @@ impl Server {
     pub fn observe_tree(&self, k: &crate::kernel::Kernel, t: &FrameTraceRecord) {
         self.record(t, crate::devtools::Detail::capture(k, t))
     }
+    /// Opt into a separate, bounded topology snapshot when geometry or projections change.
+    /// Retain the lighter observe_tree path for per-frame timeline samples alone.
+    pub fn observe_workspace(&self, k: &crate::kernel::Kernel, t: &FrameTraceRecord) {
+        if k.window() != t.window {
+            return;
+        }
+        let d = &t.diagnostics;
+        if (t.frame_id == 1 || d.regions_reprojected != 0 || d.layout_passes != 0)
+            && let Some(tree) = TreeSnapshot::capture(k, t)
+        {
+            self.ring.tree(tree);
+        }
+        self.observe_tree(k, t);
+    }
     fn record(&self, t: &FrameTraceRecord, detail: Option<crate::devtools::Detail>) {
         let d = &t.diagnostics;
         self.ring.push(Sample {
@@ -201,6 +221,16 @@ impl Server {
 }
 async fn send(stream: &mut (impl AsyncWrite + Unpin), ring: &Ring) -> io::Result<()> {
     loop {
+        if let Ok(tree) = ring.trees.pop() {
+            for page in tree.pages() {
+                let mut line = serde_json::to_vec(&(PROTOCOL, page))?;
+                if line.len() >= 4096 {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
+                line.push(b'\n');
+                timeout(Duration::from_secs(1), stream.write_all(&line)).await??;
+            }
+        }
         let mut line = if let Ok(mut sample) = ring.frames.pop() {
             sample.dropped = ring.dropped.load(Ordering::Relaxed);
             serde_json::to_vec(&(PROTOCOL, sample))?
@@ -247,6 +277,10 @@ impl Client {
             _worker: worker,
         })
     }
+    /// Pop a complete tree. Its frame identifier is independent of timeline navigation.
+    pub fn try_tree(&self) -> Option<TreeSnapshot> {
+        self.ring.trees.pop().ok()
+    }
     /// Pop the oldest pending frame, if any.
     pub fn try_next(&self) -> Option<Sample> {
         self.ring.frames.pop().ok()
@@ -262,6 +296,7 @@ impl Client {
 }
 async fn receive(stream: impl AsyncRead + Unpin, ring: &Ring) -> io::Result<()> {
     let mut reader = BufReader::new(stream);
+    let mut pending: Option<TreeSnapshot> = None;
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -270,6 +305,9 @@ async fn receive(stream: impl AsyncRead + Unpin, ring: &Ring) -> io::Result<()> 
             .read_until(b'\n', &mut line)
             .await?;
         if n == 0 {
+            if pending.is_some() {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
             return Ok(());
         }
         if n == 1 && line == b"\n" {
@@ -278,11 +316,44 @@ async fn receive(stream: impl AsyncRead + Unpin, ring: &Ring) -> io::Result<()> 
         if line.last() != Some(&b'\n') {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        let (version, s): (String, Sample) = serde_json::from_slice(&line)?;
-        if version != PROTOCOL {
+        if let Ok((version, s)) = serde_json::from_slice::<(String, Sample)>(&line) {
+            if version != PROTOCOL || pending.is_some() {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            ring.push(s);
+            continue;
+        }
+        let (version, mut page): (String, TreeSnapshot) = serde_json::from_slice(&line)?;
+        let limit = page.total.min(TREE_LIMIT);
+        if version != PROTOCOL
+            || page.rows.is_empty()
+            || page.rows.len() > PAGE_LIMIT
+            || page.start.saturating_add(page.rows.len()) > limit
+        {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        ring.push(s);
+        if let Some(tree) = pending.as_mut() {
+            if (
+                tree.window,
+                tree.frame,
+                tree.total,
+                tree.size,
+                tree.rows.len(),
+            ) != (page.window, page.frame, page.total, page.size, page.start)
+            {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            tree.rows.append(&mut page.rows);
+        } else if page.start == 0 {
+            pending = Some(page);
+        } else {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        if pending.as_ref().is_some_and(|t| t.rows.len() == limit)
+            && let Some(tree) = pending.take()
+        {
+            ring.tree(tree);
+        }
     }
 }
 #[cfg(test)]
@@ -320,6 +391,72 @@ mod tests {
         drop(server);
         drop(c);
         drop(Server::listen(&name, 1).unwrap());
+    }
+    fn snapshot(count: usize) -> TreeSnapshot {
+        use crate::kernel::*;
+        let mut k = Kernel::new(WindowKey(2), Size::new(400., 260.));
+        let mut a = DescriptionArena::default();
+        let children = (0..count)
+            .map(|i| {
+                let mut d = NodeDesc::new(WidgetKind::Text).at(Rect::new(i as f32, 2., 33., 21.));
+                d.props.name = Some("private label".into());
+                d.props.text = "private document".into();
+                a.push(d, [])
+            })
+            .collect::<Vec<_>>();
+        let root = a.push(NodeDesc::new(WidgetKind::Container), children);
+        k.project(&a, root, false).unwrap();
+        let f = k.prepare_frame().unwrap();
+        k.acknowledge_frame(f.token);
+        TreeSnapshot::capture(&k, &f.trace).unwrap()
+    }
+    fn packet(page: &TreeSnapshot) -> Vec<u8> {
+        let mut line = serde_json::to_vec(&(PROTOCOL, page)).unwrap();
+        assert!(line.len() < 4096);
+        assert!(!String::from_utf8_lossy(&line).contains("private"));
+        line.push(b'\n');
+        line
+    }
+    #[test]
+    fn topology_pages_are_redacted_ordered_bounded_and_atomic() {
+        let tree = snapshot(32);
+        let rt = runtime().unwrap();
+        let ring = Ring::new(1).unwrap();
+        let pages = tree.pages().collect::<Vec<_>>();
+        assert_eq!(pages.len(), 6);
+        let wire = pages.iter().flat_map(packet).collect::<Vec<_>>();
+        rt.block_on(receive(wire.as_slice(), &ring)).unwrap();
+        let snapshot = ring.trees.pop().unwrap();
+        assert_eq!(snapshot.rows.len(), 33);
+        assert_eq!(
+            snapshot.rows.last().unwrap().parent,
+            Some(snapshot.rows[0].id)
+        );
+        assert_eq!(snapshot.rows[32].bounds, [31, 2, 33, 21]);
+        assert_eq!(snapshot.rows[32].constraints[0][0].to_string(), "33.0px");
+        let mut wrong = pages[1].clone();
+        wrong.frame += 1;
+        for wire in [
+            packet(&pages[0]),
+            packet(&pages[1]),
+            [packet(&pages[0]), packet(&pages[2])].concat(),
+            [packet(&pages[0]), packet(&wrong)].concat(),
+        ] {
+            assert!(rt.block_on(receive(wire.as_slice(), &ring)).is_err());
+            assert!(ring.trees.is_empty());
+        }
+        for _ in 0..12 {
+            ring.tree(tree.clone());
+        }
+        assert_eq!(ring.trees.len(), 8);
+        assert_eq!(ring.dropped.load(Ordering::Relaxed), 0);
+    }
+    #[test]
+    fn topology_caps_work_even_for_a_wide_root() {
+        let tree = snapshot(TREE_LIMIT + 70);
+        assert_eq!(tree.total, TREE_LIMIT + 71);
+        assert_eq!(tree.rows.len(), TREE_LIMIT);
+        assert!(tree.rows.iter().skip(1).all(|row| row.depth == 1));
     }
     #[test]
     fn rejects_foreign_or_oversized_packets() {

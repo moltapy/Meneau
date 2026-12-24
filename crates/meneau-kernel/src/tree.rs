@@ -213,6 +213,10 @@ impl Kernel {
         }
         self.nodes.get(id.1)
     }
+    /// Borrow the effective layout constraints, including transient previews.
+    pub fn layout_style(&self, id: NodeId) -> Option<&taffy::Style> {
+        self.layout.style(self.node(id)?.layout).ok()
+    }
     /// Properties currently installed.
     pub fn props(&self, id: NodeId) -> Option<&Props> {
         self.node(id)?;

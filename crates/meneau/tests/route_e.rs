@@ -419,10 +419,11 @@ fn external_timeline_presents_production_sample() {
     let mut k = window(3);
     let buttons = panel(&mut k);
     k.hover(Some(buttons[1]));
+    k.resize(Size::new(366., 240.));
     let frame = committed(&mut k);
-    server.observe_tree(&k, &frame.trace);
+    server.observe_workspace(&k, &frame.trace);
     let mut child = Command::new(env!("CARGO_BIN_EXE_meneau-inspector"))
-        .args([name.as_str(), "--smoke"])
+        .args([name.as_str(), "--smoke", "--tree"])
         .spawn()
         .unwrap();
     for _ in 0..200 {
