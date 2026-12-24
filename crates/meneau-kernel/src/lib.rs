@@ -2,12 +2,14 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+mod constraints;
 mod description;
 mod frame;
 mod input;
 mod paint;
 mod tree;
 pub use accesskit;
+pub use constraints::*;
 pub use description::*;
 pub use frame::*;
 pub use input::*;
