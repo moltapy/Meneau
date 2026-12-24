@@ -15,6 +15,7 @@ mod heights;
 pub use controls::*;
 pub use field::*;
 pub use heights::*;
+pub use meneau_kernel::PopupAnchor;
 use meneau_view::{Node, ViewBuilder};
 use std::ops::Range;
 

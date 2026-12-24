@@ -231,8 +231,14 @@ impl<A> Region<A> {
             || k.node(node).is_none_or(|n| {
                 n.mount != delivery.mount || n.projected_at != delivery.projected_at
             })
-            || k.props(node)
-                .is_none_or(|p| p.disabled || p.action != delivery.action)
+            || k.props(node).is_none_or(|p| {
+                p.disabled
+                    || (if delivery.context {
+                        p.context_action
+                    } else {
+                        p.action
+                    }) != delivery.action
+            })
         {
             return None;
         }

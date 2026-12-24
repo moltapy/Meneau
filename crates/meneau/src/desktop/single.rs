@@ -96,7 +96,10 @@ where
         }
     }
     fn accessible(&mut self, k: &mut Kernel, r: &accesskit::ActionRequest, d: Delivery) {
-        if r.action == accesskit::Action::Click {
+        if matches!(
+            r.action,
+            accesskit::Action::Click | accesskit::Action::ShowContextMenu
+        ) {
             self.dispatch(k, &d);
         }
     }

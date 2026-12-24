@@ -581,6 +581,11 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 Key::Named(NamedKey::Enter) => Some(InputKey::Enter),
                 Key::Named(NamedKey::Space) => Some(InputKey::Space),
                 Key::Named(NamedKey::Escape) => Some(InputKey::Escape),
+                Key::Named(NamedKey::F10) if s.shift => Some(InputKey::Function(10)),
+                Key::Named(NamedKey::ContextMenu) => {
+                    delivery = s.kernel.context_key();
+                    None
+                }
                 _ => None,
             };
             if let Some(input) = mapped {
@@ -603,6 +608,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             Native::CloseRequested => self.app.observe(WindowEvent::CloseRequested(key)),
             Native::Focused(f) => {
                 if !f {
+                    delivery = s.kernel.dismiss_popup();
                     s.kernel.blur()
                 }
                 self.app.observe(WindowEvent::FocusChanged(key, *f))

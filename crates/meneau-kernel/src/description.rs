@@ -107,6 +107,18 @@ pub enum CollectionInfo {
     Depth(u16),
 }
 
+/// Position for a floating scope appended after its trigger.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum PopupAnchor {
+    /// Follow the control focused before the popup opened.
+    Opener,
+    /// Use the secondary pointer position or the keyboard opener.
+    Context,
+    /// Explicit window-local position in logical pixels.
+    At(Point),
+}
+
 /// Application-supplied values. Interaction state never lives here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Props {
@@ -138,6 +150,12 @@ pub struct Props {
     pub progress: Option<f32>,
     /// Restrict interaction to this subtree until it is removed.
     pub modal: bool,
+    /// Floating layout and outside-dismiss behavior, independent of dialogs.
+    pub popup: Option<PopupAnchor>,
+    /// Advertise the type of popup opened by an activation.
+    pub opens: Option<accesskit::HasPopup>,
+    /// Secondary click, keyboard menu or accessible context binding.
+    pub context_action: Option<u64>,
     /// Controlled range.
     pub slider: Option<SliderPaint>,
     /// Optional accessibility run for editable text.
@@ -192,6 +210,9 @@ impl Default for Props {
             expanded: None,
             progress: None,
             modal: false,
+            popup: None,
+            opens: None,
+            context_action: None,
             slider: None,
             run: None,
             viewport: None,

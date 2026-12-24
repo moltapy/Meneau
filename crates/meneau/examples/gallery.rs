@@ -7,7 +7,7 @@ use meneau::{
     test::{Session, Snapshot},
     theme::{Metrics, Theme},
     view::Subscription,
-    widgets::{GridAction, GridSort},
+    widgets::{GridAction, GridSort, PopupAnchor},
 };
 use std::time::Duration;
 
@@ -18,6 +18,7 @@ struct State {
     dark: bool,
     compact: bool,
     dialog: bool,
+    popup: Option<Popup>,
     checked: bool,
     running: bool,
     ticks: u16,
@@ -28,8 +29,15 @@ struct State {
     row: Option<u64>,
     order: Vec<usize>,
 }
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Popup {
+    Commands,
+    Context,
+    Density,
+}
 #[derive(Clone)]
 enum Action {
+    Popup(Option<Popup>),
     Page(bool),
     Dark,
     Compact(bool),
@@ -108,6 +116,23 @@ impl AppProjection for Gallery {
                 ui.tab("Controls", !s.data).on_click(Action::Page(false)),
                 ui.tab("Collections", s.data).on_click(Action::Page(true)),
             ])
+            .build();
+        let nav = ui
+            .row([
+                nav,
+                ui.spacer(),
+                ui.select(
+                    if s.compact { "Compact" } else { "Regular" },
+                    s.popup == Some(Popup::Density),
+                )
+                .width(134)
+                .on_click(Action::Popup(Some(Popup::Density))),
+                ui.menu_button("Actions", s.popup == Some(Popup::Commands))
+                    .primary()
+                    .on_click(Action::Popup(Some(Popup::Commands))),
+            ])
+            .align_center()
+            .gap(10)
             .build();
         let (left, right) = if s.data {
             let files = ["Workspace", "  src", "  tests", "  examples", "  docs"];
@@ -202,6 +227,7 @@ impl AppProjection for Gallery {
                         .height(40)
                         .padding_x(20)
                         .transition()
+                        .on_context_menu(Action::Popup(Some(Popup::Context)))
                         .on_click(Action::Toggle),
                     ui.button("Clear")
                         .disabled(s.ticks == 0)
@@ -219,7 +245,11 @@ impl AppProjection for Gallery {
         let cards = ui
             .grid(
                 2,
-                [left, right].map(|c| {
+                [
+                    left,
+                    right.on_context_menu(Action::Popup(Some(Popup::Context))),
+                ]
+                .map(|c| {
                     c.background(t.panel)
                         .rounded(18)
                         .padding(24)
@@ -235,9 +265,55 @@ impl AppProjection for Gallery {
             nav,
             cards,
             note(
-                "Tab moves between groups.   Arrow keys select tabs and radio options.   Escape dismisses the dialog.",
+                "Right-click the right panel for actions.   Shift+F10 opens a context menu.   Escape closes it.",
             ),
         ];
+        if let Some(which) = s.popup {
+            let options = match which {
+                Popup::Density => ui
+                    .list_box([
+                        ui.option("Regular", !s.compact)
+                            .on_click(Action::Compact(false)),
+                        ui.option("Compact", s.compact)
+                            .on_click(Action::Compact(true)),
+                    ])
+                    .name("Density")
+                    .width(158),
+                _ => ui
+                    .menu([
+                        ui.menu_item(if s.running {
+                            "Pause task"
+                        } else {
+                            "Start task"
+                        })
+                        .icon(if s.running { Icon::Pause } else { Icon::Play })
+                        .on_click(Action::Toggle),
+                        ui.menu_item("Clear progress")
+                            .disabled(s.ticks == 0)
+                            .on_click(Action::Reset),
+                        ui.divider(),
+                        ui.menu_item(if s.dark { "Light mode" } else { "Dark mode" })
+                            .on_click(Action::Dark),
+                        ui.menu_item("Reset settings")
+                            .on_click(Action::Dialog(true)),
+                    ])
+                    .name("Actions")
+                    .width(214),
+            };
+            let anchor = if which == Popup::Context {
+                PopupAnchor::Context
+            } else {
+                PopupAnchor::Opener
+            };
+            body.push(
+                options
+                    .key(901)
+                    .padding(8)
+                    .gap(4)
+                    .popup(anchor)
+                    .on_dismiss(Action::Popup(None)),
+            );
+        }
         if s.dialog {
             let dialog = ui
                 .dialog(
@@ -268,7 +344,11 @@ impl AppProjection for Gallery {
             .build()
     }
     fn apply(&mut self, s: &mut State, a: Action, _: &mut CommandQueue<Action>) {
+        if !matches!(a, Action::Tick) {
+            s.popup = None;
+        }
         match a {
+            Action::Popup(p) => s.popup = p,
             Action::Page(v) => s.data = v,
             Action::Dark => s.dark = !s.dark,
             Action::Compact(v) => s.compact = v,
@@ -318,10 +398,43 @@ impl AppProjection for Gallery {
     }
 }
 
+fn opener(k: &Kernel, popup: Popup) -> Option<meneau::kernel::NodeId> {
+    use meneau::kernel::accesskit::HasPopup;
+    let mut nodes = vec![k.root()?];
+    while let Some(id) = nodes.pop() {
+        let p = k.props(id)?;
+        if matches!(
+            (p.opens, popup),
+            (Some(HasPopup::Menu), Popup::Commands) | (Some(HasPopup::Listbox), Popup::Density)
+        ) || (popup == Popup::Context && p.context_action.is_some())
+        {
+            return Some(id);
+        }
+        nodes.extend(k.node(id)?.children.iter().copied());
+    }
+    None
+}
 fn preview(s: &State) -> Result<Snapshot, String> {
     let mut session = Session::new(WindowKey(1), 920, 580);
     let mut region = Region::new(RegionId(1), None);
     region.set_theme(s.theme());
+    if let Some(popup) = s.popup {
+        let before = State {
+            data: s.data,
+            compact: s.compact,
+            dark: s.dark,
+            ..State::default()
+        };
+        region
+            .refresh(&mut session.kernel, &Gallery, &before)
+            .map_err(|e| format!("{e:?}"))?;
+        session.present(true);
+        let k = &mut session.kernel;
+        if let Some(trigger) = opener(k, popup) {
+            k.set_focus(Some(trigger));
+        }
+        region.invalidate();
+    }
     region
         .refresh(&mut session.kernel, &Gallery, s)
         .map_err(|e| format!("{e:?}"))?;
@@ -335,6 +448,10 @@ fn main() -> Result<(), String> {
     if let Some(file) =
         std::env::args().find_map(|s| s.strip_prefix("--preview=").map(str::to_owned))
     {
+        let mut s = s;
+        if std::env::args().any(|a| a == "--menu") {
+            s.popup = Some(Popup::Commands);
+        }
         return preview(&s)?.save_png(file).map_err(|e| e.to_string());
     }
     SingleWindow::new("Meneau Gallery", (920, 580), Gallery, s)
@@ -348,6 +465,144 @@ fn main() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use meneau::{
+        core::InputKey,
+        kernel::{Delivery, accesskit},
+    };
+    fn apply(k: &mut Kernel, r: &mut Region<Action>, s: &mut State, d: Delivery) {
+        assert!(r.dispatch(k, &d, &mut Gallery, s, &mut CommandQueue::new()));
+        r.set_theme(s.theme());
+        r.refresh(k, &Gallery, s).unwrap();
+        let f = k.prepare_frame().unwrap();
+        assert!(k.acknowledge_frame(f.token));
+    }
+    fn live() -> (Session, Region<Action>, State) {
+        let mut session = Session::new(WindowKey(1), 920, 580);
+        let mut r = Region::new(RegionId(1), None);
+        let s = State::default();
+        r.set_theme(s.theme());
+        r.refresh(&mut session.kernel, &Gallery, &s).unwrap();
+        session.present(true);
+        (session, r, s)
+    }
+    fn popup_bounds(k: &Kernel) -> Rect {
+        k.node(k.node(k.focus().unwrap()).unwrap().parent.unwrap())
+            .unwrap()
+            .bounds
+    }
+    #[test]
+    fn floating_menu_skips_disabled_and_closes_without_click_through() {
+        let (mut session, mut r, mut s) = live();
+        let k = &mut session.kernel;
+        let trigger = opener(k, Popup::Commands).unwrap();
+        let b = k.node(trigger).unwrap().bounds;
+        let pt = Point::new(b.x + 4., b.y + 4.);
+        k.press(pt).unwrap();
+        let d = k.release(pt).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert_eq!(s.popup, Some(Popup::Commands));
+        assert_eq!(popup_bounds(k).right(), b.right());
+        assert!(!k.interactive(trigger));
+        assert!(k.key(&InputKey::ArrowDown, false).is_none());
+        assert_eq!(
+            k.props(k.focus().unwrap()).unwrap().name.as_deref(),
+            Some("Dark mode")
+        );
+        let outside = Point::new(778., 47.);
+        k.press(outside).unwrap();
+        let d = k.release(outside).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert_eq!(k.focus(), Some(trigger));
+        assert!(s.popup.is_none() && !s.dark);
+        let d = k.key(&InputKey::Enter, false).unwrap();
+        apply(k, &mut r, &mut s, d);
+        let d = k.key(&InputKey::End, false);
+        assert!(d.is_none());
+        let d = k.key(&InputKey::Enter, false).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert!(s.dialog && s.popup.is_none());
+        assert!(k.dismiss_popup().is_none());
+        let d = k.key(&InputKey::Escape, false).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert_eq!(k.focus(), Some(trigger));
+    }
+    #[test]
+    fn select_commits_only_on_activation_and_restores_focus() {
+        let (mut session, mut r, mut s) = live();
+        let k = &mut session.kernel;
+        let trigger = opener(k, Popup::Density).unwrap();
+        k.set_focus(Some(trigger));
+        let d = k.key(&InputKey::ArrowDown, false).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert_eq!(s.popup, Some(Popup::Density));
+        assert!(k.key(&InputKey::ArrowDown, false).is_none());
+        assert!(!s.compact);
+        let d = k.key(&InputKey::Enter, false).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert!(s.compact && s.popup.is_none());
+        assert_eq!(k.focus(), Some(trigger));
+        let d = k.key(&InputKey::Space, false).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert_eq!(k.props(k.focus().unwrap()).unwrap().selected, Some(true));
+        let d = k.key(&InputKey::Tab, false).unwrap();
+        apply(k, &mut r, &mut s, d);
+        assert_eq!(k.focus(), Some(trigger));
+    }
+    #[test]
+    fn context_pointer_keyboard_and_accessibility_share_a_guarded_binding() {
+        use meneau::window::{
+            pointer::PointerAdapter,
+            winit::{
+                dpi::PhysicalPosition,
+                event::{DeviceId, ElementState, MouseButton, WindowEvent},
+            },
+        };
+        let (mut session, mut r, mut s) = live();
+        let k = &mut session.kernel;
+        let mut pointer = PointerAdapter::default();
+        let device_id = DeviceId::dummy();
+        let mut event = |k: &mut Kernel, e| k.pointer(&pointer.convert(&e, 2.).unwrap());
+        event(
+            k,
+            WindowEvent::CursorMoved {
+                device_id,
+                position: PhysicalPosition::new(1740., 980.),
+            },
+        );
+        let d = event(
+            k,
+            WindowEvent::MouseInput {
+                device_id,
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+            },
+        )
+        .unwrap();
+        let owner = d.target;
+        assert!(d.context);
+        apply(k, &mut r, &mut s, d.clone());
+        assert!(r.take_action(k, &d).is_none());
+        let bounds = popup_bounds(k);
+        assert_eq!(bounds.right(), 870.);
+        assert_eq!(bounds.bottom(), 490.);
+        let close = k.key(&InputKey::Escape, false).unwrap();
+        apply(k, &mut r, &mut s, close);
+        assert_eq!(k.focus(), Some(owner));
+        let key = k.key(&InputKey::Function(10), true).unwrap();
+        let request = accesskit::ActionRequest {
+            action: accesskit::Action::ShowContextMenu,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node: accesskit::NodeId(k.node(owner).unwrap().semantic.0.get()),
+            data: None,
+        };
+        let a = k.accessibility_action(&request).unwrap();
+        assert_eq!(a.action, key.action);
+        assert!(a.context && key.context);
+        assert!(r.take_action(k, &d).is_none());
+        apply(k, &mut r, &mut s, a);
+        assert_ne!(popup_bounds(k), bounds);
+        assert!(k.accessibility_action(&request).is_none());
+    }
     #[test]
     fn keyboard_and_pointer_change_the_live_projection() {
         use meneau::core::InputKey;

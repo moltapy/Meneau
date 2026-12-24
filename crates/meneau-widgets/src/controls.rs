@@ -300,9 +300,33 @@ pub trait WidgetExt<'v, A: 'v> {
     fn tabs(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
         self.row(children).role(Role::TabList).gap(4)
     }
+    /// Trigger a controlled menu. Append the menu after its opener at the window root.
+    fn menu_button(&self, label: &str, open: bool) -> Button<'_, 'v, A> {
+        let mut b = self.button(label).expanded(open).icon(Icon::ChevronDown);
+        b.d.props.opens = Some(meneau_kernel::accesskit::HasPopup::Menu);
+        b
+    }
+    /// Trigger a select-only combo box. Display the current application value.
+    fn select(&self, value: &str, open: bool) -> Button<'_, 'v, A> {
+        let mut b = self.menu_button(value, open).role(Role::ComboBox);
+        b.d.props.opens = Some(meneau_kernel::accesskit::HasPopup::Listbox);
+        b
+    }
+    /// One choice in a controlled list box.
+    fn option(&self, label: &str, current: bool) -> Button<'_, 'v, A> {
+        self.menu_item(label)
+            .role(Role::ListBoxOption)
+            .selected(current)
+    }
+    /// A list box with focus navigation independent of selection.
+    fn list_box(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        self.popover(children).role(Role::ListBox)
+    }
     /// Menu command.
     fn menu_item(&self, label: &str) -> Button<'_, 'v, A> {
-        self.button(label).ghost().role(Role::MenuItem).full_width()
+        let mut b = self.button(label).ghost().role(Role::MenuItem).full_width();
+        b.d.style.justify_content = taffy::JustifyContent::START;
+        b
     }
     /// Center a popup in a full-size overlay without affecting sibling layout.
     /// Supply a dialog child to constrain interaction while this layer is visible.
@@ -651,6 +675,11 @@ impl<A> Stack<'_, '_, A> {
         self.d.props.role = Some(role);
         self
     }
+    /// Bind a secondary action without replacing primary activation.
+    pub fn on_context_menu(mut self, a: A) -> Self {
+        self.d.props.context_action = Some(self.ui.bind(a));
+        self
+    }
     /// Report the expanded state of a disclosure.
     pub fn expanded(mut self, value: bool) -> Self {
         self.d.props.expanded = Some(value);
@@ -742,6 +771,25 @@ impl<A> Stack<'_, '_, A> {
     /// Prevent activation of the entire subtree.
     pub fn disabled(mut self, value: bool) -> Self {
         self.d.props.disabled = value;
+        self
+    }
+    /// Float a controlled surface within the current clip, flipping above if necessary.
+    /// Append as the last child of the root and bind dismissal with `on_dismiss`.
+    pub fn popup(mut self, anchor: meneau_kernel::PopupAnchor) -> Self {
+        self.d.style.position = taffy::Position::Absolute;
+        self.d.style.inset.top = taffy::LengthPercentageAuto::length(0.);
+        self.d.style.inset.left = taffy::LengthPercentageAuto::length(0.);
+        self.d.style.max_size.width = taffy::LengthPercentageAuto::percent(1.);
+        self.d.props.modal = true;
+        self.d.props.popup = Some(anchor);
+        let mut fx = Decoration::default();
+        fx.shadow = Some(BoxShadow::new(
+            Color::rgba(8, 22, 46, 60),
+            meneau_kernel::Point::new(0., 6.),
+            18.,
+            0.,
+        ));
+        self.d.props.decoration = Some(fx.into());
         self
     }
     /// Bind Escape on a modal after composition cancellation. The body remains inert.
@@ -857,6 +905,11 @@ impl<A> Button<'_, '_, A> {
     /// Override the default accessible role.
     pub fn role(mut self, role: Role) -> Self {
         self.d.props.role = Some(role);
+        self
+    }
+    /// Bind a secondary action without replacing primary activation.
+    pub fn on_context_menu(mut self, a: A) -> Self {
+        self.d.props.context_action = Some(self.ui.bind(a));
         self
     }
     /// Report the expanded state of a disclosure.

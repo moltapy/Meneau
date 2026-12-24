@@ -10,6 +10,8 @@ pub(crate) struct Interaction {
     pub capture: Option<NodeId>,
     pub ime: Option<MountId>,
     reset_ime: bool,
+    context: Option<(NodeId, Point)>,
+    outside: Option<NodeId>,
     pub modal_dirty: bool,
     modals: Vec<(NodeId, Option<NodeId>)>,
 }
@@ -25,6 +27,8 @@ pub struct Delivery {
     pub projected_at: TransactionId,
     /// Binding in the component's local action table.
     pub action: Option<u64>,
+    /// Validate against the separate context binding when true.
+    pub context: bool,
 }
 impl Kernel {
     fn within(&self, mut id: NodeId, root: NodeId) -> bool {
@@ -40,6 +44,92 @@ impl Kernel {
     }
     fn modal(&self) -> Option<NodeId> {
         self.interaction.modals.last().map(|m| m.0)
+    }
+    pub(crate) fn popup_origin(
+        &self,
+        id: NodeId,
+        anchor: PopupAnchor,
+        size: Size,
+        clip: Rect,
+    ) -> Point {
+        let opener = self
+            .interaction
+            .modals
+            .iter()
+            .find(|m| m.0 == id)
+            .and_then(|m| m.1);
+        let pointer = match anchor {
+            PopupAnchor::Context => self
+                .interaction
+                .context
+                .filter(|(n, _)| Some(*n) == opener)
+                .map(|(_, p)| p),
+            PopupAnchor::At(p) if p.x.is_finite() && p.y.is_finite() => Some(p),
+            _ => None,
+        };
+        let r = pointer
+            .map(|p| Rect::new(p.x, p.y, 0., 0.))
+            .or_else(|| opener.and_then(|o| self.node(o)).map(|n| n.bounds))
+            .unwrap_or(Rect::new(
+                clip.x + (clip.width - size.width) / 2.,
+                clip.y + (clip.height - size.height) / 2.,
+                0.,
+                0.,
+            ));
+        let gap = if pointer.is_some() { 0. } else { 4. };
+        let x_max = (clip.x + clip.width - size.width).max(clip.x);
+        let y_max = (clip.y + clip.height - size.height).max(clip.y);
+        let below = r.y + r.height + gap;
+        let above = r.y - size.height - gap;
+        let y = if below > y_max && r.y - clip.y > clip.y + clip.height - r.y - r.height {
+            above
+        } else {
+            below
+        };
+        let x = if r.x > x_max {
+            r.right() - size.width
+        } else {
+            r.x
+        };
+        Point::new(x.clamp(clip.x, x_max), y.clamp(clip.y, y_max))
+    }
+    /// Close only a floating popup. Modal dialogs require their own dismissal.
+    pub fn dismiss_popup(&self) -> Option<Delivery> {
+        let id = self.modal()?;
+        self.props(id)?.popup?;
+        self.props(id)?.action?;
+        self.delivery(id)
+    }
+    fn context_delivery(&mut self, mut id: NodeId, point: Option<Point>) -> Option<Delivery> {
+        if !self.interactive(id) || self.capture().is_some() {
+            return None;
+        }
+        while self.props(id)?.context_action.is_none() {
+            if self.modal() == Some(id) {
+                return None;
+            }
+            id = self.node(id)?.parent?;
+        }
+        if !self.set_focus(Some(id)) {
+            return None;
+        }
+        self.interaction.context = point.map(|p| (id, p));
+        let mut d = self.delivery(id)?;
+        d.action = self.props(id)?.context_action;
+        d.context = true;
+        Some(d)
+    }
+    /// Request a context menu at the pointer, including bindings on ancestors.
+    pub fn context_at(&mut self, point: Point) -> Option<Delivery> {
+        if let Some(id) = self.hit_test(point) {
+            self.context_delivery(id, Some(point))
+        } else {
+            self.dismiss_popup()
+        }
+    }
+    /// Request a context menu from the focused control.
+    pub fn context_key(&mut self) -> Option<Delivery> {
+        self.context_delivery(self.focus()?, None)
     }
     /// Whether an attached node can receive input in the current focus scope.
     pub fn interactive(&self, mut id: NodeId) -> bool {
@@ -267,6 +357,7 @@ impl Kernel {
         }
     }
     fn release_capture(&mut self) -> Option<NodeId> {
+        self.interaction.outside = None;
         let id = self.interaction.capture.take()?;
         if self
             .props(id)
@@ -278,7 +369,15 @@ impl Kernel {
     }
     /// Begin a pointer gesture. Its owner survives moves outside the client area.
     pub fn press(&mut self, p: Point) -> Option<NodeId> {
-        let id = self.pointer_owner(self.hit_test(p)?)?;
+        let Some(hit) = self.hit_test(p) else {
+            let id = self.dismiss_popup()?.target;
+            self.begin();
+            self.release_capture();
+            self.interaction.outside = Some(id);
+            self.interaction.capture = Some(id);
+            return Some(id);
+        };
+        let id = self.pointer_owner(hit)?;
         if !self.set_focus(Some(id)) {
             return None;
         }
@@ -300,12 +399,17 @@ impl Kernel {
             mount: n.mount,
             projected_at: n.projected_at,
             action: props.action,
+            context: false,
         })
     }
     /// Complete a gesture and activate only inside the original owner.
     pub fn release(&mut self, p: Point) -> Option<Delivery> {
         self.begin();
+        let outside = self.interaction.outside;
         let id = self.release_capture()?;
+        if Some(id) == outside && self.modal() == Some(id) && self.hit_test(p).is_none() {
+            return self.dismiss_popup();
+        }
         if !self.inside(id, p) || self.props(id)?.modal {
             return None;
         }
@@ -320,7 +424,15 @@ impl Kernel {
         if !event.is_primary_pointer() {
             return None;
         }
+        use meneau_core::ui_events::pointer::PointerButton;
         match event {
+            Down(e) if e.button == Some(PointerButton::Secondary) => {
+                let p = e.state.logical_position();
+                return self.context_at(Point::new(p.x as f32, p.y as f32));
+            }
+            Down(e) | Up(e) if e.button.is_some_and(|b| b != PointerButton::Primary) => {
+                return None;
+            }
             Move(e) => {
                 let p = e.current.logical_position();
                 self.hover(self.hit_test(Point::new(p.x as f32, p.y as f32)));
@@ -346,6 +458,16 @@ impl Kernel {
     pub fn key(&mut self, key: &meneau_core::InputKey, shift: bool) -> Option<Delivery> {
         use meneau_core::InputKey;
         match key {
+            InputKey::Function(10) if shift => return self.context_key(),
+            InputKey::Tab if self.dismiss_popup().is_some() => return self.dismiss_popup(),
+            InputKey::ArrowDown | InputKey::ArrowUp
+                if self
+                    .focus()
+                    .and_then(|i| self.props(i))
+                    .is_some_and(|p| p.opens.is_some() && p.expanded == Some(false)) =>
+            {
+                return self.delivery(self.focus()?);
+            }
             InputKey::Tab => {
                 let mut order = self.tab_order(self.modal().or(self.root)?);
                 if order.is_empty() {
@@ -518,6 +640,9 @@ impl Kernel {
             Some(CollectionInfo::Depth(depth)) => out.set_level(usize::from(depth) + 1),
             None => {}
         }
+        if let Some(kind) = p.opens {
+            out.set_has_popup(kind);
+        }
         if p.modal {
             out.set_modal();
         }
@@ -602,6 +727,9 @@ impl Kernel {
                 out.add_action(Action::Increment);
                 out.add_action(Action::Decrement);
             }
+            if p.context_action.is_some() {
+                out.add_action(Action::ShowContextMenu);
+            }
             if p.action.is_some() && !p.modal {
                 out.add_action(Action::Click)
             }
@@ -641,6 +769,12 @@ impl Kernel {
             return None;
         }
         match (&r.action, &r.data) {
+            (Action::ShowContextMenu, None) if self.props(id)?.context_action.is_some() => {
+                return self.context_delivery(id, None);
+            }
+            (Action::Click, _) if self.props(id)?.opens.is_some() => {
+                self.set_focus(Some(id));
+            }
             (Action::Focus, _) => {
                 self.set_focus(Some(id));
             }

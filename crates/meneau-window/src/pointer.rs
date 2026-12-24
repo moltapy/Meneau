@@ -1,4 +1,4 @@
-//! Primary pointer normalization without window types in event consumers.
+//! Pointer normalization without window types in event consumers.
 use meneau_core::ui_events::pointer::*;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 /// Last pointer state for platforms with positionless button messages.
@@ -25,19 +25,24 @@ impl PointerAdapter {
             }
             WindowEvent::MouseInput {
                 state,
-                button: MouseButton::Left,
+                button: button @ (MouseButton::Left | MouseButton::Right),
                 ..
             } => {
+                let button = if *button == MouseButton::Left {
+                    PointerButton::Primary
+                } else {
+                    PointerButton::Secondary
+                };
                 let down = *state == ElementState::Pressed;
                 if down {
-                    self.0.buttons.insert(PointerButton::Primary);
+                    self.0.buttons.insert(button);
                 } else {
-                    self.0.buttons.remove(PointerButton::Primary);
+                    self.0.buttons.remove(button);
                 }
                 let e = PointerButtonEvent {
                     pointer,
                     state: self.0.clone(),
-                    button: Some(PointerButton::Primary),
+                    button: Some(button),
                 };
                 if down {
                     PointerEvent::Down(e)

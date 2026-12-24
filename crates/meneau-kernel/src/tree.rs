@@ -505,6 +505,8 @@ impl Kernel {
                     || props.role != d.props.role
                     || props.collection != d.props.collection
                     || props.expanded != d.props.expanded
+                    || props.opens != d.props.opens
+                    || props.context_action.is_some() != d.props.context_action.is_some()
                     || props.modal != d.props.modal
                     || props.progress != d.props.progress
                     || props.slider != d.props.slider
@@ -512,7 +514,7 @@ impl Kernel {
                 {
                     changes |= D::SEMANTICS;
                 }
-                if props.transform != d.props.transform {
+                if props.transform != d.props.transform || props.popup != d.props.popup {
                     changes |= D::HIT_TREE | D::STYLE;
                 }
                 let changed_visibility = props.decorative != d.props.decorative;
@@ -662,7 +664,16 @@ impl Kernel {
     ) {
         let n = &self.nodes[id.1];
         let l = self.layout.layout(n.layout).expect("live box");
-        let local = Rect::new(l.location.x, l.location.y, l.size.width, l.size.height);
+        let mut local = Rect::new(l.location.x, l.location.y, l.size.width, l.size.height);
+        if let Some(anchor) = self.props[id.1].popup {
+            let point = self.popup_origin(id, anchor, Size::new(local.width, local.height), clip);
+            let origin =
+                parent.inverse() * meneau_core::kurbo::Point::new(point.x.into(), point.y.into());
+            if origin.x.is_finite() && origin.y.is_finite() {
+                local.x = origin.x as f32;
+                local.y = origin.y as f32;
+            }
+        }
         let changed = ancestor_changed || local != n.local || n.dirty.contains(D::HIT_TREE);
         if !changed && !n.dirty.contains(D::LAYOUT_SUBTREE) {
             return;
