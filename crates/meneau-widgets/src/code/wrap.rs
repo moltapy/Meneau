@@ -484,6 +484,52 @@ mod tests {
         }
     }
     #[test]
+    fn lexer_colors_across_soft_breaks_and_ignores_invalid_tokens() {
+        let b = TextBuffer::new(DocumentId(7), "// a long note\nlet".into());
+        let layout = WrappedViewport::default().layout(&b, area(), width);
+        let mut calls = 0;
+        let colors = layout.colorize(&b, area(), |s| {
+            calls += 1;
+            vec![(s, Color::WHITE)]
+        });
+        assert_eq!(calls, 1);
+        assert_eq!(
+            layout.rows[1].highlighted(&b, &colors, Color::BLACK),
+            vec![(" lon", Color::WHITE)]
+        );
+        let wrong = layout.colorize(&b, area(), |_| vec![("bad", Color::WHITE)]);
+        assert_eq!(
+            layout.rows[0].highlighted(&b, &wrong, Color::BLACK),
+            vec![("// a", Color::BLACK)]
+        );
+    }
+    #[test]
+    fn scrolling_reconstructs_every_cluster_across_checkpoint_edges() {
+        for budget in [1, 3, 7, 11, 64] {
+            let text = "x猫👩‍💻a\u{301}🦀y".repeat(6);
+            let b = TextBuffer::new(DocumentId(1), text.clone());
+            let mut v = WrappedViewport::default();
+            let a = CodeArea::new(Rect::new(0., 0., 27., 20.), 20.).byte_budget(budget);
+            let mut rebuilt = String::new();
+            let mut positions = Vec::new();
+            for _ in 0..=text.len() {
+                let row = v.layout(&b, a, width).rows.remove(0);
+                assert_eq!(row.column.0, rebuilt.len());
+                positions.push(row.column);
+                rebuilt.push_str(&row.text);
+                if rebuilt.len() >= text.len() {
+                    break;
+                }
+                v.scroll(&b, a, 1, width);
+            }
+            assert_eq!(rebuilt, text);
+            for column in positions.into_iter().rev() {
+                assert_eq!(v.layout(&b, a, width).rows[0].column, column);
+                v.scroll(&b, a, -1, width);
+            }
+        }
+    }
+    #[test]
     fn stale_highlights_and_invalid_ranges_are_inert() {
         let mut b = TextBuffer::new(DocumentId(1), "ab猫defgh".into());
         let mut colors = Highlights::new(&b);

@@ -48,6 +48,28 @@ impl Highlights {
     }
 }
 impl CodeLayout<'_> {
+    /// Adapt a simple lexer that returns consecutive text fragments and colors.
+    /// Tokens must partition the input in order. Unmatched bytes retain the default color.
+    pub fn colorize(
+        &self,
+        b: &TextBuffer,
+        area: CodeArea,
+        mut lex: impl for<'t> FnMut(&'t str) -> Vec<(&'t str, Color)>,
+    ) -> Highlights {
+        self.highlight(b, area, |slice, map| {
+            let mut remaining = slice.text;
+            let mut start = slice.start;
+            for (token, color) in lex(slice.text) {
+                let Some(rest) = remaining.strip_prefix(token) else {
+                    break;
+                };
+                let end = RawByteOffset(start.0 + token.len());
+                map.push(b, start..end, color);
+                remaining = rest;
+                start = end;
+            }
+        })
+    }
     /// Visit each visible source window once, including context on both sides of
     /// soft breaks. Never pass a transient IME replacement to a source lexer.
     pub fn highlight(
