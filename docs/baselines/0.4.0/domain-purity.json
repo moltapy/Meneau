@@ -75,6 +75,7 @@
       "from_platform",
       "into_logical",
       "into_platform"
-    ]
+    ],
+    "meneau-kernel::Delivery": []
   }
 }

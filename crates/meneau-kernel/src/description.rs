@@ -1,0 +1,174 @@
+use crate::*;
+use std::sync::Arc;
+
+/// Index into one bottom-up projection buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Node(pub(crate) u32);
+
+/// Compact built-in primitives. Extension state is stored separately.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum WidgetKind {
+    /// Flex or grid parent.
+    Container,
+    /// Read-only text.
+    Text,
+    /// Focusable activation target.
+    Button,
+    /// Clips content and owns its scroll offset.
+    Scroll,
+    /// Native or embedded drawing surface.
+    Viewport,
+    /// Controlled editable text.
+    Editor,
+}
+
+/// Application-supplied values. Interaction state never lives here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Props {
+    /// Foreground or accessible label.
+    pub text: Arc<str>,
+    /// Base fill.
+    pub fill: Color,
+    /// Pointer-over fill.
+    pub hover: Option<Color>,
+    /// Foreground.
+    pub ink: Color,
+    /// Corner radius.
+    pub radius: f32,
+    /// Activation binding in the projecting region.
+    pub action: Option<u64>,
+    /// Disable interaction.
+    pub disabled: bool,
+    /// Visual transform relative to the element's origin.
+    pub transform: core::kurbo::Affine,
+}
+impl Default for Props {
+    fn default() -> Self {
+        Self {
+            text: "".into(),
+            fill: Color::TRANSPARENT,
+            hover: None,
+            ink: Color::BLACK,
+            radius: 0.,
+            action: None,
+            disabled: false,
+            transform: core::kurbo::Affine::IDENTITY,
+        }
+    }
+}
+/// A type-erased projection record. Children are allocated by the arena.
+#[derive(Clone, Debug)]
+pub struct NodeDesc {
+    /// Sibling-local key.
+    pub key: Option<u64>,
+    /// Primitive discriminator.
+    pub kind: WidgetKind,
+    /// Resolved layout constraints.
+    pub style: taffy::Style,
+    /// Values to copy into retained storage when changed.
+    pub props: Props,
+    /// Explicit invalidation boundary.
+    pub region: Option<(RegionId, DataVersion)>,
+    pub(crate) children: std::ops::Range<usize>,
+}
+impl NodeDesc {
+    /// Empty primitive.
+    pub fn new(kind: WidgetKind) -> Self {
+        Self {
+            key: None,
+            kind,
+            style: Default::default(),
+            props: Props::default(),
+            region: None,
+            children: 0..0,
+        }
+    }
+}
+/// Projection errors are detected before mutating the retained tree.
+#[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ProjectionError {
+    /// Invalid, shared or stale description index.
+    InvalidNode,
+    /// Keys must be unique among siblings.
+    DuplicateKey,
+    /// Projection target was removed.
+    Unmounted,
+}
+/// Reusable contiguous description and edge buffers.
+#[derive(Default)]
+pub struct DescriptionArena {
+    pub(crate) nodes: Vec<NodeDesc>,
+    edges: Vec<Node>,
+}
+impl DescriptionArena {
+    /// Recycle capacity after a projection.
+    pub fn clear(&mut self) {
+        self.nodes.clear();
+        self.edges.clear();
+    }
+    /// Append children before their parent.
+    pub fn push(&mut self, mut desc: NodeDesc, children: impl IntoIterator<Item = Node>) -> Node {
+        let start = self.edges.len();
+        self.edges.extend(children);
+        desc.children = start..self.edges.len();
+        let node = Node(self.nodes.len() as u32);
+        self.nodes.push(desc);
+        node
+    }
+    /// Inspect a description before submission.
+    pub fn get(&self, node: Node) -> Option<&NodeDesc> {
+        self.nodes.get(node.0 as usize)
+    }
+    pub(crate) fn children(&self, desc: &NodeDesc) -> &[Node] {
+        &self.edges[desc.children.clone()]
+    }
+    pub(crate) fn validate(&self, root: Node) -> Result<(), ProjectionError> {
+        let mut visited = vec![false; self.nodes.len()];
+        let mut stack = vec![root];
+        let mut keys = std::collections::HashSet::new();
+        while let Some(node) = stack.pop() {
+            let desc = self.get(node).ok_or(ProjectionError::InvalidNode)?;
+            if std::mem::replace(&mut visited[node.0 as usize], true) {
+                return Err(ProjectionError::InvalidNode);
+            }
+            keys.clear();
+            for &child in self.children(desc) {
+                if child.0 >= node.0 {
+                    return Err(ProjectionError::InvalidNode);
+                }
+                if let Some(k) = self.nodes[child.0 as usize].key
+                    && !keys.insert(k)
+                {
+                    return Err(ProjectionError::DuplicateKey);
+                }
+                stack.push(child);
+            }
+        }
+        Ok(())
+    }
+}
+
+bitflags::bitflags! {
+ /// Independent incremental work requirements.
+ #[derive(Debug,Default,Clone,Copy,PartialEq,Eq)]
+ pub struct DirtyFlags:u16{
+ /// Changed Taffy constraint.
+ const STYLE=1;
+ /// Changed intrinsic measurement.
+ const MEASURE=2;
+ /// Contains changed geometry.
+ const LAYOUT_SUBTREE=4;
+ /// Patch existing properties.
+ const PAINT_PROP=8;
+ /// Record replacement paint fragment.
+ const PAINT_STRUCTURE=16;
+ /// Update hit geometry.
+ const HIT_TREE=32;
+ /// Update accessibility.
+ const SEMANTICS=64;
+ /// Sample a fresh surface.
+ const VIEWPORT_FRAME=128;
+ }
+}

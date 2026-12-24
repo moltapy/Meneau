@@ -17,5 +17,29 @@
       "SurfaceHost",
       "WindowError"
     ]
+  },
+  {
+    "group": "Kernel",
+    "source": "meneau_kernel",
+    "feature": null,
+    "names": [
+      "DataVersion",
+      "Kernel",
+      "RegionId",
+      "WindowKey"
+    ]
+  },
+  {
+    "group": "Projection",
+    "source": "meneau_view",
+    "feature": null,
+    "names": [
+      "AppProjection",
+      "Command",
+      "CommandQueue",
+      "Node",
+      "Region",
+      "ViewBuilder"
+    ]
   }
 ]

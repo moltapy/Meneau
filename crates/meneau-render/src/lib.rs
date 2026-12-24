@@ -152,3 +152,8 @@ pub(crate) use text_layout::{
 pub use gpu::{GpuRenderer, Renderer};
 #[cfg(all(feature = "gpu", feature = "asset-reload"))]
 pub(crate) use gpu::{TARGET_FORMAT, create_target, read_back};
+
+#[cfg(feature = "software")]
+mod reference;
+#[cfg(feature = "software")]
+pub use reference::{ReferenceError, reference_image};

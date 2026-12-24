@@ -9,10 +9,12 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [accesskit](https://docs.rs/crate/accesskit/0.25.2) | `0.25.2` | `MIT OR Apache-2.0` |
 | [accesskit_winit](https://docs.rs/crate/accesskit_winit/0.34.2) | `0.34.2` | `Apache-2.0` |
 | [arboard](https://docs.rs/crate/arboard/3.7.0) | `3.7.0` | `MIT OR Apache-2.0` |
+| [base64](https://docs.rs/crate/base64/0.22.1) | `0.22.1` | `MIT OR Apache-2.0` |
 | [bitflags](https://docs.rs/crate/bitflags/2.13.2) | `2.13.2` | `MIT OR Apache-2.0` |
 | [bytemuck](https://docs.rs/crate/bytemuck/1.25.2) | `1.25.2` | `Zlib OR Apache-2.0 OR MIT` |
 | [color](https://docs.rs/crate/color/0.3.3) | `0.3.3` | `Apache-2.0 OR MIT` |
 | [cosmic-text](https://docs.rs/crate/cosmic-text/0.19.0) | `0.19.0` | `MIT OR Apache-2.0` |
+| [epaint_default_fonts](https://docs.rs/crate/epaint_default_fonts/0.32.3) | `0.32.3` | `(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0` |
 | [fontdb](https://docs.rs/crate/fontdb/0.23.0) | `0.23.0` | `MIT` |
 | [kurbo](https://docs.rs/crate/kurbo/0.13.2) | `0.13.2` | `Apache-2.0 OR MIT` |
 | [objc2](https://docs.rs/crate/objc2/0.5.3) | `0.5.3` | `MIT` |
@@ -20,6 +22,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [objc2-foundation](https://docs.rs/crate/objc2-foundation/0.2.2) | `0.2.2` | `MIT` |
 | [ordered-float](https://docs.rs/crate/ordered-float/5.4.0) | `5.4.0` | `MIT` |
 | [peniko](https://docs.rs/crate/peniko/0.6.1) | `0.6.1` | `Apache-2.0 OR MIT` |
+| [png](https://docs.rs/crate/png/0.18.1) | `0.18.1` | `MIT OR Apache-2.0` |
 | [pollster](https://docs.rs/crate/pollster/1.0.3) | `1.0.3` | `MIT OR Apache-2.0` |
 | [raw-window-handle](https://docs.rs/crate/raw-window-handle/0.6.2) | `0.6.2` | `MIT OR Apache-2.0 OR Zlib` |
 | [rfd](https://docs.rs/crate/rfd/0.16.1) | `0.16.1` | `MIT` |
@@ -32,6 +35,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [thiserror](https://docs.rs/crate/thiserror/2.0.21) | `2.0.21` | `MIT OR Apache-2.0` |
 | [toml](https://docs.rs/crate/toml/1.2.2+spec-1.1.0) | `1.2.2+spec-1.1.0` | `MIT OR Apache-2.0` |
 | [tracing](https://docs.rs/crate/tracing/0.1.44) | `0.1.44` | `MIT` |
+| [ttf-parser](https://docs.rs/crate/ttf-parser/0.25.1) | `0.25.1` | `MIT OR Apache-2.0` |
 | [ui-events](https://docs.rs/crate/ui-events/0.3.0) | `0.3.0` | `Apache-2.0 OR MIT` |
 | [unicode-script](https://docs.rs/crate/unicode-script/0.5.9) | `0.5.9` | `MIT OR Apache-2.0` |
 | [unicode-segmentation](https://docs.rs/crate/unicode-segmentation/1.13.3) | `1.13.3` | `MIT OR Apache-2.0` |

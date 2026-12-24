@@ -117,3 +117,7 @@ pub mod prelude {
         format_shortcut, intrinsic_size, layout, place_popup, platform_shortcut, px,
     };
 }
+
+pub mod identity;
+pub use ::color as palette_color;
+pub use {kurbo, peniko, ui_events};

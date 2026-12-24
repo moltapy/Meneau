@@ -1,3 +1,262 @@
-//! Application projections, actions and docking for Meneau.
+//! Application-owned projections, actions and workspace topology.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+mod dock;
+pub use dock::*;
+use kernel::{DataVersion, Delivery, Kernel, MountId, NodeId, RegionId, WindowKey};
+use meneau_core::{DesktopDialogRequest, DesktopDialogResponse, DialogRequestId};
+pub use meneau_kernel::{
+    self as kernel, DescriptionArena, Node, NodeDesc, ProjectionError, Props, WidgetKind, taffy,
+};
+use std::{collections::VecDeque, future::Future, pin::Pin, time::Duration};
+
+/// Work is dispatched by the host after applying an action.
+#[non_exhaustive]
+pub enum Command<A> {
+    /// Wake a mounted component after the logical duration.
+    Timer(MountId, Duration, A),
+    /// An interceptable background operation.
+    Spawn(MountId, Pin<Box<dyn Future<Output = A> + Send>>),
+    /// Parent-bound, single-delivery native dialog.
+    Dialog(
+        WindowKey,
+        MountId,
+        DialogRequestId,
+        DesktopDialogRequest,
+        Box<dyn FnOnce(DesktopDialogResponse) -> A>,
+    ),
+    /// Write clipboard contents.
+    Clipboard(String),
+    /// Request native focus without assuming it succeeded.
+    RequestFocus(WindowKey),
+}
+/// Ordered side effects. Tests can inspect or substitute the executor.
+pub type CommandQueue<A> = VecDeque<Command<A>>;
+
+/// Pure projection plus explicit application mutation.
+pub trait AppProjection {
+    /// Plain application state.
+    type State;
+    /// Component or application action.
+    type Action: Clone;
+    /// Produce a single region's root descriptor.
+    fn view(&self, state: &Self::State, ui: &mut ViewBuilder<'_, Self::Action>) -> Node;
+    /// Mutation boundary. No UI object store is involved.
+    fn apply(
+        &mut self,
+        state: &mut Self::State,
+        action: Self::Action,
+        commands: &mut CommandQueue<Self::Action>,
+    );
+}
+
+/// Typed input builder backed by a reusable flat description arena.
+pub struct ViewBuilder<'a, A> {
+    arena: &'a mut DescriptionArena,
+    actions: &'a mut Vec<A>,
+}
+impl<'a, A> ViewBuilder<'a, A> {
+    /// Append a customized primitive.
+    pub fn node(&mut self, desc: NodeDesc, children: impl IntoIterator<Item = Node>) -> Node {
+        self.arena.push(desc, children)
+    }
+    /// A read-only text primitive.
+    pub fn label(&mut self, text: &str) -> Node {
+        let mut d = NodeDesc::new(WidgetKind::Text);
+        d.props.text = text.into();
+        self.node(d, [])
+    }
+    /// A button with a typed activation binding.
+    pub fn button(&mut self, key: u64, text: &str, action: A) -> Node {
+        let mut d = NodeDesc::new(WidgetKind::Button);
+        d.key = Some(key);
+        d.props.text = text.into();
+        d.props.action = Some(self.bind(action));
+        self.node(d, [])
+    }
+    /// Bind a local action without allocating per-node callbacks.
+    pub fn bind(&mut self, action: A) -> u64 {
+        let i = self.actions.len();
+        self.actions.push(action);
+        i as u64
+    }
+    /// Lift an action from a nested component.
+    pub fn map_action<B>(&mut self, action: B, map: impl FnOnce(B) -> A) -> u64 {
+        self.bind(map(action))
+    }
+    /// Horizontal or vertical flex container.
+    pub fn stack(&mut self, vertical: bool, children: impl IntoIterator<Item = Node>) -> Node {
+        let mut d = NodeDesc::new(WidgetKind::Container);
+        if vertical {
+            d.style.flex_direction = taffy::FlexDirection::Column;
+        }
+        self.node(d, children)
+    }
+}
+
+/// A single application-owned set of action bindings and projection storage.
+pub struct Region<A> {
+    key: RegionId,
+    root: Option<NodeId>,
+    arena: DescriptionArena,
+    actions: Vec<A>,
+    invalid: bool,
+}
+impl<A> Region<A> {
+    /// Initialize a new root or bind an existing placeholder.
+    pub fn new(key: RegionId, root: Option<NodeId>) -> Self {
+        Self {
+            key,
+            root,
+            arena: Default::default(),
+            actions: vec![],
+            invalid: true,
+        }
+    }
+    /// Current mount point.
+    pub fn root(&self) -> Option<NodeId> {
+        self.root
+    }
+    /// Force an update independently of revision.
+    pub fn invalidate(&mut self) {
+        self.invalid = true
+    }
+    /// Install a new projection. Versioned regions short-circuit before calling build.
+    pub fn project(
+        &mut self,
+        k: &mut Kernel,
+        version: Option<DataVersion>,
+        build: impl FnOnce(&mut ViewBuilder<'_, A>) -> Node,
+    ) -> Result<NodeId, ProjectionError> {
+        let mut bindings = Vec::new();
+        let mut ran = false;
+        let render = |a: &mut DescriptionArena| {
+            ran = true;
+            build(&mut ViewBuilder {
+                arena: a,
+                actions: &mut bindings,
+            })
+        };
+        let id = if let Some(old) = self.root {
+            k.project_region(old, self.key, version, self.invalid, render)?
+        } else {
+            self.arena.clear();
+            let root = render(&mut self.arena);
+            let id = k.project(&self.arena, root, true)?;
+            k.bind_region(id, self.key, version)?;
+            id
+        };
+        if ran {
+            self.actions = bindings
+        }
+        self.root = Some(id);
+        self.invalid = false;
+        Ok(id)
+    }
+    /// Dispatch within this region, rejecting stale deliveries and nested region bindings.
+    pub fn dispatch<P: AppProjection<Action = A>>(
+        &mut self,
+        k: &Kernel,
+        delivery: &Delivery,
+        app: &mut P,
+        state: &mut P::State,
+        commands: &mut CommandQueue<A>,
+    ) -> bool
+    where
+        A: Clone,
+    {
+        let mut node = delivery.target;
+        if k.node(node).is_none_or(|n| n.mount != delivery.mount) {
+            return false;
+        }
+        while Some(node) != self.root {
+            let Some(n) = k.node(node) else { return false };
+            if n.region.is_some() {
+                return false;
+            }
+            let Some(parent) = n.parent else { return false };
+            node = parent;
+        }
+        let Some(action) = delivery.action.and_then(|i| self.actions.get(i as usize)) else {
+            return false;
+        };
+        app.apply(state, action.clone(), commands);
+        if k.node(node)
+            .is_some_and(|n| n.region.is_none_or(|(_, v)| v.is_none()))
+        {
+            self.invalid = true
+        }
+        true
+    }
+    /// Default invalidation mode. Only the originating region is refreshed.
+    pub fn refresh<P: AppProjection<Action = A>>(
+        &mut self,
+        k: &mut Kernel,
+        app: &P,
+        state: &P::State,
+    ) -> Result<NodeId, ProjectionError> {
+        if let Some(id) = self.root
+            && !self.invalid
+            && k.node(id).is_some()
+        {
+            return Ok(id);
+        }
+        self.project(k, None, |ui| app.view(state, ui))
+    }
+}
+
+type Completion<A> = Box<dyn FnOnce(DesktopDialogResponse) -> A>;
+/// Single-use registrations for async dialog completions. The host owns this table.
+pub struct Dialogs<A> {
+    pending: std::collections::HashMap<(WindowKey, MountId, DialogRequestId), Completion<A>>,
+}
+impl<A> Default for Dialogs<A> {
+    fn default() -> Self {
+        Self {
+            pending: Default::default(),
+        }
+    }
+}
+impl<A> Dialogs<A> {
+    /// Intercept a dialog command. Preserve unrelated commands and reject duplicate IDs.
+    pub fn start(
+        &mut self,
+        k: &Kernel,
+        cmd: Command<A>,
+    ) -> Result<(MountId, DialogRequestId, DesktopDialogRequest), Box<Command<A>>> {
+        if let Command::Dialog(window, mount, id, request, done) = cmd {
+            if window == k.window()
+                && k.is_mount_alive(mount)
+                && let std::collections::hash_map::Entry::Vacant(slot) =
+                    self.pending.entry((window, mount, id))
+            {
+                slot.insert(done);
+                return Ok((mount, id, request));
+            }
+            Err(Box::new(Command::Dialog(window, mount, id, request, done)))
+        } else {
+            Err(Box::new(cmd))
+        }
+    }
+    /// Resolve only once and only on the original window and mount.
+    pub fn complete(
+        &mut self,
+        k: &mut Kernel,
+        mount: MountId,
+        id: DialogRequestId,
+        response: DesktopDialogResponse,
+    ) -> Option<A> {
+        let done = self.pending.remove(&(k.window(), mount, id))?;
+        k.deliver(mount)?;
+        Some(done(response))
+    }
+    /// Drop cancelled registrations after reconciliation.
+    pub fn prune(&mut self, k: &Kernel) {
+        self.pending
+            .retain(|&(w, m, _), _| w != k.window() || k.is_mount_alive(m))
+    }
+    /// Drop all callbacks before a host window is destroyed.
+    pub fn close(&mut self, key: WindowKey) {
+        self.pending.retain(|&(w, _, _), _| w != key)
+    }
+}

@@ -1,0 +1,919 @@
+use crate::*;
+use DirtyFlags as D;
+use meneau_core::{Damage, Scene, SceneCommand, SceneTextRun, kurbo::Affine};
+use slotmap::{SecondaryMap, SlotMap};
+use smallvec::SmallVec;
+use std::{
+    collections::{HashMap, HashSet},
+    num::NonZeroU64,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+slotmap::new_key_type! {struct Slot;}
+/// A generation-checked slot qualified by the owning window instance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct NodeId(u64, Slot);
+fn unique() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let mut current = NEXT.load(Ordering::Relaxed);
+    loop {
+        let next = current.checked_add(1).expect("identity space exhausted");
+        match NEXT.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(id) => return id,
+            Err(observed) => current = observed,
+        }
+    }
+}
+/// Contiguous properties indexed by generation-checked slot.
+type PropsArena = SecondaryMap<Slot, Props>;
+
+/// State for a single mounted primitive.
+pub struct WidgetNode {
+    /// Owning parent.
+    pub parent: Option<NodeId>,
+    /// Direct children in paint order.
+    pub children: SmallVec<[NodeId; 4]>,
+    /// Sibling identity.
+    pub key: Option<u64>,
+    /// Stable accessibility identity.
+    pub semantic: SemanticId,
+    /// Identity of this lifetime.
+    pub mount: MountId,
+    /// Primitive class.
+    pub kind: WidgetKind,
+    /// Effective bounds in window coordinates.
+    pub bounds: Rect,
+    /// Accumulated ancestor clip.
+    pub clip: Rect,
+    /// Projection metadata.
+    pub region: Option<(RegionId, Option<DataVersion>)>,
+    pub(crate) transform: Affine,
+    pub(crate) scroll: f64,
+    caret: Option<Rect>,
+    caret_visible: bool,
+    animated_fill: Option<Color>,
+    pub(crate) dirty: D,
+    layout: taffy::NodeId,
+    local: Rect,
+}
+/// Lifecycle hook for optional specialized surfaces.
+pub trait CustomWidgetHost {
+    /// Cancel pending work and release window resources before destruction.
+    fn unmount(&mut self, mount: MountId);
+}
+/// Retained paint slot. Ordinary updates replace only this record.
+#[derive(Clone)]
+struct Fragment {
+    fill: Color,
+    radius: f32,
+    text: Option<SceneTextRun>,
+}
+
+/// One persistent window tree, including the presentation state machine.
+pub struct Kernel {
+    pub(crate) window: WindowKey,
+    owner: u64,
+    pub(crate) root: Option<NodeId>,
+    nodes: SlotMap<Slot, WidgetNode>,
+    props: PropsArena,
+    layout: taffy::TaffyTree<Slot>,
+    mounts: HashMap<MountId, NodeId>,
+    pub(crate) semantics: HashMap<SemanticId, NodeId>,
+    extensions: HashMap<NodeId, Box<dyn CustomWidgetHost>>,
+    slots: SecondaryMap<Slot, Fragment>,
+    pub(crate) interaction: Interaction,
+    dirty: HashSet<NodeId>,
+    geometry: bool,
+    viewport: Size,
+    removed: Vec<SemanticId>,
+    pub(crate) stats: KernelDiagnostics,
+    pub(crate) damage: Damage,
+    seq: u64,
+    presented: u64,
+    pending: Option<(FrameToken, Damage)>,
+    full_semantics: bool,
+    clock: Option<Box<dyn KernelClock>>,
+}
+impl Kernel {
+    /// Start an empty logical window.
+    pub fn new(window: WindowKey, viewport: Size) -> Self {
+        let mut layout = taffy::TaffyTree::new();
+        layout.disable_rounding();
+        Self {
+            window,
+            owner: unique(),
+            root: None,
+            nodes: SlotMap::with_key(),
+            props: SecondaryMap::new(),
+            layout,
+            mounts: HashMap::new(),
+            semantics: HashMap::new(),
+            extensions: HashMap::new(),
+            slots: SecondaryMap::new(),
+            interaction: Interaction::default(),
+            dirty: HashSet::new(),
+            geometry: false,
+            viewport,
+            removed: Vec::new(),
+            stats: KernelDiagnostics::default(),
+            damage: Damage::Full,
+            seq: 0,
+            presented: 0,
+            pending: None,
+            full_semantics: true,
+            clock: None,
+        }
+    }
+    /// Set the monotonic timing source for diagnostics.
+    pub fn set_clock(&mut self, clock: impl KernelClock + 'static) {
+        self.clock = Some(Box::new(clock));
+    }
+    fn micros(&self) -> u64 {
+        self.clock
+            .as_ref()
+            .map_or(0, |c| c.elapsed().as_micros() as u64)
+    }
+    /// Logical window.
+    pub fn window(&self) -> WindowKey {
+        self.window
+    }
+    /// Root node.
+    pub fn root(&self) -> Option<NodeId> {
+        self.root
+    }
+    /// Number of active nodes.
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+    /// Lookup rejects stale and foreign slots.
+    pub fn node(&self, id: NodeId) -> Option<&WidgetNode> {
+        if id.0 != self.owner {
+            return None;
+        }
+        self.nodes.get(id.1)
+    }
+    /// Properties currently installed.
+    pub fn props(&self, id: NodeId) -> Option<&Props> {
+        self.node(id)?;
+        self.props.get(id.1)
+    }
+    /// Resolve a stable accessibility identifier.
+    pub fn resolve(&self, id: SemanticId) -> Option<NodeId> {
+        self.semantics.get(&id).copied()
+    }
+    /// Validate the exact lifetime associated with a delayed result.
+    pub fn is_mount_alive(&self, m: MountId) -> bool {
+        self.mounts.contains_key(&m)
+    }
+    /// Resolve or reject a delayed event in transaction order.
+    pub fn deliver(&mut self, m: MountId) -> Option<NodeId> {
+        self.begin();
+        let id = self.mounts.get(&m).copied();
+        if id.is_none() {
+            self.stats.rejected.push(m)
+        }
+        id
+    }
+    /// Attach state to an extension node.
+    pub fn attach(&mut self, id: NodeId, host: Box<dyn CustomWidgetHost>) -> bool {
+        let Some(m) = self.node(id).map(|n| n.mount) else {
+            return false;
+        };
+        if let Some(mut old) = self.extensions.insert(id, host) {
+            old.unmount(m)
+        }
+        true
+    }
+    pub(crate) fn begin(&mut self) -> TransactionId {
+        let tx = TransactionId(unique());
+        self.stats.transactions.push(tx);
+        tx
+    }
+    pub(crate) fn mark(&mut self, id: NodeId, d: D) {
+        self.nodes[id.1].dirty |= d;
+        self.dirty.insert(id);
+        if d.intersects(D::STYLE | D::MEASURE) {
+            self.geometry = true;
+            let mut next = Some(id);
+            while let Some(n) = next {
+                let node = &mut self.nodes[n.1];
+                if node.dirty.contains(D::LAYOUT_SUBTREE) {
+                    break;
+                }
+                node.dirty |= D::LAYOUT_SUBTREE;
+                self.dirty.insert(n);
+                next = node.parent;
+            }
+        }
+    }
+    /// Submit a whole projection with optional forced version invalidation.
+    pub fn project(
+        &mut self,
+        a: &DescriptionArena,
+        root: Node,
+        force: bool,
+    ) -> Result<NodeId, ProjectionError> {
+        a.validate(root)?;
+        let tx = self.begin();
+        self.stats.regions_reprojected += 1;
+        let current = self.root;
+        let t = self.micros();
+        let id = self.reconcile(a, root, None, current, force, tx);
+        self.stats.timings_us.reconciliation += self.micros().saturating_sub(t);
+        self.root = Some(id);
+        if current != self.root {
+            self.full_semantics = true
+        }
+        Ok(id)
+    }
+    /// Set the version accepted by an initial projection.
+    pub fn bind_region(
+        &mut self,
+        id: NodeId,
+        region: RegionId,
+        version: Option<DataVersion>,
+    ) -> Result<(), ProjectionError> {
+        if self.node(id).is_none() {
+            return Err(ProjectionError::Unmounted);
+        }
+        self.nodes[id.1].region = Some((region, version));
+        Ok(())
+    }
+    /// Project just one mounted boundary. An unchanged version skips even the closure.
+    pub fn project_region(
+        &mut self,
+        id: NodeId,
+        region: RegionId,
+        version: Option<DataVersion>,
+        force: bool,
+        build: impl FnOnce(&mut DescriptionArena) -> Node,
+    ) -> Result<NodeId, ProjectionError> {
+        let old = self.node(id).ok_or(ProjectionError::Unmounted)?;
+        let (parent, prev) = (
+            old.parent,
+            old.region.filter(|r| r.0 == region).and_then(|r| r.1),
+        );
+        let tx = self.begin();
+        let skip = !force && version.is_some() && version == prev;
+        self.stats.regions.push(RegionTrace {
+            region,
+            previous: prev,
+            version,
+            transaction: tx,
+            projected: !skip,
+        });
+        if skip {
+            return Ok(id);
+        }
+        let mut a = DescriptionArena::default();
+        let t = self.micros();
+        let node = build(&mut a);
+        self.stats.timings_us.projection += self.micros().saturating_sub(t);
+        a.validate(node)?;
+        if let Some(parent) = parent
+            && let Some(key) = a.nodes[node.0 as usize].key
+            && self.nodes[parent.1]
+                .children
+                .iter()
+                .any(|c| *c != id && self.nodes[c.1].key == Some(key))
+        {
+            return Err(ProjectionError::DuplicateKey);
+        }
+        self.stats.regions_reprojected += 1;
+        let t = self.micros();
+        let next = self.reconcile(&a, node, parent, Some(id), true, tx);
+        self.stats.timings_us.reconciliation += self.micros().saturating_sub(t);
+        self.nodes[next.1].region = Some((region, version));
+        if next != id {
+            if let Some(p) = parent {
+                let children = &mut self.nodes[p.1].children;
+                if let Some(slot) = children.iter_mut().find(|c| **c == id) {
+                    *slot = next
+                }
+                self.sync_children(p);
+            } else {
+                self.root = Some(next);
+                self.full_semantics = true;
+            }
+        }
+        Ok(next)
+    }
+    fn mount(&mut self, d: &NodeDesc, parent: Option<NodeId>) -> NodeId {
+        let mount = MountId(unique());
+        let semantic = SemanticId(NonZeroU64::new(unique()).expect("nonzero sequence"));
+        let layout = self
+            .layout
+            .new_leaf(d.style.clone())
+            .expect("valid new leaf");
+        let key = self.nodes.insert(WidgetNode {
+            key: d.key,
+            kind: d.kind,
+            parent,
+            children: SmallVec::new(),
+            mount,
+            semantic,
+            layout,
+            region: d.region.map(|(key, v)| (key, Some(v))),
+            dirty: D::empty(),
+            bounds: Rect::ZERO,
+            local: Rect::ZERO,
+            clip: Rect::ZERO,
+            transform: Affine::IDENTITY,
+            scroll: 0.,
+            caret: None,
+            caret_visible: false,
+            animated_fill: None,
+        });
+        let id = NodeId(self.owner, key);
+        self.props.insert(key, d.props.clone());
+        self.layout
+            .set_node_context(layout, Some(key))
+            .expect("live leaf");
+        self.mounts.insert(mount, id);
+        self.semantics.insert(semantic, id);
+        self.mark(
+            id,
+            D::STYLE | D::PAINT_STRUCTURE | D::HIT_TREE | D::SEMANTICS,
+        );
+        id
+    }
+    fn remove(&mut self, id: NodeId) {
+        let children = std::mem::take(&mut self.nodes[id.1].children);
+        for child in children {
+            self.remove(child)
+        }
+        let n = self.nodes.remove(id.1).expect("live child");
+        if let Some(mut host) = self.extensions.remove(&id) {
+            host.unmount(n.mount)
+        }
+        self.layout.remove(n.layout).expect("live layout");
+        self.slots.remove(id.1);
+        self.props.remove(id.1);
+        self.dirty.remove(&id);
+        self.mounts.remove(&n.mount);
+        self.semantics.remove(&n.semantic);
+        self.removed.push(n.semantic);
+        self.invalidate(n.bounds.intersect(n.clip));
+        if self.interaction.hover == Some(id) {
+            self.interaction.hover = None
+        }
+        if self.interaction.capture == Some(id) {
+            self.interaction.capture = None
+        }
+        if self.interaction.focus == Some(id) {
+            self.interaction.focus = n.parent;
+            self.interaction.ime = None;
+            if let Some(parent) = n.parent {
+                self.mark(parent, D::PAINT_PROP)
+            }
+        }
+    }
+    fn sync_children(&mut self, id: NodeId) {
+        let n = &self.nodes[id.1];
+        let keys: SmallVec<[taffy::NodeId; 4]> =
+            n.children.iter().map(|c| self.nodes[c.1].layout).collect();
+        self.layout
+            .set_children(n.layout, &keys)
+            .expect("live children");
+        self.mark(
+            id,
+            D::STYLE | D::SEMANTICS | D::PAINT_STRUCTURE | D::HIT_TREE,
+        )
+    }
+    fn reconcile(
+        &mut self,
+        a: &DescriptionArena,
+        desc: Node,
+        parent: Option<NodeId>,
+        old: Option<NodeId>,
+        force: bool,
+        tx: TransactionId,
+    ) -> NodeId {
+        let d = &a.nodes[desc.0 as usize];
+        let id = if let Some(id) = old
+            && self.matches(id, d)
+        {
+            let node = &self.nodes[id.1];
+            let layout = node.layout;
+            if let Some((region, version)) = d.region {
+                let previous = node.region.filter(|r| r.0 == region).and_then(|r| r.1);
+                let skip = !force && previous == Some(version);
+                self.stats.regions.push(RegionTrace {
+                    region,
+                    previous,
+                    version: Some(version),
+                    transaction: tx,
+                    projected: !skip,
+                });
+                if skip {
+                    return id;
+                }
+            }
+            let mut changes = D::empty();
+            if self.layout.style(layout).ok() != Some(&d.style) {
+                self.layout
+                    .set_style(layout, d.style.clone())
+                    .expect("live layout");
+                changes |= D::STYLE;
+            }
+            let props = &self.props[id.1];
+            if *props != d.props {
+                if props.text != d.props.text {
+                    self.layout.mark_dirty(layout).expect("live layout");
+                    changes |= D::MEASURE | D::SEMANTICS | D::PAINT_STRUCTURE;
+                }
+                if props.disabled != d.props.disabled || props.action != d.props.action {
+                    changes |= D::SEMANTICS;
+                }
+                if props.transform != d.props.transform {
+                    changes |= D::HIT_TREE | D::STYLE;
+                }
+                self.props[id.1] = d.props.clone();
+                changes |= D::PAINT_PROP;
+            }
+            self.nodes[id.1].region = d.region.map(|(key, v)| (key, Some(v)));
+            if !changes.is_empty() {
+                self.mark(id, changes)
+            }
+            id
+        } else {
+            if let Some(old) = old {
+                self.remove(old)
+            }
+            self.mount(d, parent)
+        };
+        self.stats.nodes_reconciled += 1;
+        let prev = std::mem::take(&mut self.nodes[id.1].children);
+        let new = a.children(d);
+        let same = |i: usize, j: usize| self.matches(prev[i], &a.nodes[new[j].0 as usize]);
+        let mut start = 0;
+        let (mut end, mut tail) = (prev.len(), new.len());
+        while start < end && start < tail && same(start, start) {
+            start += 1;
+        }
+        while start < end && start < tail && same(end - 1, tail - 1) {
+            end -= 1;
+            tail -= 1;
+        }
+        let mut middle = HashMap::new();
+        if start < tail {
+            for &c in &prev[start..end] {
+                if let Some(k) = self.nodes[c.1].key {
+                    middle.insert(k, c);
+                }
+            }
+        }
+        let mut children = SmallVec::new();
+        for (i, &child) in new.iter().enumerate() {
+            let candidate = if i < start {
+                Some(prev[i])
+            } else if i >= tail {
+                Some(prev[end + (i - tail)])
+            } else {
+                a.nodes[child.0 as usize]
+                    .key
+                    .and_then(|k| middle.remove(&k))
+            };
+            children.push(self.reconcile(a, child, Some(id), candidate, force, tx));
+        }
+        for &c in &prev[start..end] {
+            if let Some(n) = self.node(c)
+                && (start == tail
+                    || n.key.is_none()
+                    || n.key.is_some_and(|k| middle.contains_key(&k)))
+            {
+                self.remove(c)
+            }
+        }
+        let changed = children != prev;
+        self.nodes[id.1].children = children;
+        if changed {
+            self.sync_children(id)
+        }
+        id
+    }
+    fn matches(&self, id: NodeId, d: &NodeDesc) -> bool {
+        let n = &self.nodes[id.1];
+        n.key == d.key && n.kind == d.kind
+    }
+    pub(crate) fn invalidate(&mut self, rect: Rect) {
+        self.damage = std::mem::take(&mut self.damage).union(Damage::rect(rect));
+    }
+    /// Logical window bounds.
+    pub fn viewport(&self) -> Rect {
+        Rect::new(0., 0., self.viewport.width, self.viewport.height)
+    }
+    /// Resize without projecting application data.
+    pub fn resize(&mut self, size: Size) {
+        if size != self.viewport {
+            self.begin();
+            self.viewport = size;
+            self.damage = Damage::Full;
+            self.stats.full_damage_reason = Some("resize".into());
+            if let Some(root) = self.root {
+                self.mark(root, D::STYLE | D::HIT_TREE)
+            }
+        }
+    }
+    fn layout(&mut self, root: NodeId) {
+        let props = &self.props;
+        let stats = &mut self.stats;
+        stats.layout_passes += 1;
+        let space = taffy::Size {
+            width: taffy::AvailableSpace::Definite(self.viewport.width),
+            height: taffy::AvailableSpace::Definite(self.viewport.height),
+        };
+        self.layout
+            .compute_layout_with_measure(
+                self.nodes[root.1].layout,
+                space,
+                |input, _, slot, style| {
+                    taffy::compute_leaf_layout(
+                        input,
+                        style,
+                        |_, _| 0.,
+                        |_, _| {
+                            let Some(key) = slot else {
+                                return taffy::Size::ZERO;
+                            };
+                            let text = &props[*key].text;
+                            if text.is_empty() {
+                                return taffy::Size::ZERO;
+                            }
+                            stats.text_measurements += 1;
+                            taffy::Size {
+                                width: text.chars().count() as f32 * 8.,
+                                height: 18.,
+                            }
+                        },
+                    )
+                },
+            )
+            .expect("retained layout root");
+        self.geometry = false;
+        self.write_bounds(root, Affine::IDENTITY, self.viewport(), false);
+    }
+    pub(crate) fn write_bounds(
+        &mut self,
+        id: NodeId,
+        parent: Affine,
+        clip: Rect,
+        ancestor_changed: bool,
+    ) {
+        let n = &self.nodes[id.1];
+        let l = self.layout.layout(n.layout).expect("live box");
+        let local = Rect::new(l.location.x, l.location.y, l.size.width, l.size.height);
+        let changed = ancestor_changed || local != n.local || n.dirty.contains(D::HIT_TREE);
+        if !changed && !n.dirty.contains(D::LAYOUT_SUBTREE) {
+            return;
+        }
+        if n.dirty.intersects(D::STYLE | D::MEASURE) || local != n.local {
+            self.stats.nodes_laid_out += 1;
+        }
+        let transform = parent
+            * Affine::translate((local.x as f64, local.y as f64))
+            * self.props[id.1].transform;
+        let b = transform.transform_rect_bbox(meneau_core::kurbo::Rect::new(
+            0.,
+            0.,
+            local.width as f64,
+            local.height as f64,
+        ));
+        let bounds = Rect::new(
+            b.x0 as f32,
+            b.y0 as f32,
+            b.width() as f32,
+            b.height() as f32,
+        );
+        if bounds != n.bounds || clip != n.clip || transform != n.transform {
+            self.invalidate(n.bounds.intersect(n.clip));
+            self.mark(id, D::PAINT_STRUCTURE | D::HIT_TREE | D::SEMANTICS);
+        }
+        let n = &mut self.nodes[id.1];
+        n.bounds = bounds;
+        n.clip = clip;
+        n.local = local;
+        n.transform = transform;
+        let clip = if n.kind == WidgetKind::Scroll {
+            clip.intersect(bounds)
+        } else {
+            clip
+        };
+        let transform = transform * Affine::translate((0., -n.scroll));
+        for c in n.children.clone() {
+            self.write_bounds(c, transform, clip, changed)
+        }
+    }
+    fn patch(&mut self, id: NodeId) {
+        let n = &self.nodes[id.1];
+        let props = &self.props[id.1];
+        let fill = if self.interaction.hover == Some(id) {
+            props.hover.unwrap_or(props.fill)
+        } else {
+            props.fill
+        };
+        let text = (!props.text.is_empty())
+            .then(|| SceneTextRun::new(n.bounds, props.text.clone(), props.ink));
+        self.slots.insert(
+            id.1,
+            Fragment {
+                fill: n.animated_fill.unwrap_or(fill),
+                radius: props.radius,
+                text,
+            },
+        );
+        self.stats.paint_slots_patched += 1;
+        self.invalidate(n.bounds.intersect(n.clip));
+    }
+    fn paint(&self, id: NodeId, scene: &mut Scene) {
+        let n = &self.nodes[id.1];
+        if let Some(p) = self.slots.get(id.1) {
+            if p.fill.a > 0 {
+                scene.push(SceneCommand::FillRect {
+                    rect: n.bounds,
+                    color: p.fill,
+                    radius: [p.radius; 2],
+                });
+            }
+            if let Some(text) = &p.text {
+                scene.push_text(text.clone());
+            }
+            if n.caret_visible
+                && let Some(caret) = self.caret_rect(id)
+            {
+                scene.push(SceneCommand::FillRect {
+                    rect: caret,
+                    color: self.props[id.1].ink,
+                    radius: [0.; 2],
+                });
+            }
+            if self.interaction.focus == Some(id) {
+                scene.push(SceneCommand::StrokeRect {
+                    rect: n.bounds,
+                    color: self.props[id.1].ink,
+                    radius: [p.radius; 2],
+                    width: 1.,
+                });
+            }
+        }
+        if n.kind == WidgetKind::Scroll {
+            scene.push_clip(n.bounds)
+        }
+        for &child in &n.children {
+            self.paint(child, scene)
+        }
+        if n.kind == WidgetKind::Scroll {
+            scene.pop_clip()
+        }
+    }
+    /// Materialize the current display list on demand from the retained paint slots.
+    pub fn scene(&self) -> Scene {
+        let mut s = Scene::new();
+        if let Some(root) = self.root {
+            self.paint(root, &mut s)
+        }
+        s
+    }
+    /// Rebuild the full accessibility snapshot on adapter activation.
+    pub fn request_accessibility_snapshot(&mut self) {
+        self.full_semantics = true
+    }
+    /// Prepare a frame. Only one presentation may be outstanding at a time.
+    pub fn prepare_frame(&mut self) -> Option<CommittedFrame> {
+        if self.pending.is_some() {
+            return None;
+        }
+        let root = self.root?;
+        let start = self.micros();
+        if self.geometry {
+            self.layout(root)
+        }
+        let commit_start = self.micros();
+        self.stats.timings_us.layout = commit_start.saturating_sub(start);
+        let mut delta = vec![];
+        let mut work = std::mem::take(&mut self.dirty);
+        for id in work.drain() {
+            let node = &mut self.nodes[id.1];
+            let flags = std::mem::take(&mut node.dirty);
+            if self.stats.changed.len() < 32 {
+                self.stats.changed.push(node.semantic)
+            }
+            if flags.intersects(D::PAINT_STRUCTURE | D::PAINT_PROP | D::VIEWPORT_FRAME) {
+                self.patch(id)
+            }
+            if flags.contains(D::SEMANTICS) && !self.full_semantics {
+                delta.push(self.accessible(id))
+            }
+        }
+        self.dirty = work;
+        if self.full_semantics {
+            delta.extend(
+                self.nodes
+                    .keys()
+                    .map(|k| self.accessible(NodeId(self.owner, k))),
+            );
+        }
+        delta.sort_by_key(|e| e.0.0);
+        let to_semantic = |id: NodeId| self.nodes[id.1].semantic;
+        self.stats.focused_node = self.interaction.focus.map(to_semantic);
+        self.stats.pointer_capture = self.interaction.capture.map(to_semantic);
+        self.stats.active_ime_mount = self.interaction.ime;
+        let root_id = accesskit::NodeId::from(to_semantic(root).0.get());
+        let accessibility = accesskit::TreeUpdate {
+            nodes: delta,
+            tree_id: accesskit::TreeId::ROOT,
+            tree: self.full_semantics.then(|| accesskit::TreeInfo {
+                root: root_id,
+                toolkit_name: Some("Meneau".into()),
+                toolkit_version: Some(env!("CARGO_PKG_VERSION").into()),
+            }),
+            focus: accesskit::NodeId::from(
+                self.stats.focused_node.unwrap_or(to_semantic(root)).0.get(),
+            ),
+        };
+        self.full_semantics = false;
+        self.seq += 1;
+        let token = FrameToken(self.owner, self.seq);
+        let damage = std::mem::take(&mut self.damage).normalized(self.viewport());
+        if damage.is_full() && self.stats.full_damage_reason.is_none() {
+            self.stats.full_damage_reason = Some(
+                if self.seq == 1 {
+                    "first frame"
+                } else {
+                    "damage coverage"
+                }
+                .into(),
+            );
+        }
+        self.stats.work_scope = if self.stats.regions_reprojected > 0 {
+            FrameWorkScope::Projection
+        } else if self.stats.layout_passes > 0 {
+            FrameWorkScope::Layout
+        } else if !damage.is_none() {
+            FrameWorkScope::Paint
+        } else {
+            FrameWorkScope::Idle
+        };
+        self.stats.timings_us.commit = self.micros().saturating_sub(commit_start);
+        self.pending = Some((token, damage.clone()));
+        Some(CommittedFrame {
+            token,
+            damage,
+            accessibility,
+            removed: std::mem::take(&mut self.removed),
+            trace: FrameTraceRecord {
+                frame_id: self.seq,
+                window: self.window,
+                diagnostics: std::mem::take(&mut self.stats),
+            },
+        })
+    }
+    /// Advance only the acknowledged presentation baseline.
+    pub fn acknowledge_frame(&mut self, token: FrameToken) -> bool {
+        if self.pending.as_ref().map(|p| p.0) != Some(token) {
+            return false;
+        }
+        self.pending = None;
+        self.presented = token.1;
+        true
+    }
+    /// Carry the unpresented damage into the next commit.
+    pub fn retry_frame(&mut self, token: FrameToken) -> bool {
+        if self.pending.as_ref().map(|p| p.0) != Some(token) {
+            return false;
+        }
+        if let Some((_, damage)) = self.pending.take() {
+            self.damage = std::mem::take(&mut self.damage).union(damage)
+        }
+        true
+    }
+    /// Last successfully presented frame sequence.
+    pub fn presented(&self) -> u64 {
+        self.presented
+    }
+    /// Read a locally resolved hit position.
+    pub fn local_point(&self, id: NodeId, point: Point) -> Option<Point> {
+        let n = self.node(id)?;
+        let p =
+            n.transform.inverse() * meneau_core::kurbo::Point::new(point.x as f64, point.y as f64);
+        (p.x.is_finite() && p.y.is_finite()).then_some(Point::new(p.x as f32, p.y as f32))
+    }
+    pub(crate) fn inside(&self, id: NodeId, p: Point) -> bool {
+        let n = &self.nodes[id.1];
+        n.clip.contains(p.x, p.y)
+            && self.local_point(id, p).is_some_and(|pt| {
+                Rect::new(0., 0., n.local.width, n.local.height).contains(pt.x, pt.y)
+            })
+    }
+    fn caret_rect(&self, id: NodeId) -> Option<Rect> {
+        let n = self.node(id)?;
+        let r = n.caret?;
+        Some(
+            Rect::new(r.x + n.bounds.x, r.y + n.bounds.y, r.width, r.height)
+                .intersect(n.clip)
+                .intersect(n.bounds),
+        )
+    }
+    /// Update the logical caret geometry without remeasuring text.
+    pub fn set_caret(&mut self, id: NodeId, rect: Option<Rect>) -> bool {
+        if self.node(id).is_none_or(|n| n.kind != WidgetKind::Editor) {
+            return false;
+        }
+        self.begin();
+        if let Some(old) = self.caret_rect(id) {
+            self.invalidate(old)
+        }
+        self.nodes[id.1].caret = rect;
+        self.nodes[id.1].caret_visible = rect.is_some();
+        if let Some(new) = self.caret_rect(id) {
+            self.invalidate(new)
+        }
+        true
+    }
+    /// Toggle the caret overlay without touching the text paint slot.
+    pub fn tick_caret_blink(&mut self, id: NodeId) -> bool {
+        let Some(r) = self.caret_rect(id) else {
+            return false;
+        };
+        self.begin();
+        self.nodes[id.1].caret_visible ^= true;
+        self.invalidate(r);
+        true
+    }
+    /// Patch an animation sample, or clear it at completion.
+    pub fn tick_paint_animation(&mut self, id: NodeId, fill: Option<Color>) -> bool {
+        let Some(n) = self.node(id) else { return false };
+        if n.animated_fill != fill {
+            self.begin();
+            self.nodes[id.1].animated_fill = fill;
+            self.mark(id, D::PAINT_PROP)
+        }
+        true
+    }
+    /// Damage rows of a streamed cell surface. The host owns the cell data.
+    pub fn apply_cell_damage(
+        &mut self,
+        id: NodeId,
+        rows: std::ops::Range<u32>,
+        line_height: f32,
+    ) -> bool {
+        let Some(n) = self.node(id) else { return false };
+        if rows.is_empty()
+            || !line_height.is_finite()
+            || line_height <= 0.
+            || n.kind != WidgetKind::Viewport
+        {
+            return false;
+        }
+        let r = Rect::new(
+            n.bounds.x,
+            n.bounds.y + rows.start as f32 * line_height,
+            n.bounds.width,
+            (rows.end - rows.start) as f32 * line_height,
+        );
+        let damage = r.intersect(n.bounds).intersect(n.clip);
+        self.begin();
+        self.invalidate(damage);
+        true
+    }
+    /// Apply scrolling as a transform. Virtualization can then project only new rows.
+    pub fn apply_scroll_delta(&mut self, id: NodeId, delta: f64) -> bool {
+        if !delta.is_finite() || !self.node(id).is_some_and(|n| n.kind == WidgetKind::Scroll) {
+            return false;
+        }
+        self.begin();
+        let n = &mut self.nodes[id.1];
+        n.scroll = (n.scroll + delta).max(0.);
+        let tx = n.transform * Affine::translate((0., -n.scroll));
+        let clip = n.bounds.intersect(n.clip);
+        for child in n.children.clone() {
+            self.write_bounds(child, tx, clip, true)
+        }
+        self.mark(id, D::PAINT_PROP | D::SEMANTICS);
+        true
+    }
+    /// Update a divider preview without changing the application's graph.
+    pub fn update_split_preview(&mut self, id: NodeId, ratio: f32) -> bool {
+        if !(0.0..=1.0).contains(&ratio) {
+            return false;
+        }
+        let Some(n) = self.node(id) else { return false };
+        let key = n.layout;
+        let mut style = self.layout.style(key).expect("live layout").clone();
+        let width = taffy::Dimension::percent(ratio);
+        if style.size.width != width {
+            self.begin();
+            style.size.width = width;
+            self.layout.set_style(key, style).expect("live layout");
+            self.mark(id, D::STYLE)
+        }
+        true
+    }
+}
+impl Drop for Kernel {
+    fn drop(&mut self) {
+        if let Some(id) = self.root.take() {
+            self.remove(id)
+        }
+    }
+}

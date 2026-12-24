@@ -13,6 +13,9 @@ categories.workspace = true
 readme = "README.md"
 
 [dependencies]
+epaint_default_fonts = "0.32"
+png = "0.18"
+base64 = "0.22"
 meneau-kernel.workspace = true
 meneau-editor.workspace = true
 meneau-devtools.workspace = true

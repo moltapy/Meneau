@@ -21,9 +21,11 @@ pub use meneau_widgets as widgets;
 pub use meneau_window as window;
 
 pub use meneau_core::{Point, Rect, Size};
-/// Explicit geometry and native window imports.
+/// Explicit retained UI, geometry and native window imports.
 pub mod prelude {
     pub use meneau_core::{Point, Rect, Size};
+    pub use meneau_kernel::{DataVersion, Kernel, RegionId, WindowKey};
+    pub use meneau_view::{AppProjection, Command, CommandQueue, Node, Region, ViewBuilder};
     #[cfg(feature = "window")]
     pub use meneau_window::{SurfaceHost, WindowError};
 }

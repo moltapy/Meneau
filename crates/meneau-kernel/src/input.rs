@@ -1,0 +1,360 @@
+use crate::*;
+use accesskit::{Action, ActionData, Role};
+use std::num::NonZeroU64;
+
+/// Transient input state, owned by a single kernel.
+#[derive(Default)]
+pub(crate) struct Interaction {
+    pub hover: Option<NodeId>,
+    pub focus: Option<NodeId>,
+    pub capture: Option<NodeId>,
+    pub ime: Option<MountId>,
+}
+
+/// A validated delivery to the owning component.
+#[derive(Debug, Clone)]
+pub struct Delivery {
+    /// Recipient of this event.
+    pub target: NodeId,
+    /// Validate again after asynchronous work.
+    pub mount: MountId,
+    /// Binding in the component's local action table.
+    pub action: Option<u64>,
+}
+impl Kernel {
+    fn hit(&self, id: NodeId, p: Point) -> Option<NodeId> {
+        let node = self.node(id)?;
+        if !node.clip.contains(p.x, p.y) {
+            return None;
+        }
+        node.children
+            .iter()
+            .rev()
+            .find_map(|&c| self.hit(c, p))
+            .or_else(|| self.inside(id, p).then_some(id))
+    }
+    /// Topmost logical hit, clipped and inverse transformed.
+    pub fn hit_test(&self, p: Point) -> Option<NodeId> {
+        self.hit(self.root?, p)
+    }
+    /// Active keyboard target.
+    pub fn focus(&self) -> Option<NodeId> {
+        self.interaction.focus
+    }
+    /// Captured pointer owner.
+    pub fn capture(&self) -> Option<NodeId> {
+        self.interaction.capture
+    }
+    /// Focus changes update paint and accessibility focus independently.
+    pub fn set_focus(&mut self, target: Option<NodeId>) -> bool {
+        if target.is_some_and(|id| self.props(id).is_none_or(|p| p.disabled)) {
+            return false;
+        }
+        self.begin();
+        let old = self.interaction.focus;
+        if old != target {
+            self.interaction.ime = None;
+            self.interaction.focus = target;
+            for id in [old, target].into_iter().flatten() {
+                self.mark(id, DirtyFlags::PAINT_PROP)
+            }
+        }
+        true
+    }
+    /// Set hover directly for a resolved target.
+    pub fn hover(&mut self, target: Option<NodeId>) {
+        self.begin();
+        let target = target.filter(|id| self.props(*id).is_some_and(|p| !p.disabled));
+        let old = self.interaction.hover;
+        if old != target {
+            self.interaction.hover = target;
+            for id in [old, target].into_iter().flatten() {
+                self.mark(id, DirtyFlags::PAINT_PROP)
+            }
+        }
+    }
+    /// Begin a pointer gesture. Its owner survives moves outside the client area.
+    pub fn press(&mut self, p: Point) -> Option<NodeId> {
+        let mut id = self.hit_test(p)?;
+        while self.node(id)?.kind == WidgetKind::Text && self.props(id)?.action.is_none() {
+            id = self.node(id)?.parent?;
+        }
+        if !self.set_focus(Some(id)) {
+            return None;
+        }
+        self.interaction.capture = Some(id);
+        Some(id)
+    }
+    fn delivery(&self, id: NodeId) -> Option<Delivery> {
+        let n = self.node(id)?;
+        let props = self.props(id)?;
+        (!props.disabled).then_some(Delivery {
+            target: id,
+            mount: n.mount,
+            action: props.action,
+        })
+    }
+    /// Complete a gesture and activate only inside the original owner.
+    pub fn release(&mut self, p: Point) -> Option<Delivery> {
+        self.begin();
+        let id = self.interaction.capture.take()?;
+        if !self.inside(id, p) {
+            return None;
+        }
+        self.delivery(id)
+    }
+    /// Route normalized primary-pointer events.
+    pub fn pointer(
+        &mut self,
+        event: &meneau_core::ui_events::pointer::PointerEvent,
+    ) -> Option<Delivery> {
+        use meneau_core::ui_events::pointer::PointerEvent::*;
+        if !event.is_primary_pointer() {
+            return None;
+        }
+        match event {
+            Move(e) => {
+                let p = e.current.logical_position();
+                self.hover(self.hit_test(Point::new(p.x as f32, p.y as f32)));
+            }
+            Down(e) => {
+                let p = e.state.logical_position();
+                self.press(Point::new(p.x as f32, p.y as f32));
+            }
+            Up(e) => {
+                let p = e.state.logical_position();
+                return self.release(Point::new(p.x as f32, p.y as f32));
+            }
+            Cancel(_) => {
+                self.interaction.capture = None;
+                self.hover(None)
+            }
+            Leave(_) => self.hover(None),
+            _ => {}
+        }
+        None
+    }
+    /// Route keyboard navigation and activation in current tree order.
+    pub fn key(&mut self, key: &meneau_core::InputKey, shift: bool) -> Option<Delivery> {
+        use meneau_core::InputKey;
+        match key {
+            InputKey::Tab => {
+                let mut order = vec![];
+                let mut stack = vec![self.root?];
+                while let Some(id) = stack.pop() {
+                    let n = self.node(id)?;
+                    if self.props(id)?.disabled {
+                        continue;
+                    }
+                    if matches!(
+                        n.kind,
+                        WidgetKind::Button | WidgetKind::Editor | WidgetKind::Viewport
+                    ) {
+                        order.push(id)
+                    }
+                    stack.extend(n.children.iter().rev().copied());
+                }
+                if shift {
+                    order.reverse()
+                }
+                let i = order
+                    .iter()
+                    .position(|&id| Some(id) == self.focus())
+                    .map_or(0, |i| i + 1);
+                self.set_focus(order.get(i).or(order.first()).copied());
+            }
+            InputKey::Escape => {
+                self.begin();
+                self.interaction.capture = None;
+                self.interaction.ime = None;
+            }
+            InputKey::Enter | InputKey::Space => {
+                self.begin();
+                let id = self.focus()?;
+                if self.node(id)?.kind == WidgetKind::Button {
+                    return self.delivery(id);
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+    /// Cancel platform-bound ownership on native focus loss.
+    pub fn blur(&mut self) {
+        self.interaction.capture = None;
+        self.hover(None);
+        self.set_focus(None);
+    }
+    /// Start an input composition only on the focused lifetime.
+    pub fn begin_ime(&mut self, m: MountId) -> bool {
+        if self.deliver(m).is_some_and(|id| Some(id) == self.focus()) {
+            self.interaction.ime = Some(m);
+            true
+        } else {
+            false
+        }
+    }
+    /// Consume an IME session at most once.
+    pub fn finish_ime(&mut self, m: MountId) -> bool {
+        self.begin();
+        if self.interaction.ime == Some(m) {
+            self.interaction.ime = None;
+            true
+        } else {
+            self.stats.rejected.push(m);
+            false
+        }
+    }
+    /// Coalesce repeated viewport requests into one paint slot.
+    pub fn mark_viewport_dirty(&mut self, id: NodeId) -> bool {
+        let Some(n) = self.node(id) else { return false };
+        if n.kind != WidgetKind::Viewport {
+            return false;
+        }
+        if !n.dirty.contains(DirtyFlags::VIEWPORT_FRAME) {
+            self.begin();
+            self.mark(id, DirtyFlags::VIEWPORT_FRAME)
+        }
+        true
+    }
+    pub(crate) fn accessible(&self, id: NodeId) -> (accesskit::NodeId, accesskit::Node) {
+        let n = self.node(id).expect("live node");
+        let p = self.props(id).expect("live properties");
+        let mut out = accesskit::Node::new(match n.kind {
+            WidgetKind::Button => Role::Button,
+            WidgetKind::Text => Role::Label,
+            WidgetKind::Editor => Role::MultilineTextInput,
+            WidgetKind::Scroll => Role::ScrollView,
+            _ => Role::GenericContainer,
+        });
+        let r = n.bounds.intersect(n.clip);
+        out.set_bounds(accesskit::Rect::new(
+            r.x as f64,
+            r.y as f64,
+            r.right() as f64,
+            r.bottom() as f64,
+        ));
+        out.set_children(
+            n.children
+                .iter()
+                .filter_map(|c| self.node(*c))
+                .map(|c| accesskit::NodeId::from(c.semantic.0.get()))
+                .collect::<Vec<_>>(),
+        );
+        if !p.text.is_empty() {
+            out.set_label(p.text.to_string())
+        }
+        if p.disabled {
+            out.set_disabled()
+        } else {
+            if matches!(
+                n.kind,
+                WidgetKind::Button | WidgetKind::Editor | WidgetKind::Viewport
+            ) {
+                out.add_action(Action::Focus);
+                out.add_action(Action::Blur)
+            }
+            if p.action.is_some() {
+                out.add_action(Action::Click)
+            }
+            if n.kind == WidgetKind::Editor {
+                for a in [
+                    Action::SetValue,
+                    Action::ReplaceSelectedText,
+                    Action::SetTextSelection,
+                ] {
+                    out.add_action(a)
+                }
+            }
+            if n.kind == WidgetKind::Scroll {
+                out.set_scroll_y(n.scroll);
+                for a in [
+                    Action::ScrollUp,
+                    Action::ScrollDown,
+                    Action::SetScrollOffset,
+                ] {
+                    out.add_action(a)
+                }
+            }
+        }
+        (accesskit::NodeId::from(n.semantic.0.get()), out)
+    }
+    /// Resolve stable targets and validate payloads before routing the original action.
+    /// Text positions remain run-relative character indices until the editor maps them.
+    pub fn accessibility_action(&mut self, r: &accesskit::ActionRequest) -> Option<Delivery> {
+        if r.target_tree != accesskit::TreeId::ROOT {
+            return None;
+        }
+        let id = self.resolve(SemanticId(NonZeroU64::new(r.target_node.0)?))?;
+        let delivery = self.delivery(id)?;
+        match (&r.action, &r.data) {
+            (Action::Focus, _) => {
+                self.set_focus(Some(id));
+            }
+            (Action::Blur, _) if self.focus() == Some(id) => {
+                self.set_focus(None);
+            }
+            (Action::SetScrollOffset, Some(ActionData::SetScrollOffset(p)))
+                if p.x.is_finite() && p.y.is_finite() =>
+            {
+                if !self.apply_scroll_delta(id, p.y - self.node(id)?.scroll) {
+                    return None;
+                }
+            }
+            (Action::SetTextSelection, Some(ActionData::SetTextSelection(_)))
+            | (Action::SetValue | Action::ReplaceSelectedText, Some(ActionData::Value(_)))
+                if self.node(id)?.kind == WidgetKind::Editor =>
+            {
+                self.begin();
+            }
+            (Action::SetValue, Some(ActionData::NumericValue(v))) if v.is_finite() => {
+                self.begin();
+            }
+            (
+                Action::Click
+                | Action::Increment
+                | Action::Decrement
+                | Action::ScrollUp
+                | Action::ScrollDown
+                | Action::ScrollLeft
+                | Action::ScrollRight,
+                _,
+            ) => {
+                self.begin();
+            }
+            _ => return None,
+        }
+        Some(delivery)
+    }
+}
+
+impl Kernel {
+    /// Read-only semantic serialization for snapshots. Traversal order replaces
+    /// process-specific identities so a new instance produces the same result.
+    pub fn semantic_snapshot(&self) -> String {
+        use std::fmt::Write;
+        let mut out = String::new();
+        let mut stack = Vec::new();
+        if let Some(root) = self.root() {
+            stack.push((root, 0))
+        }
+        while let Some((id, depth)) = stack.pop() {
+            let (_, node) = self.accessible(id);
+            let _ = writeln!(
+                out,
+                "{depth} {:?} {:?} {:?} {:?} focus={} disabled={} scroll={:?}",
+                node.role(),
+                node.label(),
+                node.value(),
+                node.bounds(),
+                self.focus() == Some(id),
+                node.is_disabled(),
+                node.scroll_y()
+            );
+            if let Some(n) = self.node(id) {
+                stack.extend(n.children.iter().rev().map(|&child| (child, depth + 1)));
+            }
+        }
+        out
+    }
+}

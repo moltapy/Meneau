@@ -1,0 +1,195 @@
+use meneau_core::identity::PaneId;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
+
+/// Stable tab identity.
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TabId(pub u64);
+/// Direction of a split.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Axis {
+    /// Left to right.
+    Horizontal,
+    /// Top to bottom.
+    Vertical,
+}
+/// Serializable workspace node, independent of a widget lifetime.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum PaneNode {
+    /// Ordered child panes and normalized positive ratios.
+    Split(Axis, Vec<PaneId>, Vec<f32>),
+    /// Tab order and the active tab.
+    Tabs(Vec<TabId>, TabId),
+}
+/// A validated operation on application-owned data.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum DockOp {
+    /// Change the ratios of an existing split.
+    ResizeSplit(PaneId, Vec<f32>),
+    /// Select a tab in its owning pane.
+    ActivateTab(PaneId, TabId),
+    /// Create a sibling and split parent with fresh identifiers.
+    SplitPane(PaneId, Axis, PaneId, PaneId, TabId),
+    /// Remove a tab and collapse empty branches.
+    CloseTab(PaneId, TabId),
+    /// Move to the end of another group.
+    MoveTab(PaneId, TabId, PaneId),
+}
+/// Invalid operation, malformed persisted data or stale target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InvalidDock;
+/// Application data. Validate after deserializing untrusted input.
+#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PaneGraph {
+    /// Root of the current window.
+    pub root: Option<PaneId>,
+    /// Authoritative tree records.
+    pub panes: BTreeMap<PaneId, PaneNode>,
+}
+impl PaneGraph {
+    /// A single tab group.
+    pub fn single(pane: PaneId, tab: TabId) -> Self {
+        Self {
+            root: Some(pane),
+            panes: BTreeMap::from([(pane, PaneNode::Tabs(vec![tab], tab))]),
+        }
+    }
+    /// Reject cycles, orphans, duplicate tabs and non-normalized ratios.
+    pub fn validate(&self) -> Result<(), InvalidDock> {
+        let mut seen = HashSet::new();
+        let mut tabs = HashSet::new();
+        let mut stack: Vec<_> = self.root.into_iter().collect();
+        while let Some(p) = stack.pop() {
+            if !seen.insert(p) {
+                return Err(InvalidDock);
+            }
+            match self.panes.get(&p).ok_or(InvalidDock)? {
+                PaneNode::Tabs(items, active) => {
+                    if !items.contains(active) || items.iter().any(|t| !tabs.insert(*t)) {
+                        return Err(InvalidDock);
+                    }
+                }
+                PaneNode::Split(_, children, ratios) => {
+                    if children.len() < 2
+                        || children.len() != ratios.len()
+                        || ratios.iter().any(|r| !r.is_finite() || *r <= 0.)
+                        || (ratios.iter().sum::<f32>() - 1.).abs() > 0.00001
+                    {
+                        return Err(InvalidDock);
+                    }
+                    stack.extend(children);
+                }
+            }
+        }
+        if seen.len() != self.panes.len() {
+            return Err(InvalidDock);
+        }
+        Ok(())
+    }
+    fn replace(&mut self, old: PaneId, new: PaneId) {
+        if self.root == Some(old) {
+            self.root = Some(new);
+            return;
+        }
+        for n in self.panes.values_mut() {
+            if let PaneNode::Split(_, children, _) = n
+                && let Some(c) = children.iter_mut().find(|c| **c == old)
+            {
+                *c = new;
+                return;
+            }
+        }
+    }
+    fn close(&mut self, p: PaneId, t: TabId) -> Result<(), InvalidDock> {
+        let Some(PaneNode::Tabs(tabs, active)) = self.panes.get_mut(&p) else {
+            return Err(InvalidDock);
+        };
+        let i = tabs.iter().position(|v| *v == t).ok_or(InvalidDock)?;
+        tabs.remove(i);
+        if !tabs.is_empty() {
+            if *active == t {
+                *active = tabs[i.min(tabs.len() - 1)]
+            }
+            return Ok(());
+        }
+        self.panes.remove(&p);
+        if self.root == Some(p) {
+            self.root = None;
+            return Ok(());
+        }
+        let mut collapse = None;
+        for (&parent, n) in &mut self.panes {
+            if let PaneNode::Split(_, children, ratios) = n
+                && let Some(i) = children.iter().position(|v| *v == p)
+            {
+                children.remove(i);
+                ratios.remove(i);
+                if children.len() == 1 {
+                    collapse = Some((parent, children[0]))
+                } else {
+                    let total = ratios.iter().sum::<f32>();
+                    for r in ratios {
+                        *r /= total
+                    }
+                }
+                break;
+            }
+        }
+        if let Some((parent, child)) = collapse {
+            self.panes.remove(&parent);
+            self.replace(parent, child)
+        }
+        Ok(())
+    }
+    /// Commit all changes or leave the graph untouched. Returns the undo image.
+    pub fn apply(&mut self, op: DockOp) -> Result<Self, InvalidDock> {
+        self.validate()?;
+        let mut next = self.clone();
+        match op {
+            DockOp::ActivateTab(p, t) => {
+                let Some(PaneNode::Tabs(_, a)) = next.panes.get_mut(&p) else {
+                    return Err(InvalidDock);
+                };
+                *a = t
+            }
+            DockOp::ResizeSplit(p, v) => {
+                let Some(PaneNode::Split(_, _, r)) = next.panes.get_mut(&p) else {
+                    return Err(InvalidDock);
+                };
+                *r = v
+            }
+            DockOp::SplitPane(p, axis, parent, sibling, tab) => {
+                if parent == sibling
+                    || next.panes.contains_key(&parent)
+                    || next.panes.contains_key(&sibling)
+                    || !next.panes.contains_key(&p)
+                {
+                    return Err(InvalidDock);
+                }
+                next.replace(p, parent);
+                next.panes.insert(
+                    parent,
+                    PaneNode::Split(axis, vec![p, sibling], vec![0.5; 2]),
+                );
+                next.panes.insert(sibling, PaneNode::Tabs(vec![tab], tab));
+            }
+            DockOp::CloseTab(p, t) => next.close(p, t)?,
+            DockOp::MoveTab(p, t, to) => {
+                if p == to {
+                    return Err(InvalidDock);
+                }
+                next.close(p, t)?;
+                let Some(PaneNode::Tabs(tabs, active)) = next.panes.get_mut(&to) else {
+                    return Err(InvalidDock);
+                };
+                tabs.push(t);
+                *active = t;
+            }
+        }
+        next.validate()?;
+        Ok(std::mem::replace(self, next))
+    }
+}

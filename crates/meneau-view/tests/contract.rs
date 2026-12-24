@@ -1,0 +1,95 @@
+use kernel::{DataVersion, Kernel, PaneId, Point, RegionId, Size, WindowKey};
+use meneau_view::*;
+#[test]
+fn dock_undo_and_collapse() {
+    let (a, b, split) = (PaneId(1), PaneId(2), PaneId(3));
+    let mut g = PaneGraph::single(a, TabId(10));
+    let before = g
+        .apply(DockOp::SplitPane(a, Axis::Horizontal, split, b, TabId(20)))
+        .unwrap();
+    let bytes = serde_json::to_vec(&g).unwrap();
+    assert_eq!(serde_json::from_slice::<PaneGraph>(&bytes).unwrap(), g);
+    let original = g.clone();
+    for bad in [
+        DockOp::ActivateTab(a, TabId(55)),
+        DockOp::ResizeSplit(split, vec![f32::NAN, 0.]),
+        DockOp::MoveTab(a, TabId(10), PaneId(99)),
+    ] {
+        assert!(g.apply(bad).is_err());
+        assert_eq!(original, g);
+    }
+    g.apply(DockOp::CloseTab(b, TabId(20))).unwrap();
+    assert_eq!(g, before);
+}
+struct Counter;
+impl AppProjection for Counter {
+    type State = u64;
+    type Action = u64;
+    fn view(&self, state: &u64, ui: &mut ViewBuilder<'_, u64>) -> Node {
+        ui.button(1, &state.to_string(), 3)
+    }
+    fn apply(&mut self, state: &mut u64, action: u64, commands: &mut CommandQueue<u64>) {
+        *state += action;
+        commands.push_back(Command::Clipboard(state.to_string()));
+    }
+}
+#[test]
+fn explicit_action_and_projection() {
+    assert_eq!(std::mem::size_of::<Node>(), 4);
+    let mut k = Kernel::new(WindowKey(1), Size::new(200., 50.));
+    let mut r = Region::new(RegionId(9), None);
+    let mut app = Counter;
+    let mut value = 7;
+    let root = r.refresh(&mut k, &app, &value).unwrap();
+    let f = k.prepare_frame().unwrap();
+    k.acknowledge_frame(f.token);
+    let pt = Point::new(1., 1.);
+    assert_eq!(k.press(pt), Some(root));
+    let event = k.release(pt).unwrap();
+    let mut queue = CommandQueue::new();
+    assert!(r.dispatch(&k, &event, &mut app, &mut value, &mut queue));
+    assert_eq!(value, 10);
+    assert!(matches!(queue.pop_front(),Some(Command::Clipboard(s)) if s=="10"));
+    r.refresh(&mut k, &app, &value).unwrap();
+    assert_eq!(k.props(root).unwrap().text.as_ref(), "10");
+    r.project(&mut k, Some(DataVersion(2)), |ui| app.view(&value, ui))
+        .unwrap();
+    r.project(&mut k, Some(DataVersion(2)), |_| unreachable!())
+        .unwrap();
+    let f = k.prepare_frame().unwrap();
+    assert!(!f.trace.diagnostics.regions.last().unwrap().projected);
+}
+
+#[test]
+fn dialog_reply_is_single_use_and_mount_bound() {
+    use kernel::core::{
+        DesktopDialogRequest, DesktopDialogResponse, DialogOutcome, DialogRequestId,
+        FileDialogRequest,
+    };
+    let mut k = Kernel::new(WindowKey(1), Size::new(40., 40.));
+    let mut r = Region::new(RegionId(1), None);
+    let id = r.refresh(&mut k, &Counter, &0).unwrap();
+    let mount = k.node(id).unwrap().mount;
+    let mut dialogs = Dialogs::default();
+    let cmd = |n| {
+        Command::Dialog(
+            WindowKey(1),
+            mount,
+            DialogRequestId::from_raw(n),
+            DesktopDialogRequest::PickFile(FileDialogRequest::new()),
+            Box::new(|_| 7u64),
+        )
+    };
+    let cancel = || DesktopDialogResponse::Path(Ok(DialogOutcome::Cancelled));
+    let (_, first, _) = dialogs.start(&k, cmd(1)).ok().unwrap();
+    assert!(dialogs.start(&k, cmd(1)).is_err());
+    assert_eq!(dialogs.complete(&mut k, mount, first, cancel()), Some(7));
+    assert_eq!(dialogs.complete(&mut k, mount, first, cancel()), None);
+    let (_, second, _) = dialogs.start(&k, cmd(2)).ok().unwrap();
+    r.project(&mut k, None, |ui| ui.label("new")).unwrap();
+    assert_eq!(dialogs.complete(&mut k, mount, second, cancel()), None);
+    assert_eq!(
+        k.prepare_frame().unwrap().trace.diagnostics.rejected,
+        [mount]
+    );
+}
