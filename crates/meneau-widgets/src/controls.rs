@@ -296,6 +296,21 @@ pub trait WidgetExt<'v, A: 'v> {
     fn menu_item(&self, label: &str) -> Button<'_, 'v, A> {
         self.button(label).ghost().role(Role::MenuItem).full_width()
     }
+    /// Center a popup in a full-size overlay without affecting sibling layout.
+    /// Supply a dialog child to constrain interaction while this layer is visible.
+    fn backdrop(&self, popup: Node) -> Stack<'_, 'v, A> {
+        let mut layer = self
+            .row([popup])
+            .full_width()
+            .full_height()
+            .align_center()
+            .justify_center()
+            .background(Color::rgba(7, 21, 38, 120));
+        layer.d.style.position = taffy::Position::Absolute;
+        layer.d.style.inset.left = taffy::LengthPercentageAuto::length(0.);
+        layer.d.style.inset.top = taffy::LengthPercentageAuto::length(0.);
+        layer
+    }
     /// A surface for a controlled popup, positioned by its parent.
     fn popover(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
         let s = self.column(children);

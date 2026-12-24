@@ -73,6 +73,10 @@ name = "route_e"
 required-features = ["software"]
 
 [[example]]
+name = "gallery"
+required-features = ["window", "software", "ui-testing"]
+
+[[example]]
 name = "controls"
 required-features = ["window", "software"]
 
