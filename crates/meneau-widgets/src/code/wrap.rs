@@ -134,6 +134,17 @@ impl<'a, F: Fn(&str) -> f32> Flow<'a, F> {
                 high = mid;
             }
         }
+        // Avoid splitting a word if a useful whitespace break is nearby.
+        // Fall back to a grapheme break for identifiers, CJK and narrow views.
+        if low > 0
+            && slice[..low].ends_with(|c: char| c.is_ascii_alphanumeric())
+            && slice[low..].starts_with(|c: char| c.is_ascii_alphanumeric())
+            && let Some(i) = slice[..low].rfind([' ', '\t'])
+            && i + 1 >= low - low / 3
+            && is_boundary(slice, RawByteOffset(i + 1))
+        {
+            return p.byte + i + 1;
+        }
         p.byte + if low == 0 { high } else { low }
     }
     fn next(&self, p: Pos, end: usize) -> Option<Pos> {
@@ -501,6 +512,19 @@ mod tests {
         assert_eq!(
             layout.rows[0].highlighted(&b, &wrong, Color::BLACK),
             vec![("// a", Color::BLACK)]
+        );
+    }
+    #[test]
+    fn prefer_a_word_break_but_keep_the_whitespace_selectable() {
+        let b = TextBuffer::new(DocumentId(11), "hello world".into());
+        let area = CodeArea::new(Rect::new(0., 0., 66., 40.), 20.);
+        let v = WrappedViewport::default();
+        let l = v.layout(&b, area, width);
+        assert_eq!(l.rows[0].text, "hello ");
+        assert_eq!(l.rows[1].text, "world");
+        assert_eq!(
+            v.hit(&b, area, Point::new(0., 21.), width, hit),
+            Some(RawByteOffset(6))
         );
     }
     #[test]
