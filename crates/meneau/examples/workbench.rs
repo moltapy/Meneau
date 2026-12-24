@@ -337,6 +337,9 @@ struct Workbench {
     tray: Option<SystemTray>,
     commands: Vec<WindowCommand>,
     smoke: bool,
+    tray_smoke: bool,
+    probe: Option<EventLoopProxy<Wake>>,
+    reopened: bool,
     seen: BTreeSet<WindowKey>,
 }
 impl Workbench {
@@ -391,6 +394,15 @@ impl DesktopProgram for Workbench {
         }
         if let WindowEvent::Destroyed(key) = &e {
             self.views.remove(key);
+            if self.tray_smoke
+                && self.model.shown.is_empty()
+                && self.tray.is_some()
+                && let Some(proxy) = &self.probe
+            {
+                println!("Tray live with zero windows");
+                self.reopened = true;
+                let _ = proxy.send_event(Wake::Tray(TrayEvent::Activate));
+            }
         }
         if self.model.observe(e) {
             self.commands.push(WindowCommand(
@@ -454,6 +466,11 @@ impl DesktopProgram for Workbench {
                 .logical_key
             {
                 Key::Character(c) if self.ctrl && c.eq_ignore_ascii_case("p") => self.activate(10),
+                Key::Named(NamedKey::Enter | NamedKey::Space) => {
+                    if let Some(action) = delivery.and_then(|d| d.action) {
+                        self.activate(action)
+                    }
+                }
                 Key::Named(NamedKey::F4) => self.activate(11),
                 Key::Named(NamedKey::Escape) => {
                     self.palette = false;
@@ -503,6 +520,9 @@ impl DesktopProgram for Workbench {
             self.model.detach();
             return;
         }
+        if self.tray_smoke {
+            self.probe = Some(proxy.clone());
+        }
         let cfg = TrayConfig::new("Meneau Workbench", [45, 164, 158, 255].repeat(256), 16, 16)
             .with_menu(vec![
                 TrayMenuEntry::Item {
@@ -520,7 +540,12 @@ impl DesktopProgram for Workbench {
             let _ = proxy.send_event(Wake::Tray(e));
         }) {
             Ok(tray) => self.tray = Some(tray),
-            Err(error) => self.model.error = Some(error.to_string()),
+            Err(error) => {
+                if self.tray_smoke {
+                    eprintln!("Tray unavailable: {error}")
+                }
+                self.model.error = Some(error.to_string())
+            }
         }
     }
     fn keep_alive(&self) -> bool {
@@ -528,6 +553,9 @@ impl DesktopProgram for Workbench {
     }
     fn wake(&mut self, w: Wake) -> bool {
         match w {
+            Wake::User(1) if self.tray_smoke => {
+                self.model.shown.clear();
+            }
             Wake::Tray(TrayEvent::MenuItem(2)) => return true,
             Wake::Tray(TrayEvent::Activate | TrayEvent::MenuItem(1)) => {
                 self.model.shown.insert(MAIN);
@@ -542,6 +570,21 @@ impl DesktopProgram for Workbench {
                 "Presented {:?}, {} nodes",
                 t.window, t.diagnostics.nodes_reconciled
             );
+        }
+        if self.tray_smoke {
+            if self.reopened {
+                println!("Reopened main window after tray activation");
+                return true;
+            }
+            if self.tray.is_none() {
+                return true;
+            }
+            if self.seen.insert(t.window)
+                && let Some(proxy) = &self.probe
+            {
+                let _ = proxy.send_event(Wake::User(1));
+            }
+            return false;
         }
         self.seen.insert(t.window);
         self.smoke && self.seen.len() == 2
@@ -563,6 +606,9 @@ fn main() -> Result<(), String> {
         tray: None,
         commands: vec![],
         smoke,
+        tray_smoke: std::env::args().any(|s| s == "--tray-smoke"),
+        probe: None,
+        reopened: false,
         seen: BTreeSet::new(),
     };
     let policy = if !smoke && SystemTray::is_supported() {

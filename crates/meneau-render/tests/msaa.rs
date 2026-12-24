@@ -41,9 +41,12 @@ impl GlyphRasterizer for UnusedRasterizer {
 }
 
 fn device_and_queue() -> (wgpu::Device, wgpu::Queue) {
-    let gpu = meneau_render::GpuRenderer::new(wgpu::TextureFormat::Rgba8Unorm, 1, 1)
-        .expect("a GPU adapter is available");
-    (gpu.device().clone(), gpu.queue().clone())
+    static DEVICE: LazyLock<(wgpu::Device, wgpu::Queue)> = LazyLock::new(|| {
+        let gpu = meneau_render::GpuRenderer::new(wgpu::TextureFormat::Rgba8Unorm, 1, 1)
+            .expect("a GPU adapter is available");
+        (gpu.device().clone(), gpu.queue().clone())
+    });
+    DEVICE.clone()
 }
 
 fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> [u8; 4] {
@@ -242,8 +245,10 @@ fn a_multisampled_frame_antialiases_the_edges() {
     });
 
     let mut rasterizer = UnusedRasterizer;
-    let mut plain = Renderer::new_with_samples(16, 16, 1).unwrap();
-    let mut sampled = Renderer::new_with_samples(16, 16, 4).unwrap();
+    let (device, queue) = device_and_queue();
+    let mut plain =
+        Renderer::new_with_device_and_samples(device.clone(), queue.clone(), 16, 16, 1).unwrap();
+    let mut sampled = Renderer::new_with_device_and_samples(device, queue, 16, 16, 4).unwrap();
     let plain_image = plain.render(&scene, &mut rasterizer).unwrap();
     let sampled_image = sampled.render(&scene, &mut rasterizer).unwrap();
 

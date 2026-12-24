@@ -43,6 +43,8 @@ pub struct Props {
     pub run: Option<Arc<TextRunMetrics>>,
     /// Window-local GPU viewport and its device generation.
     pub viewport: Option<(u64, u64)>,
+    /// Optional local selection rectangle painted behind the text run.
+    pub highlight: Option<(Rect, Color)>,
     /// Base fill.
     pub fill: Color,
     /// Pointer-over fill.
@@ -64,6 +66,7 @@ impl Default for Props {
             text: "".into(),
             run: None,
             viewport: None,
+            highlight: None,
             fill: Color::TRANSPARENT,
             hover: None,
             ink: Color::BLACK,

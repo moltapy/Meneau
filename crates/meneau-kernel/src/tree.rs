@@ -650,6 +650,17 @@ impl Kernel {
                     generation,
                 });
             }
+            if let Some((r, color)) = self.props[id.1].highlight {
+                let rect = Rect::new(n.bounds.x + r.x, n.bounds.y + r.y, r.width, r.height)
+                    .intersect(n.bounds);
+                if !rect.is_empty() {
+                    scene.push(SceneCommand::FillRect {
+                        rect,
+                        color,
+                        radius: [0.; 2],
+                    })
+                }
+            }
             if let Some(text) = &p.text {
                 scene.push_text(text.clone());
             }

@@ -3,7 +3,7 @@
 mod document;
 use document::Document;
 use meneau::{
-    desktop::{self, DesktopProgram},
+    desktop::{self, DesktopProgram, Wake},
     editor::*,
     kernel::*,
     text::{Affinity, CosmicTextEngine, TextStyle, WrapEngine, grapheme_indices},
@@ -57,6 +57,7 @@ struct View {
     pointer: Point,
     runs: Vec<Run>,
     dirty: bool,
+    blink: bool,
     revision: Option<Revision>,
     reads: usize,
 }
@@ -76,6 +77,7 @@ impl View {
             pointer: Point::new(0., 0.),
             runs: vec![],
             dirty: true,
+            blink: false,
             revision: None,
             reads: 0,
         }
@@ -235,6 +237,26 @@ impl Editor {
     }
 }
 impl DesktopProgram for Editor {
+    fn start(&mut self, proxy: meneau::window::winit::event_loop::EventLoopProxy<Wake>) {
+        if !self.smoke {
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(std::time::Duration::from_millis(530));
+                    if proxy.send_event(Wake::User(1)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    }
+    fn wake(&mut self, event: Wake) -> bool {
+        if matches!(event, Wake::User(1)) {
+            for v in self.views.values_mut() {
+                v.blink = true
+            }
+        }
+        false
+    }
     fn windows(&self) -> WindowSet {
         self.views
             .keys()
@@ -266,7 +288,14 @@ impl DesktopProgram for Editor {
         let key = k.window();
         let rect = k.viewport();
         let v = self.views.get_mut(&key).ok_or(ProjectionError::Unmounted)?;
+        let blink = std::mem::take(&mut v.blink);
         if !v.dirty {
+            if blink
+                && v.ime.is_none()
+                && let Some(id) = k.focus()
+            {
+                k.tick_caret_blink(id);
+            }
             return Ok(());
         }
         if let Some(m) = v.reset.take() {
@@ -285,6 +314,21 @@ impl DesktopProgram for Editor {
                         d.style.size.height = taffy::Dimension::length(HEIGHT);
                         d.style.flex_shrink = 0.;
                         d.props.ink = INK;
+                        let range = v.selection.range();
+                        let start = range.start.max(r.start);
+                        let end = range.end.min(RawByteOffset(r.start.0 + r.text.len()));
+                        if start < end && v.ime.is_none() {
+                            let map = r.map();
+                            if let (Ok(a), Ok(b)) =
+                                (map.raw_to_grapheme(start), map.raw_to_grapheme(end))
+                            {
+                                let (x, y) = (r.x(a.0), r.x(b.0));
+                                d.props.highlight = Some((
+                                    Rect::new(x.min(y), 0., (x - y).abs(), HEIGHT),
+                                    Color::rgb(43, 93, 135),
+                                ));
+                            }
+                        }
                         if r.metrics.lengths.len() == r.metrics.widths.len() {
                             d.props.run = Some(r.metrics.clone())
                         }
@@ -445,11 +489,26 @@ impl DesktopProgram for Editor {
                 v.dirty = true;
                 return;
             }
+            Native::KeyboardInput { event, .. }
+                if event.state.is_pressed()
+                    && event.logical_key == Key::Named(NamedKey::Escape) =>
+            {
+                if v.ime.take().is_some() {
+                    v.cancelled = true;
+                    v.dirty = true;
+                }
+                return;
+            }
             Native::Ime(Ime::Preedit(t, cursor)) => {
-                if k.begin_ime(mount) {
-                    if !t.is_empty() {
-                        v.cancelled = false;
+                if t.is_empty() {
+                    if v.ime.take().is_some() {
+                        k.finish_ime(mount);
+                        v.dirty = true
                     }
+                    return;
+                }
+                if k.begin_ime(mount) {
+                    v.cancelled = false;
                     v.ime = Some(ImeCompositionSession {
                         document: self.doc.document_id(),
                         mount,
@@ -482,6 +541,8 @@ impl DesktopProgram for Editor {
             Native::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed && v.ime.is_none() =>
             {
+                use meneau::core::Clipboard;
+                use meneau::window::SystemClipboard;
                 match &event.logical_key {
                     Key::Named(NamedKey::F2) => {
                         v.wrap = !v.wrap;
@@ -490,15 +551,69 @@ impl DesktopProgram for Editor {
                     }
                     Key::Character(key) if v.mods.control_key() => {
                         match key.to_lowercase().as_str() {
+                            "a" => {
+                                v.selection = RawSelection {
+                                    anchor: RawByteOffset(0),
+                                    focus: self.doc.byte_len(),
+                                };
+                                v.dirty = true;
+                                return;
+                            }
+                            "c" | "x" => {
+                                if range.is_empty()
+                                    || SystemClipboard::new()
+                                        .write_text_result(
+                                            &self.doc.text[range.start.0..range.end.0],
+                                        )
+                                        .is_err()
+                                    || key.eq_ignore_ascii_case("c")
+                                {
+                                    return;
+                                }
+                                EditIntent::ReplaceRange(range, String::new())
+                            }
+                            "v" => {
+                                let Ok(Some(text)) = SystemClipboard::new().read_text_result()
+                                else {
+                                    return;
+                                };
+                                EditIntent::ReplaceRange(range, text)
+                            }
                             "z" => EditIntent::Undo,
                             "y" => EditIntent::Redo,
                             _ => return,
                         }
                     }
                     Key::Named(
-                        NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::Home | NamedKey::End,
+                        NamedKey::ArrowLeft
+                        | NamedKey::ArrowRight
+                        | NamedKey::Home
+                        | NamedKey::End
+                        | NamedKey::ArrowUp
+                        | NamedKey::ArrowDown,
                     ) => {
                         let next = match event.logical_key {
+                            Key::Named(NamedKey::ArrowUp | NamedKey::ArrowDown) => {
+                                let line = self
+                                    .doc
+                                    .offset_to_line(v.selection.focus)
+                                    .unwrap_or_default();
+                                let down = event.logical_key == Key::Named(NamedKey::ArrowDown);
+                                let next = line
+                                    .saturating_add_signed(if down { 1 } else { -1 })
+                                    .min(self.doc.line_count() - 1);
+                                let column = v.selection.focus.0
+                                    - self.doc.line_start(line).unwrap_or_default().0;
+                                let end = self
+                                    .doc
+                                    .line_start(next + 1)
+                                    .and_then(|at| step(&self.doc.text, at, false).ok())
+                                    .unwrap_or(self.doc.byte_len());
+                                self.doc.snap_forward(RawByteOffset(
+                                    (self.doc.line_start(next).unwrap_or_default().0 + column)
+                                        .min(end.0),
+                                ))
+                            }
                             Key::Named(NamedKey::Home) => RawByteOffset(0),
                             Key::Named(NamedKey::End) => self.doc.byte_len(),
                             _ => step(

@@ -126,6 +126,7 @@ struct Surface {
     renderer: Option<(u32, u32, CpuRenderer)>,
     project: bool,
     animate: bool,
+    shift: bool,
 }
 impl Surface {
     fn create(
@@ -164,6 +165,7 @@ impl Surface {
             renderer: None,
             project: true,
             animate: false,
+            shift: false,
         })
     }
     fn present(
@@ -221,17 +223,32 @@ impl Surface {
             let image = if let Some(custom) = app.render(&self.kernel, (w, h), scale) {
                 custom?
             } else {
-                if self
-                    .renderer
-                    .as_ref()
-                    .is_none_or(|(x, y, _)| (*x, *y) != (w, h))
-                {
-                    self.renderer = Some((w, h, CpuRenderer::new(w, h).map_err(|e| e.to_string())?))
+                let scene = self.kernel.scene().into_scaled(scale);
+                let vello =
+                    u16::try_from(w)
+                        .ok()
+                        .zip(u16::try_from(h).ok())
+                        .map(|(width, height)| {
+                            crate::render::retained_image(&scene, width, height, fonts)
+                        });
+                match vello {
+                    Some(Ok(image)) => image,
+                    Some(Err(crate::render::ReferenceError::Scene)) => {
+                        return Err("malformed scene".into());
+                    }
+                    _ => {
+                        if self
+                            .renderer
+                            .as_ref()
+                            .is_none_or(|(x, y, _)| (*x, *y) != (w, h))
+                        {
+                            self.renderer =
+                                Some((w, h, CpuRenderer::new(w, h).map_err(|e| e.to_string())?))
+                        }
+                        let renderer = &mut self.renderer.as_mut().ok_or("no CPU renderer")?.2;
+                        renderer.render(&scene, fonts).map_err(|e| e.to_string())?
+                    }
                 }
-                let renderer = &mut self.renderer.as_mut().ok_or("no CPU renderer")?.2;
-                renderer
-                    .render(&self.kernel.scene().into_scaled(scale), fonts)
-                    .map_err(|e| e.to_string())?
             };
             if (image.width(), image.height()) != (w, h) {
                 return Err("surface size mismatch".to_owned());
@@ -442,10 +459,29 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             return;
         };
         s.adapter.process_event(&s.window, &event);
-        let delivery = s
+        let mut delivery = s
             .pointer
             .convert(&event, s.window.scale_factor())
             .and_then(|e| s.kernel.pointer(&e));
+        if let Native::ModifiersChanged(m) = &event {
+            s.shift = m.state().shift_key();
+        }
+        if let Native::KeyboardInput { event: key, .. } = &event
+            && key.state.is_pressed()
+        {
+            use crate::core::InputKey;
+            use window::winit::keyboard::{Key, NamedKey};
+            let mapped = match key.logical_key {
+                Key::Named(NamedKey::Tab) => Some(InputKey::Tab),
+                Key::Named(NamedKey::Enter) => Some(InputKey::Enter),
+                Key::Named(NamedKey::Space) => Some(InputKey::Space),
+                Key::Named(NamedKey::Escape) => Some(InputKey::Escape),
+                _ => None,
+            };
+            if let Some(input) = mapped {
+                delivery = s.kernel.key(&input, s.shift);
+            }
+        }
         match &event {
             Native::RedrawRequested if s.animate => return,
             Native::RedrawRequested => {

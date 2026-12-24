@@ -39,11 +39,101 @@ pub fn reference_image(
     height: u16,
     font: &'static [u8],
 ) -> Result<Image, ReferenceError> {
+    let face = ttf_parser::Face::parse(font, 0).map_err(|_| ReferenceError::Font)?;
+    let data = FontData::new(Blob::new(Arc::new(font)), 0);
+    raster(scene, width, height, |ctx, resources, run| {
+        let size = run.font_size;
+        let scale = size / face.units_per_em() as f32;
+        let mut x = run.bounds.x;
+        let y = run.bounds.y + face.ascender() as f32 * scale;
+        let glyphs = run.text.chars().map(|c| {
+            let id = face.glyph_index(c).unwrap_or(ttf_parser::GlyphId(0));
+            let glyph = Glyph {
+                id: id.0 as u32,
+                x,
+                y,
+            };
+            x += face.glyph_hor_advance(id).unwrap_or_default() as f32 * scale;
+            glyph
+        });
+        ctx.set_paint(rgba(run.color));
+        ctx.glyph_run(resources, &data)
+            .font_size(size)
+            .fill_glyphs(glyphs.collect::<Vec<_>>().into_iter())
+            .map_err(|_| ReferenceError::Font)?;
+
+        Ok(())
+    })
+}
+/// Rasterize the retained desktop primitives with system shaping and fallback faces.
+/// Unsupported rich runs return an explicit error for the compatibility renderer.
+pub fn retained_image(
+    scene: &Scene,
+    width: u16,
+    height: u16,
+    engine: &mut meneau_text::CosmicTextEngine,
+) -> Result<Image, ReferenceError> {
+    let mut faces = std::collections::HashMap::new();
+    raster(scene, width, height, |ctx, resources, run| {
+        if run.wrap
+            || run.rotation != meneau_core::QuarterTurn::None
+            || run.underline
+            || run.strikethrough
+            || run.decoration != Default::default()
+            || !run.spans.is_empty()
+            || run.text.contains(['\n', '\r'])
+        {
+            return Err(ReferenceError::Unsupported);
+        }
+        let style = crate::scene_text_style(run);
+        let line = engine
+            .shape_line_shared(&run.text, &style)
+            .map_err(|_| ReferenceError::Font)?;
+        let y =
+            (run.bounds.y + ((run.bounds.height - line.line_height) * 0.5).max(0.) + line.ascent)
+                .round();
+        let x = if run.direction.is_rtl() {
+            (run.bounds.right() - line.width).max(run.bounds.x)
+        } else {
+            run.bounds.x
+        };
+        ctx.set_paint(rgba(run.color));
+        for group in line
+            .glyphs
+            .chunk_by(|a, b| a.font == b.font && a.font_size == b.font_size)
+        {
+            let first = &group[0];
+            let data = faces
+                .entry((first.font, style.weight))
+                .or_insert_with(|| engine.font_data(first.font, style.weight))
+                .as_ref()
+                .ok_or(ReferenceError::Font)?;
+            let glyphs = group.iter().map(|g| Glyph {
+                id: g.glyph_id.into(),
+                x: x + g.x,
+                y: y + g.y,
+            });
+            ctx.glyph_run(resources, data)
+                .font_size(first.font_size)
+                .fill_glyphs(glyphs)
+                .map_err(|_| ReferenceError::Font)?;
+        }
+        Ok(())
+    })
+}
+fn raster(
+    scene: &Scene,
+    width: u16,
+    height: u16,
+    mut draw: impl FnMut(
+        &mut RenderContext,
+        &mut Resources,
+        &meneau_core::SceneTextRun,
+    ) -> Result<(), ReferenceError>,
+) -> Result<Image, ReferenceError> {
     if width == 0 || height == 0 || u32::from(width) * u32::from(height) > 16_777_216 {
         return Err(ReferenceError::Surface);
     }
-    let face = ttf_parser::Face::parse(font, 0).map_err(|_| ReferenceError::Font)?;
-    let data = FontData::new(Blob::new(Arc::new(font)), 0);
     let mut resources = Resources::new();
     let mut ctx = RenderContext::new_with(
         width,
@@ -149,25 +239,7 @@ pub fn reference_image(
             }
             Cmd::Text { text } => {
                 let run = scene.text(text).ok_or(ReferenceError::Scene)?;
-                let size = run.font_size;
-                let scale = size / face.units_per_em() as f32;
-                let mut x = run.bounds.x;
-                let y = run.bounds.y + face.ascender() as f32 * scale;
-                let glyphs = run.text.chars().map(|c| {
-                    let id = face.glyph_index(c).unwrap_or(ttf_parser::GlyphId(0));
-                    let glyph = Glyph {
-                        id: id.0 as u32,
-                        x,
-                        y,
-                    };
-                    x += face.glyph_hor_advance(id).unwrap_or_default() as f32 * scale;
-                    glyph
-                });
-                ctx.set_paint(rgba(run.color));
-                ctx.glyph_run(&mut resources, &data)
-                    .font_size(size)
-                    .fill_glyphs(glyphs.collect::<Vec<_>>().into_iter())
-                    .map_err(|_| ReferenceError::Font)?;
+                draw(&mut ctx, &mut resources, run)?;
             }
             _ => return Err(ReferenceError::Unsupported),
         }

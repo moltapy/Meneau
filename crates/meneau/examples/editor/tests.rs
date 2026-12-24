@@ -95,6 +95,11 @@ fn concurrent_preedit_conflict_rejects_late_commit() {
     app.input(&mut k, &Native::Ime(Ime::Commit("中".into())), None);
     assert_eq!(app.doc.text, "B");
     app.input(&mut k, &Native::Ime(Ime::Preedit("wen".into(), None)), None);
+    app.input(
+        &mut k,
+        &Native::Ime(Ime::Preedit(String::new(), None)),
+        None,
+    );
     app.input(&mut k, &Native::Ime(Ime::Commit("文".into())), None);
     assert_eq!(app.doc.text, "B文");
     app.input(&mut k, &Native::Ime(Ime::Preedit("zi".into(), None)), None);
@@ -162,4 +167,53 @@ fn accessibility_round_trip_and_read_beyond_view() {
     }
     assert_eq!(app.views[&A].runs[0].start, app.doc.line_start(6).unwrap());
     assert!(k.node_count() <= 5);
+}
+
+#[test]
+fn scroll_and_blink_counters() {
+    let mut editor = Editor::new(sample(), false);
+    let mut k = Kernel::new(A, Size::new(680., 220.));
+    let mut peak = (0, 0);
+    for line in (0..120).chain(90_000..90_120).chain([99_999]) {
+        let v = editor.views.get_mut(&A).unwrap();
+        v.first = line;
+        v.dirty = true;
+        let begin = editor.fonts.shape_cache_stats();
+        frame(&mut editor, &mut k);
+        let end = editor.fonts.shape_cache_stats();
+        let calls = end.hits + end.misses - begin.hits - begin.misses;
+        let v = &editor.views[&A];
+        assert_eq!(v.runs[0].start, editor.doc.line_start(line).unwrap());
+        assert!(v.reads <= 11 && calls <= 11 && k.node_count() <= 12);
+        peak = (peak.0.max(v.reads), peak.1.max(calls));
+    }
+    assert_eq!(peak, (11, 11));
+    println!(
+        "241 scroll frames, 10 visible rows, max reads {}, max shape requests {}",
+        peak.0, peak.1
+    );
+    let v = editor.views.get_mut(&A).unwrap();
+    v.first = 0;
+    v.dirty = true;
+    k.set_focus(k.root());
+    frame(&mut editor, &mut k);
+
+    meneau::render::retained_image(&k.scene(), 680, 220, &mut editor.fonts).unwrap();
+    let before = editor.fonts.shape_cache_stats().misses;
+    for _ in 0..8 {
+        editor.wake(Wake::User(1));
+        editor.project(&mut k).unwrap();
+        let f = k.prepare_frame().unwrap();
+        let d = f.trace.diagnostics;
+        assert_eq!(
+            (d.regions_reprojected, d.nodes_laid_out, d.text_measurements),
+            (0, 0, 0)
+        );
+        let rect = f.damage.bounds().unwrap();
+        assert!(rect.width <= 2. && rect.height <= 20.);
+        meneau::render::retained_image(&k.scene(), 680, 220, &mut editor.fonts).unwrap();
+        assert!(k.acknowledge_frame(f.token));
+    }
+    assert_eq!(editor.fonts.shape_cache_stats().misses, before);
+    println!("8 caret frames, no shape misses, no layout, damage <= 2 x 20");
 }

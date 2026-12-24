@@ -167,7 +167,9 @@ impl Kernel {
             InputKey::Escape => {
                 self.begin();
                 self.interaction.capture = None;
-                self.interaction.ime = None;
+                if self.interaction.ime.take().is_some() {
+                    self.interaction.reset_ime = true;
+                }
             }
             InputKey::Enter | InputKey::Space => {
                 self.begin();

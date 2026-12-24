@@ -603,6 +603,27 @@ impl CosmicTextEngine {
             .or(Some(face.post_script_name.as_str()))
     }
 
+    /// Borrow the actual face selected by shaping, including the collection index.
+    /// The backing font is shared with the engine for the lifetime of the returned data.
+    pub fn font_data(
+        &mut self,
+        id: FontId,
+        weight: FontWeight,
+    ) -> Option<meneau_core::peniko::FontData> {
+        use meneau_core::peniko::{Blob, FontData};
+        struct SharedFont(Arc<cosmic_text::Font>);
+        impl AsRef<[u8]> for SharedFont {
+            fn as_ref(&self) -> &[u8] {
+                self.0.data()
+            }
+        }
+        let index = self.font_system.db().face(id.0)?.index;
+        let font = self
+            .font_system
+            .get_font(id.0, fontdb::Weight(weight.value()))?;
+        Some(FontData::new(Blob::new(Arc::new(SharedFont(font))), index))
+    }
+
     /// Controls whether shaped lines strictly honor [`TextStyle::line_height`]
     /// instead of expanding when a fallback font (such as CJK or Emoji) has
     /// taller vertical metrics.
