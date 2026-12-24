@@ -86,6 +86,27 @@ pub struct SliderPaint {
     pub inset: f32,
 }
 
+/// Virtual collection metadata. Indices remain global as the viewport moves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum CollectionInfo {
+    /// Logical size, including any header rows.
+    Grid {
+        /// Total rows.
+        rows: usize,
+        /// Total columns.
+        columns: usize,
+    },
+    /// Zero-based row index.
+    Row(usize),
+    /// Zero-based column index.
+    Cell(usize),
+    /// Column position and current sort order.
+    Header(usize, Option<accesskit::SortDirection>),
+    /// Zero-based tree indentation level.
+    Depth(u16),
+}
+
 /// Application-supplied values. Interaction state never lives here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Props {
@@ -109,6 +130,8 @@ pub struct Props {
     pub selected: Option<bool>,
     /// Optional semantic specialization of a primitive.
     pub role: Option<accesskit::Role>,
+    /// Position and size within a logical collection.
+    pub collection: Option<CollectionInfo>,
     /// Whether a disclosure currently exposes its children.
     pub expanded: Option<bool>,
     /// Read-only normalized progress.
@@ -165,6 +188,7 @@ impl Default for Props {
             pressed: None,
             selected: None,
             role: None,
+            collection: None,
             expanded: None,
             progress: None,
             modal: false,

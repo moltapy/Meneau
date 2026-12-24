@@ -755,3 +755,104 @@ fn disabled_ancestor_cancels_capture_ime_and_focus() {
     assert!(k.focus().is_none() && k.capture().is_none());
     assert!(k.press(Point::new(5., 5.)).is_none());
 }
+
+#[test]
+fn paged_grid_projects_only_visible_rows_and_routes_stable_actions() {
+    use accesskit::{Role, SortDirection};
+    use meneau::{
+        core::InputKey,
+        widgets::{GridAction, GridSort, WidgetExt},
+    };
+    let mut k = window(48);
+    let mut region = Region::<GridAction>::new(RegionId(8), None);
+    let mut visits = vec![];
+    region
+        .project(&mut k, None, |ui| {
+            ui.table(&["Name", "Lines"], 100_000)
+                .page(90_000, 3)
+                .sorted(GridSort::default())
+                .selected(Some(10))
+                .build(
+                    |i| (i - 90_000 + 10) as u64,
+                    |r, c| {
+                        visits.push((r, c));
+                        ui.text("item").build()
+                    },
+                    |a| a,
+                )
+        })
+        .unwrap();
+    let f = committed(&mut k);
+    assert_eq!(visits.len(), 6);
+    assert_eq!(visits[0], (90_000, 0));
+    let a = &f.accessibility.nodes;
+    assert!(
+        a.iter()
+            .any(|(_, n)| n.role() == Role::Grid && n.row_count() == Some(100_001))
+    );
+    assert!(a.iter().any(|(_, n)| n.role() == Role::Row
+        && n.row_index() == Some(90_001)
+        && n.is_selected() == Some(true)));
+    assert!(a.iter().any(|(_, n)| n.role() == Role::ColumnHeader
+        && n.sort_direction() == Some(SortDirection::Ascending)));
+    k.key(&InputKey::Tab, false);
+    let click = k.key(&InputKey::Enter, false).unwrap();
+    assert_eq!(
+        region.take_action(&k, &click),
+        Some(GridAction::Sort(GridSort {
+            column: 0,
+            descending: true
+        }))
+    );
+    k.key(&InputKey::Tab, false);
+    let first = k.focus().unwrap();
+    k.key(&InputKey::ArrowDown, false);
+    let click = k.key(&InputKey::Space, false).unwrap();
+    assert_eq!(region.take_action(&k, &click), Some(GridAction::Select(11)));
+    let n = k.node(first).unwrap();
+    let cell = k.node(n.children[1]).unwrap();
+    let p = Point::new(cell.bounds.x + 2., cell.bounds.y + 2.);
+    assert_eq!(k.press(p), Some(first));
+    let click = k.release(p).unwrap();
+    assert_eq!(region.take_action(&k, &click), Some(GridAction::Select(10)));
+    k.key(&InputKey::Tab, false);
+    let click = k.key(&InputKey::Enter, false).unwrap();
+    assert_eq!(
+        region.take_action(&k, &click),
+        Some(GridAction::Page(89_997))
+    );
+}
+
+#[test]
+fn tree_arrows_follow_hierarchy_and_toggle_only_when_needed() {
+    use meneau::{core::InputKey, widgets::WidgetExt};
+    let mut k = window(46);
+    let mut region = Region::<usize>::new(RegionId(1), None);
+    region
+        .project(&mut k, None, |ui| {
+            ui.tree_view(0..3, |i| {
+                ui.tree_item(
+                    "Entry",
+                    i as u16,
+                    [Some(true), Some(true), Some(false)][i],
+                    false,
+                )
+                .on_click(i)
+            })
+            .build()
+        })
+        .unwrap();
+    committed(&mut k);
+    k.key(&InputKey::Tab, false);
+    let root = k.focus();
+    k.key(&InputKey::ArrowRight, false);
+    let branch = k.focus();
+    assert_ne!(branch, root);
+    k.key(&InputKey::ArrowRight, false);
+    let delivery = k.key(&InputKey::ArrowRight, false).unwrap();
+    assert_eq!(region.take_action(&k, &delivery), Some(2));
+    k.key(&InputKey::ArrowLeft, false);
+    assert_eq!(k.focus(), branch);
+    let delivery = k.key(&InputKey::ArrowLeft, false).unwrap();
+    assert_eq!(region.take_action(&k, &delivery), Some(1));
+}

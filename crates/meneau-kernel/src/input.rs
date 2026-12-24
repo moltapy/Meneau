@@ -127,6 +127,8 @@ impl Kernel {
                     | Role::Menu
                     | Role::ListBox
                     | Role::Tree
+                    | Role::Grid
+                    | Role::Row
                     | Role::Toolbar
             )
         )
@@ -152,6 +154,21 @@ impl Kernel {
                 continue;
             }
             if self.group(id) {
+                if self.props(id).and_then(|p| p.role) == Some(Role::Grid)
+                    && let Some(&header) = n.children.first()
+                    && matches!(
+                        self.props(header).and_then(|p| p.collection),
+                        Some(CollectionInfo::Row(0))
+                    )
+                    && self
+                        .node(header)
+                        .is_some_and(|n| n.kind == WidgetKind::Container)
+                {
+                    order.extend(self.tab_order(header));
+                    if n.children.len() == 1 {
+                        continue;
+                    }
+                }
                 let items = self.group_items(id);
                 if let Some(item) =
                     self.focus()
@@ -227,7 +244,11 @@ impl Kernel {
             if props.disabled {
                 return None;
             }
-            if (!props.decorative && node.kind != WidgetKind::Text) || props.action.is_some() {
+            if (!props.decorative
+                && node.kind != WidgetKind::Text
+                && props.role != Some(Role::Cell))
+                || props.action.is_some()
+            {
                 return self.interactive(id).then_some(id);
             }
             id = node.parent?;
@@ -353,6 +374,34 @@ impl Kernel {
                 }
                 let items = self.group_items(parent);
                 let i = items.iter().position(|x| *x == id)?;
+                if matches!(key, InputKey::ArrowLeft | InputKey::ArrowRight)
+                    && let Some(CollectionInfo::Depth(depth)) = self.props(id)?.collection
+                {
+                    let right = matches!(key, InputKey::ArrowRight);
+                    if self.props(id)?.expanded == Some(!right) {
+                        return self.delivery(id);
+                    }
+                    let level = |id: NodeId| match self.props(id)?.collection? {
+                        CollectionInfo::Depth(level) => Some(level),
+                        _ => None,
+                    };
+                    let next = if right {
+                        items
+                            .get(i + 1)
+                            .copied()
+                            .filter(|&c| level(c).is_some_and(|l| l > depth))
+                    } else {
+                        items[..i]
+                            .iter()
+                            .rev()
+                            .copied()
+                            .find(|&c| level(c).is_some_and(|l| l < depth))
+                    };
+                    if let Some(next) = next {
+                        self.set_focus(Some(next));
+                    }
+                    return None;
+                }
                 let next = match key {
                     InputKey::Home => 0,
                     InputKey::End => items.len() - 1,
@@ -453,6 +502,22 @@ impl Kernel {
             _ => Role::GenericContainer,
         });
         let mut out = accesskit::Node::new(role);
+        match p.collection {
+            Some(CollectionInfo::Grid { rows, columns }) => {
+                out.set_row_count(rows);
+                out.set_column_count(columns);
+            }
+            Some(CollectionInfo::Row(row)) => out.set_row_index(row),
+            Some(CollectionInfo::Cell(col)) => out.set_column_index(col),
+            Some(CollectionInfo::Header(col, dir)) => {
+                out.set_column_index(col);
+                if let Some(d) = dir {
+                    out.set_sort_direction(d);
+                }
+            }
+            Some(CollectionInfo::Depth(depth)) => out.set_level(usize::from(depth) + 1),
+            None => {}
+        }
         if p.modal {
             out.set_modal();
         }

@@ -499,6 +499,7 @@ impl Kernel {
                     || props.name != d.props.name
                     || props.selected != d.props.selected
                     || props.role != d.props.role
+                    || props.collection != d.props.collection
                     || props.expanded != d.props.expanded
                     || props.modal != d.props.modal
                     || props.progress != d.props.progress

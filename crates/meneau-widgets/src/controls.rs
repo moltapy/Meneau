@@ -120,6 +120,9 @@ impl Icon {
     }
 }
 
+mod grid;
+pub use grid::{DataGrid, GridAction, GridSort};
+
 /// Common controls implemented as ordinary retained primitives.
 pub trait WidgetExt<'v, A: 'v> {
     /// Project a borrowed slice without retaining its data or creating offscreen rows.
@@ -182,10 +185,15 @@ pub trait WidgetExt<'v, A: 'v> {
             .hover_bg(t.hover);
         row.d.style.padding.left = Space::length(6. + depth as f32 * 16.);
         row.d.props.expanded = open;
+        row.d.props.collection = Some(meneau_kernel::CollectionInfo::Depth(depth));
         if selected {
             row = row.background(t.selected);
         }
         row
+    }
+    /// Start a controlled, paged grid with sortable column headers.
+    fn table<'a>(&self, headers: &'a [&'a str], count: usize) -> DataGrid<'_, 'v, 'a, A> {
+        DataGrid::new(self.panel().ui, headers, count)
     }
     /// Read and project only the requested data rows. Keys follow stable application identity.
     fn data_grid(

@@ -7,6 +7,7 @@ use meneau::{
     test::{Session, Snapshot},
     theme::{Metrics, Theme},
     view::Subscription,
+    widgets::{GridAction, GridSort},
 };
 use std::time::Duration;
 
@@ -22,6 +23,10 @@ struct State {
     ticks: u16,
     collapsed: bool,
     selected: usize,
+    first: usize,
+    sort: GridSort,
+    row: Option<u64>,
+    order: Vec<usize>,
 }
 #[derive(Clone)]
 enum Action {
@@ -33,9 +38,16 @@ enum Action {
     Toggle,
     Tick,
     Select(usize),
+    Grid(GridAction),
     Reset,
 }
 impl State {
+    fn count(&self) -> usize {
+        [431, 216, 128, 64, 23][self.selected]
+    }
+    fn lines(i: usize) -> usize {
+        (i * 97 + 32) % 503 + 10
+    }
     fn theme(&self) -> Theme {
         let mut t = if self.dark {
             Theme::dark()
@@ -114,25 +126,28 @@ impl AppProjection for Gallery {
                 })
                 .build(),
             ]);
-            let count = [431, 216, 128, 64, 23][s.selected];
+            let count = s.count();
+            let index = |i: usize| s.order.get(i).copied().unwrap_or(i);
             let right = ui.column([
                 title(files[s.selected].trim()),
-                note(&format!("First 6 of {count} entries")),
-                ui.data_grid(
-                    2,
-                    0..6,
-                    |i| i as u64,
-                    |i, col| {
-                        let label = if col == 0 {
-                            format!("Module {:02}", i + 1)
-                        } else {
-                            format!("{} lines", count + i * 12)
-                        };
-                        ui.text(&label).line_height(32).build()
-                    },
-                )
-                .gap(6)
-                .build(),
+                note("Sort by column or select a row."),
+                ui.table(&["Module", "Lines"], count)
+                    .page(s.first, 6)
+                    .sorted(s.sort)
+                    .selected(s.row)
+                    .build(
+                        |i| index(i) as u64,
+                        |i, c| {
+                            let id = index(i);
+                            let label = if c == 0 {
+                                format!("Module {:03}", id + 1)
+                            } else {
+                                State::lines(id).to_string()
+                            };
+                            ui.text(&label).ellipsis().build()
+                        },
+                        Action::Grid,
+                    ),
             ]);
             (left, right)
         } else {
@@ -259,8 +274,26 @@ impl AppProjection for Gallery {
             Action::Compact(v) => s.compact = v,
             Action::Dialog(v) => s.dialog = v,
             Action::Check => s.checked = !s.checked,
+            Action::Grid(GridAction::Page(first)) => s.first = first,
+            Action::Grid(GridAction::Select(id)) => s.row = Some(id),
+            Action::Grid(GridAction::Sort(sort)) => {
+                s.sort = sort;
+                s.order = (0..s.count()).collect();
+                if sort.column == 1 {
+                    s.order.sort_by_key(|&i| State::lines(i));
+                }
+                if sort.descending {
+                    s.order.reverse();
+                }
+                s.first = 0;
+            }
+            Action::Grid(_) => {}
             Action::Select(i) => {
                 s.selected = i;
+                s.row = None;
+                s.order.clear();
+                s.sort = GridSort::default();
+                s.first = 0;
                 if i == 0 {
                     s.collapsed = !s.collapsed;
                 }
@@ -295,7 +328,10 @@ fn preview(s: &State) -> Result<Snapshot, String> {
     session.snapshot().map_err(|e| format!("{e:?}"))
 }
 fn main() -> Result<(), String> {
-    let s = State::default();
+    let s = State {
+        data: std::env::args().any(|a| a == "--collections"),
+        ..State::default()
+    };
     if let Some(file) =
         std::env::args().find_map(|s| s.strip_prefix("--preview=").map(str::to_owned))
     {
