@@ -1,4 +1,6 @@
 [package]
+# Keep archived 0.3 examples addressable by published documentation.
+autoexamples = false
 name = "meneau-window"
 description = "Native window hosting, IME, clipboard and desktop integration for Meneau"
 version.workspace = true
@@ -13,23 +15,18 @@ categories.workspace = true
 readme = "README.md"
 
 [features]
-# The window layer owns a wgpu surface, so it has no optional parts: an
-# application that must not depend on a GPU leaves this crate out.
 default = []
-asset-reload = ["meneau-render/asset-reload"]
+asset-reload = []
 
 [dependencies]
+pollster.workspace = true
 raw-window-handle = "0.6"
 accesskit.workspace = true
 accesskit_winit.workspace = true
 meneau-core.workspace = true
 meneau-i18n.workspace = true
-meneau-render = { workspace = true, features = ["gpu"] }
-meneau-text.workspace = true
-pollster.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-wgpu.workspace = true
 winit.workspace = true
 
 [target.'cfg(windows)'.dependencies]

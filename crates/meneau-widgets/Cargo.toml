@@ -1,0 +1,21 @@
+[package]
+name = "meneau-widgets"
+description = "Reusable controls and virtual views"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/meneau-widgets"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[dependencies]
+meneau-kernel.workspace = true
+meneau-view.workspace = true
+meneau-editor.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

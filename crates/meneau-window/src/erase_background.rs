@@ -127,7 +127,7 @@ pub(crate) fn install(window: &Window, color: [u8; 3]) -> Result<(), WindowError
 
 /// Installs the background subclass or atomically replaces its solid brush on
 /// the window's owning thread without leaking GDI handles or subclass state.
-pub(crate) fn install_or_update(window: &Window, color: [u8; 3]) -> Result<(), WindowError> {
+pub fn install_or_update(window: &Window, color: [u8; 3]) -> Result<(), WindowError> {
     let hwnd = win32_hwnd(window)?;
     if try_update_hwnd(hwnd, color)? {
         return Ok(());

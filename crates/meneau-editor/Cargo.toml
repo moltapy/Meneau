@@ -1,0 +1,20 @@
+[package]
+name = "meneau-editor"
+description = "Versioned editing and document projections"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/meneau-editor"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[dependencies]
+meneau-core.workspace = true
+unicode-segmentation.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

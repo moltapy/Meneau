@@ -1,0 +1,25 @@
+[package]
+name = "meneau-kernel"
+description = "Retained trees, input routing and frame transactions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/meneau-kernel"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[dependencies]
+meneau-core.workspace = true
+slotmap.workspace = true
+taffy.workspace = true
+bitflags.workspace = true
+smallvec.workspace = true
+serde.workspace = true
+accesskit.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

@@ -19,6 +19,7 @@ def group_examples(examples):
 
 
 def prepare(folder, profile, programs):
+    root = Path(os.environ.get("MENEAU_DOC_SOURCE", ROOT))
     default, features = PROFILES[profile]
     manifest = folder / "Cargo.toml"
     bins = folder / "src/bin"
@@ -31,11 +32,11 @@ edition = "2024"
 [workspace]
 
 [dependencies.meneau]
-path = {json.dumps((ROOT / 'crates/meneau').as_posix())}
+path = {json.dumps((root / 'crates/meneau').as_posix())}
 default-features = {json.dumps(default)}
 features = {json.dumps(features)}
 """, encoding="utf8")
-    manifest.with_name("Cargo.lock").write_bytes((ROOT / "Cargo.lock").read_bytes())
+    manifest.with_name("Cargo.lock").write_bytes((root / "Cargo.lock").read_bytes())
     locations = {}
     for number, (code, origins) in enumerate(programs.items()):
         # Translations can have the same example ID but distinct string literals.

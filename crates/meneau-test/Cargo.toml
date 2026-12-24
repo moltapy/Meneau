@@ -1,0 +1,22 @@
+[package]
+name = "meneau-test"
+description = "Headless interaction and rendering tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/meneau-test"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[dependencies]
+meneau-kernel.workspace = true
+meneau-editor.workspace = true
+meneau-devtools.workspace = true
+meneau-render = { workspace = true, features = ["software"] }
+
+[package.metadata.docs.rs]
+all-features = true

@@ -7,15 +7,21 @@ members = [
     "crates/meneau-render",
     "crates/meneau-text",
     "crates/meneau-theme",
-    "crates/meneau-ui",
+    "crates/meneau-kernel",
+    "crates/meneau-editor",
+    "crates/meneau-view",
+    "crates/meneau-widgets",
+    "crates/meneau-devtools",
+    "crates/meneau-test",
     "crates/meneau-window",
 ]
+exclude = ["crates/meneau-ui"]
 resolver = "3"
 
 [workspace.package]
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.92"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/moltapy/Meneau"
 homepage = "https://moltapy.github.io/Meneau/"
@@ -30,27 +36,39 @@ cosmic-text = "0.19.0"
 criterion = "0.8.2"
 fontdb = "0.23"
 insta = "1.49.0"
-meneau-config = { default-features = false, version = "0.3.1", path = "crates/meneau-config" }
-meneau-core = { default-features = false, version = "0.3.1", path = "crates/meneau-core" }
-meneau-i18n = { default-features = false, version = "0.3.1", path = "crates/meneau-i18n" }
-meneau-render = { default-features = false, version = "0.3.1", path = "crates/meneau-render" }
-meneau-text = { default-features = false, version = "0.3.1", path = "crates/meneau-text" }
-meneau-theme = { default-features = false, version = "0.3.1", path = "crates/meneau-theme" }
-meneau-ui = { default-features = false, version = "0.3.1", path = "crates/meneau-ui" }
-meneau-window = { default-features = false, version = "0.3.1", path = "crates/meneau-window" }
-# Keep ordered-float unified below 5.5 (which bumped MSRV to 1.90) so fresh
-# Rust 1.89 / edition-2021 / stable-locked consumers of wgpu-hal resolve 5.4.x.
+meneau-config = { default-features = false, version = "0.4.0", path = "crates/meneau-config" }
+meneau-core = { default-features = false, version = "0.4.0", path = "crates/meneau-core" }
+meneau-i18n = { default-features = false, version = "0.4.0", path = "crates/meneau-i18n" }
+meneau-render = { default-features = false, version = "0.4.0", path = "crates/meneau-render" }
+meneau-text = { default-features = false, version = "0.4.0", path = "crates/meneau-text" }
+meneau-theme = { default-features = false, version = "0.4.0", path = "crates/meneau-theme" }
+meneau-kernel = { default-features = false, version = "0.4.0", path = "crates/meneau-kernel" }
+meneau-editor = { default-features = false, version = "0.4.0", path = "crates/meneau-editor" }
+meneau-view = { default-features = false, version = "0.4.0", path = "crates/meneau-view" }
+meneau-widgets = { default-features = false, version = "0.4.0", path = "crates/meneau-widgets" }
+meneau-devtools = { default-features = false, version = "0.4.0", path = "crates/meneau-devtools" }
+meneau-test = { default-features = false, version = "0.4.0", path = "crates/meneau-test" }
+meneau-window = { default-features = false, version = "0.4.0", path = "crates/meneau-window" }
 ordered-float = { version = ">=5.4, <5.5", default-features = false }
 parking_lot = "0.12"
 pollster = "1.0"
 serde = { version = "1.0.229", features = ["derive"] }
-swash = "0.2.10"
-taffy = { version = "0.15.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid"] }
+swash = "0.2.11"
+taffy = { version = "0.17", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid"] }
 thiserror = "2.0"
 toml = "1.2.2"
 tracing = "0.1.44"
 unicode-script = "0.5.8"
 unicode-segmentation = "1.13"
 wgpu = "30.0.2"
-winit = "0.30.13"
+winit = "=0.30.13"
 zeno = "0.3.3"
+slotmap = "1.1"
+ui-events = "0.3"
+kurbo = "0.13"
+peniko = "0.6"
+color = "0.3"
+vello_cpu = "0.5"
+bitflags = "2"
+smallvec = "1"
+serde_json = "1"

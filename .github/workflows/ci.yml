@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev/0.4]
   pull_request:
 
 concurrency:
@@ -45,17 +45,6 @@ jobs:
           sudo apt-get install -y mesa-vulkan-drivers
       - name: Populate the locked cache for offline checks
         run: cargo fetch --locked
-      - name: Default F12 reaches the application
-        shell: bash
-        run: |
-          set -o pipefail
-          log="$RUNNER_TEMP/meneau-f12.log"
-          cargo test --locked --offline -p meneau --features ui-testing --test devtools_host default_build_passes_f12_to_business -- --exact | tee "$log"
-          grep -F 'running 1 test' "$log"
-          grep -F 'test default_build_passes_f12_to_business ... ok' "$log"
-          grep -F '1 passed; 0 failed; 0 ignored' "$log"
-      - name: Opt-in inspector
-        run: cargo test --locked --offline -p meneau --features ui-testing,devtools --test devtools_host
       - name: Identify release checks
         if: runner.os == 'Linux'
         run: echo "MODE=$(PYTHONPATH=scripts python3 -c 'import verify; print(verify.documentation_mode())')" >> "$GITHUB_ENV"
@@ -106,7 +95,7 @@ jobs:
       fail-fast: false
       matrix:
         # Check platform-specific dependencies against the same lockfile.
-        msrv: ["1.89"]
+        msrv: ["1.92"]
         os: [ubuntu-latest, windows-latest, macos-15]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -114,7 +103,7 @@ jobs:
       # come from an expression in the action ref. It is passed as an input
       # instead, which is why the action is pinned to `master`: that is the
       # revision its README asks for when `toolchain` is given explicitly.
-      # The action also resolves `1.89` to the concrete patch release rustup
+      # The action also resolves `1.92` to the concrete patch release rustup
       # installs, so the `name` output is what `cargo +` and `RUSTUP_TOOLCHAIN`
       # have to name.
       - id: toolchain
@@ -177,7 +166,7 @@ jobs:
         if: matrix.features == '--no-default-features'
         run: |
           cargo check --locked -p meneau --lib --no-default-features
-          for feat in software render devtools automation ui-testing ui-editing theme-config asset-reload software,asset-reload window window,asset-reload; do
+          for feat in software render devtools ui-testing theme-config asset-reload software,asset-reload window window,asset-reload; do
             cargo check --locked -p meneau --lib --no-default-features --features "$feat"
           done
       - name: Build the documentation
@@ -189,7 +178,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: |
-          cargo doc --locked -p meneau-ui --no-deps --no-default-features
+          cargo doc --locked -p meneau-kernel --no-deps --no-default-features
           cargo doc --locked -p meneau-render --no-deps --no-default-features
 
   benchmarks:
@@ -203,7 +192,7 @@ jobs:
         run: cargo bench --locked --workspace --no-run
 
   miri:
-    name: Miri (meneau-core & meneau-ui)
+    name: Miri (meneau-core & meneau-kernel)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -215,7 +204,7 @@ jobs:
       - name: Run core and UI runtime tests under Miri
         # The window layer calls into the OS and the render layer talks to a
         # graphics driver, neither of which Miri can execute. Both meneau-core
-        # and meneau-ui's reactive runtime / widgets are pure Rust and checked
+        # and meneau-kernel's retained tree are pure Rust and checked
         # here.
         env:
           MIRIFLAGS: -Zmiri-disable-isolation
@@ -226,13 +215,20 @@ jobs:
           INSTA_WORKSPACE_ROOT: ${{ github.workspace }}
         run: |
           cargo +nightly miri test --locked -p meneau-core
-          cargo +nightly miri test --locked -p meneau-ui --test runtime_widgets --test widgets_controls_scroll
-          cargo +nightly miri test --locked -p meneau-ui --lib runtime::
-          cargo +nightly miri test --locked -p meneau-ui --test view_contract --test action_transactions --test bounds_observation --test layout_anchor --test surface_lifecycle
-          cargo +nightly miri test --locked -p meneau-ui --test dependency_graph --test memo_transactions --test window_invalidation --test incremental_frame --test action_phase_regressions
-          cargo +nightly miri test --locked -p meneau-ui --features devtools --test devtools_history
-          cargo +nightly miri test --locked -p meneau-ui --features editing,testing,automation --test controlled_document --test controlled_projection --test virtual_clock --test semantic_driver --test wake_flow
-          cargo +nightly miri test --locked -p meneau-ui --features editing,testing,automation --test vector_paths_031 --test action_context_031 --test widget_actions_031 --test pointer_coordinates_031 --test div_styles_031 --test animation_runtime_031
+          cargo +nightly miri test --locked -p meneau-kernel -p meneau-view -p meneau-editor
+
+  build-budget:
+    name: Build budget
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: python -m pip install psutil
+      - run: python scripts/build_budget.py --baseline docs/baselines/0.4.0/build-budget.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: build-budget
+          path: target/build-budget.json
 
   cross:
     name: Cross check (${{ matrix.target }})

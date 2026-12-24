@@ -1,4 +1,4 @@
-"""Enforce the workspace layer graph, unsafe boundary, and 0.3.0 event purity."""
+"""Enforce the workspace layer graph, unsafe boundary, and event purity."""
 from collections import defaultdict
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
@@ -17,33 +17,30 @@ class Violation:
     detail: str
 
 
-CONFIG, CORE, I18N, TEXT, THEME, UI, RENDER, WINDOW = (
-    "meneau-" + name for name in "config core i18n text theme ui render window".split()
+CONFIG, CORE, I18N, TEXT, THEME, RENDER, WINDOW, KERNEL, EDITOR, VIEW, WIDGETS, TEST, DEVTOOLS = (
+    "meneau-" + name for name in
+    "config core i18n text theme render window kernel editor view widgets test devtools".split()
 )
-# SPEC §3.2. Each layer is a set of direct normal/build edges.
 ALLOWED = {
-    CONFIG: set(),
-    CORE: set(),
+    CONFIG: set(), CORE: set(),
     I18N: {CORE}, TEXT: {CORE, CONFIG}, THEME: {CORE}, RENDER: {CORE, TEXT},
-    UI: {CORE, TEXT, THEME}, WINDOW: {CORE, I18N, TEXT, RENDER},
-    "meneau": {CONFIG, CORE, I18N, TEXT, THEME, UI, RENDER, WINDOW},
+    WINDOW: {CORE, I18N}, KERNEL: {CORE, TEXT, THEME}, EDITOR: {CORE, TEXT},
+    VIEW: {KERNEL, THEME, CORE}, WIDGETS: {VIEW, KERNEL, EDITOR, THEME, I18N},
+    TEST: {KERNEL, EDITOR, RENDER, TEXT, DEVTOOLS}, DEVTOOLS: {KERNEL, CORE},
+    "meneau": {CONFIG, CORE, I18N, TEXT, THEME, VIEW, WIDGETS, RENDER, WINDOW,
+               TEST, DEVTOOLS, EDITOR, KERNEL},
 }
-DEV = {
-    ("meneau", RENDER): {"software"},
-    (RENDER, THEME): set(),
-    (RENDER, UI): {"editing"},
-    (UI, UI): {"editing", "testing"},
-    (WINDOW, CONFIG): set(),
-}
+DEV = {(RENDER, THEME): set(), (WINDOW, CONFIG): set()}
 GPU = {"wgpu", "winit", "rfd", "raw-window-handle", WINDOW}
-UI_FORBIDDEN = frozenset({
-    "wgpu",
-    "winit",
-    "rfd",
-    "raw-window-handle",
-    WINDOW,
-    RENDER,
-})
+UI_FORBIDDEN = GPU | {RENDER, "muda", "tray-icon", "ashpd", "accesskit_winit",
+                      "windows-sys", "windows", "objc2", "softbuffer"}
+FORBIDDEN = {
+    KERNEL: UI_FORBIDDEN | {VIEW, WIDGETS, DEVTOOLS, TEST},
+    VIEW: UI_FORBIDDEN, WIDGETS: UI_FORBIDDEN, EDITOR: UI_FORBIDDEN,
+    RENDER: {VIEW, WIDGETS, KERNEL, EDITOR, "meneau-ui"},
+    WINDOW: {RENDER, "wgpu"}, DEVTOOLS: UI_FORBIDDEN | {"taffy", VIEW, WIDGETS},
+    TEST: {"taffy", VIEW, WIDGETS, WINDOW, "winit", "wgpu"},
+}
 
 
 def check_layers(metadata: dict) -> list[Violation]:
@@ -52,7 +49,7 @@ def check_layers(metadata: dict) -> list[Violation]:
     members = metadata["workspace_members"]
     ids = {packages[i]["name"]: i for i in members if i in packages}
     if len(members) != len(ALLOWED) or ids.keys() != ALLOWED.keys():
-        return [Violation("members", "workspace", None, f"expected nine libraries, got {sorted(ids)}")]
+        return [Violation("members", "workspace", None, f"expected 14 libraries, got {sorted(ids)}")]
     root = Path(metadata["workspace_root"])
     nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
     graph = {name: set() for name in ids}
@@ -70,9 +67,9 @@ def check_layers(metadata: dict) -> list[Violation]:
             target, kind = dep["name"], dep["kind"]
             # Inspect the canonical declaration before filtering by platform,
             # dependency kind, alias or membership in the resolved graph.
-            if name == UI and target in UI_FORBIDDEN:
+            if target in FORBIDDEN.get(name, ()) or target == "meneau-ui":
                 errors.append(Violation("layer", name, target,
-                                        "UI cannot depend on GPU/window/render/native-dialog/handle"))
+                                        "forbidden dependency"))
             if target in ids:
                 if (dep["source"] is not None or not dep.get("path")
                         or Path(dep["path"]).resolve() != (root / "crates" / target).resolve()):
@@ -80,18 +77,15 @@ def check_layers(metadata: dict) -> list[Violation]:
                 if kind == "dev":
                     edge = (name, target)
                     if (set(dep["features"]) != DEV.get(edge) or dep["optional"] or dep["rename"]
-                            or dep["target"] or dep["uses_default_features"] != (edge == (UI, UI))):
+                            or dep["target"] or dep["uses_default_features"] is not False):
                         errors.append(Violation("dev", name, target, "unreviewed dev declaration"))
                     declared_dev.add(edge)
                 else:
                     graph[name].add(target)
-                    if target not in ALLOWED[name] and not (name == UI and target in UI_FORBIDDEN):
+                    if target not in ALLOWED[name]:
                         errors.append(Violation("layer", name, target, "forbidden production edge"))
-                    if name == WINDOW and target == RENDER and (
-                        "gpu" not in dep["features"] or dep["optional"] or dep["target"]
-                    ):
-                        errors.append(Violation("gpu", name, target, "requires unconditional render/gpu"))
-            elif kind != "dev" and name == CORE and target not in {"taffy", "thiserror", "tracing"}:
+            elif kind != "dev" and name == CORE and target not in {
+                    "taffy", "thiserror", "tracing", "serde", "ui-events", "kurbo", "peniko", "color"}:
                 errors.append(Violation("core", name, target, "external dependency outside kernel budget"))
             alias = (dep["rename"] or target).replace("-", "_")
             declared.add((target, alias, kind, dep["target"]))
@@ -104,9 +98,8 @@ def check_layers(metadata: dict) -> list[Violation]:
             resolved.add((target, alias, kind, predicate))
         for edge in declared ^ resolved:
             errors.append(Violation("resolve", name, edge[0], f"declaration/resolve mismatch {edge}"))
-        if name == WINDOW and ("gpu" not in nodes[ids[RENDER]]["features"]
-                               or not any(t == RENDER and k is None for t, _, k, _ in declared)):
-            errors.append(Violation("gpu", WINDOW, RENDER, "missing normal render/gpu edge"))
+        if name in {TEST, DEVTOOLS} and KERNEL not in graph[name]:
+            errors.append(Violation("kernel", name, KERNEL, "use the production kernel"))
     for name, target in DEV.keys() - declared_dev:
         errors.append(Violation("dev", name, target, "stale dev allowance"))
     try:
@@ -116,18 +109,23 @@ def check_layers(metadata: dict) -> list[Violation]:
 
     # Follow normal and build edges even through external libraries. Do not
     # follow dev edges: those enable renderer fixtures and self-dev features.
-    seen, todo = set(), [ids[UI]]
-    while todo:
-        identifier = todo.pop()
-        if identifier in seen:
-            continue
-        seen.add(identifier)
-        for name, dep, _, kind, _ in _edges(nodes[identifier], packages):
-            if kind == "dev":
+    for owner, denied in FORBIDDEN.items():
+        seen, todo = set(), [ids[owner]]
+        while todo:
+            identifier = todo.pop()
+            if identifier in seen:
                 continue
-            if name in UI_FORBIDDEN:
-                errors.append(Violation("ui-closure", UI, name, "reachable via production dependencies"))
-            todo.append(dep)
+            seen.add(identifier)
+            for name, dep, _, kind, _ in _edges(nodes[identifier], packages):
+                if kind == "dev":
+                    continue
+                # The workspace unifies renderer features. Its software-only
+                # closure is checked separately with cargo tree below.
+                if owner == TEST and name == RENDER:
+                    continue
+                if name in denied and not (name == "taffy" and identifier in {ids[CORE], ids[KERNEL]}):
+                    errors.append(Violation("ui-closure", owner, name, "reachable in production"))
+                todo.append(dep)
     return errors
 
 
@@ -145,16 +143,21 @@ def check_headless_features(workspace_root: Path) -> list[Violation]:
         ("meneau", ["--no-default-features", "--features", "devtools"]),
         ("meneau", ["--no-default-features", "--features", "software,devtools"]),
         *(("meneau", ["--no-default-features", "--features", features])
-          for features in ("ui-testing", "automation", "asset-reload", "ui-testing,ui-editing",
-                           "software,ui-testing,devtools,automation,asset-reload")),
-        (UI, ["--all-features"]),
+          for features in ("ui-testing", "ui-testing,devtools", "asset-reload",
+                           "software,asset-reload", "software,ui-testing,devtools,asset-reload")),
+        (WIDGETS, ["--all-features"]),
+        (TEST, ["--all-features"]),
+        (WINDOW, ["--all-features"]),
+        ("meneau", ["--no-default-features", "--features", "software,window"]),
     ]:
         output = subprocess.check_output([
             "cargo", "tree", "--locked", "--offline", "-p", name, *flags,
             "-e", "normal", "--prefix", "none", "--color", "never",
         ], cwd=workspace_root, encoding="utf-8")
         names = {line.split()[0] for line in output.splitlines() if line.strip()}
-        forbidden = UI_FORBIDDEN if name == UI else (GPU | {RENDER} if flags[-1] == "asset-reload" else GPU)
+        forbidden = UI_FORBIDDEN if name == WIDGETS else (GPU | {RENDER} if flags[-1] == "asset-reload" else GPU)
+        if name == WINDOW or "window" in flags[-1]:
+            forbidden = {"wgpu"} | ({RENDER} if name == WINDOW else set())
         for target in sorted(names & forbidden):
             errors.append(Violation("headless", name, target, " ".join(flags)))
         if name not in names or ({"software","automation","ui-testing"}.intersection(flags[-1].split(",")) and RENDER not in names):
@@ -227,6 +230,10 @@ def check_unsafe(metadata: dict, workspace_root: Path) -> list[Violation]:
                 errors.append(Violation("forbid", name, None, "missing #![forbid(unsafe_code)]"))
             for path in source.rglob("*.rs"):
                 code = root_code if path == roots[0] else _code(path.read_text(encoding="utf-8"))
+                if name in {TEST, DEVTOOLS} and re.search(
+                        r"\b(?:struct|enum|trait)\s+(?:Kernel|WindowTree|WidgetNode|Reconciler|LayoutTree|InteractionController)\b"
+                        r"|\b(?:taffy|slotmap)::", code):
+                    errors.append(Violation("shadow", name, None, str(path)))
                 if re.search(r"\bunsafe\b", code):
                     errors.append(Violation("unsafe", name, None, str(path)))
         except (OSError, ValueError) as error:
@@ -256,7 +263,7 @@ def _methods(code):
 
 def _event_api(root):
     events, methods, policies = {}, defaultdict(set), set()
-    for crate in (CORE, UI):
+    for crate in (CORE, KERNEL, VIEW, WIDGETS):
         source = root / "crates" / crate / "src"
         for path in source.rglob("*.rs"):
             code = _code(path.read_text(encoding="utf-8"))
@@ -281,7 +288,7 @@ def check_domain_purity(workspace_root: Path, baseline: dict, expected_version: 
     )
     if (baseline.get("schema_version") != 1 or not version_ok
             or baseline.get("legacy_product_helpers") != {}):
-        errors.append(Violation("budget", UI, None, "domain-purity baseline must match version and allow zero product helpers"))
+        errors.append(Violation("budget", KERNEL, None, "domain-purity baseline must match version and allow zero product helpers"))
     api, policies = _event_api(workspace_root)
     for owner, method in sorted(policies):
         errors.append(Violation("policy", owner, method, "product-specific helper forbidden"))
@@ -317,6 +324,10 @@ def verify(metadata: dict, workspace_root: Path) -> None:
     if pub_ver != ws_ver:
         pub_path = workspace_root / "docs/baselines" / pub_ver / "domain-purity.json"
         pub_baseline = json.loads(pub_path.read_text(encoding="utf-8"))
+        # The old UI runtime is retired. Preserve the core input contract.
+        pub_baseline["public_event_methods"] = {
+            k: v for k, v in pub_baseline["public_event_methods"].items() if k.startswith(CORE+"::")
+        }
         compat_errors = check_domain_purity_subset(pub_baseline, baseline)
     errors = (check_layers(metadata) + check_unsafe(metadata, workspace_root)
               + check_headless_features(workspace_root)
@@ -326,7 +337,7 @@ def verify(metadata: dict, workspace_root: Path) -> None:
         for error in errors:
             print(error, file=sys.stderr)
         raise SystemExit(1)
-    print("5 layers, 9 libraries, 8 unsafe forbids, 10 headless trees, 0 legacy shortcuts")
+    print("6 layers, 14 libraries, 13 unsafe forbids, 13 feature trees")
 
 
 if __name__ == "__main__":

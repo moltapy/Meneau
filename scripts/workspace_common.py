@@ -6,11 +6,13 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import subprocess
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_RELEASE = ROOT / "scripts/public_release.json"
-CRATES = ["meneau-" + n for n in "config core i18n text theme ui render window".split()] + ["meneau"]
+CRATES = ["meneau-" + n for n in "config core i18n text theme render window kernel editor view widgets devtools test".split()] + ["meneau"]
+PUBLIC_CRATES = ["meneau-" + n for n in "config core i18n text theme ui render window".split()] + ["meneau"]
 RELEASE_ORDER = list(CRATES)
 DOC_PAGES = """index guide/why-meneau guide/getting-started guide/views guide/reactivity
 guide/layout guide/input guide/windows-tasks components/basic components/text
@@ -140,3 +142,14 @@ def exclusive(lock_path=None):
             yield
         finally:
             handle.truncate(0)
+
+
+def public_features(name):
+    """Read published feature declarations even during a breaking transition."""
+    release = public_release()
+    path = f"crates/{name}/Cargo.toml"
+    if release["version"] == workspace_version():
+        manifest = (ROOT / path).read_bytes()
+    else:
+        manifest = subprocess.check_output(["git", "show", f"{release['commit']}:{path}"], cwd=ROOT)
+    return tomllib.loads(manifest.decode("utf-8"))["features"]

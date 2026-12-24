@@ -1,4 +1,8 @@
 [package]
+# Keep archived 0.3 examples addressable by published documentation.
+autoexamples = false
+# Register retained integration suites explicitly while the archived host is present.
+autotests = false
 name = "meneau"
 description = "A Rust desktop UI framework with incremental rendering, controlled text editing and headless testing"
 version.workspace = true
@@ -13,97 +17,37 @@ categories.workspace = true
 readme = "README.md"
 
 [features]
-devtools = ["meneau-ui/devtools"]
-default = ["theme-config", "ui-editing", "render", "window"]
-# The TOML theme configuration of the theme crate.
-theme-config = ["meneau-theme/config"]
-# The text editing widgets of the application layer.
-ui-editing = ["meneau-ui/editing"]
-# The headless test helpers of the application layer (opt-in; omitted from production defaults).
-ui-testing = ["meneau-ui/testing", "software", "dep:png"]
-automation = ["meneau-ui/automation", "software", "dep:serde", "dep:serde_json", "dep:png", "dep:getrandom"]
-asset-reload = ["theme-config", "meneau-render?/asset-reload", "meneau-window?/asset-reload"]
-# GPU and CPU backends can be selected independently.
+default = ["window", "render", "theme-config"]
+window = ["dep:meneau-window"]
 render = ["dep:meneau-render", "meneau-render/gpu"]
 software = ["dep:meneau-render", "meneau-render/software"]
-# The desktop windowing layer and unified `Application` / `WindowHost`.
-window = ["dep:meneau-window", "dep:tracing", "render"]
+theme-config = ["meneau-theme/config"]
+ui-testing = ["dep:meneau-test", "software"]
+devtools = ["dep:meneau-devtools"]
+asset-reload = ["meneau-render?/asset-reload", "meneau-window?/asset-reload"]
 
 [dependencies]
-png = { version = "0.18.1", optional = true }
-serde_json = { version = "1.0.157", optional = true }
-serde = { workspace = true, optional = true }
-getrandom = { version = "0.3.4", optional = true }
-meneau-config = { workspace = true, default-features = false }
-meneau-core = { workspace = true, default-features = false }
-meneau-i18n = { workspace = true, default-features = false }
-meneau-render = { workspace = true, default-features = false, optional = true }
-meneau-text = { workspace = true, default-features = false }
-meneau-theme = { workspace = true, default-features = false }
-meneau-ui = { workspace = true, default-features = false }
-meneau-window = { workspace = true, default-features = false, optional = true }
-thiserror.workspace = true
-toml.workspace = true
-tracing = { workspace = true, optional = true }
-
-[dev-dependencies]
-# Exercise both backends in workspace tests, including GPU / CPU parity.
-meneau-render = { workspace = true, default-features = false, features = ["software"] }
+meneau-window = { workspace = true, optional = true }
+meneau-render = { workspace = true, optional = true }
+meneau-test = { workspace = true, optional = true }
+meneau-devtools = { workspace = true, optional = true }
+meneau-config.workspace = true
+meneau-core.workspace = true
+meneau-i18n.workspace = true
+meneau-theme.workspace = true
+meneau-text.workspace = true
+meneau-kernel.workspace = true
+meneau-editor.workspace = true
+meneau-view.workspace = true
+meneau-widgets.workspace = true
 
 [[example]]
-name = "automation_fixture"
-path = "examples/automation_fixture.rs"
-required-features = ["automation", "ui-testing", "ui-editing"]
-
-[[example]]
-name = "asset_reload"
-path = "examples/asset_reload.rs"
-required-features = ["window", "asset-reload"]
-
-[[example]]
-name = "controlled_document"
-path = "examples/controlled_document.rs"
-required-features = ["window", "ui-editing"]
-
-[[example]]
-name = "command_palette"
-required-features = ["window", "ui-editing", "theme-config"]
-
-[[example]]
-name = "invalidation"
-required-features = ["window", "ui-editing", "theme-config"]
-
-[[example]]
-name = "pane_shell"
-required-features = ["window", "ui-editing", "theme-config"]
-
-[[example]]
-name = "scroll_view"
-required-features = ["window", "ui-editing", "theme-config"]
-
-[[example]]
-name = "text_field"
-required-features = ["window", "ui-editing", "theme-config"]
-
-[[example]]
-name = "virtual_list"
-required-features = ["window", "ui-editing", "theme-config"]
-
-[[example]]
-name = "background_updates"
+name = "minimal"
 required-features = ["window"]
 
 [[example]]
-name = "hello"
+name = "workbench"
 required-features = ["window"]
-
-[[example]]
-name = "readonly_preview"
-required-features = ["window"]
-
-[[example]]
-name = "incremental_inspector"
-required-features = ["window", "devtools"]
 
 [package.metadata.docs.rs]
 all-features = true

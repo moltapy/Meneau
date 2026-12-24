@@ -16,13 +16,13 @@ class EventPurity(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.source = self.root / "crates/meneau-ui/src/runtime/surface/input.rs"
+        self.source = self.root / "crates/meneau-widgets/src/runtime/surface/input.rs"
         self.source.parent.mkdir(parents=True)
         self.baseline = json.loads((ROOT / "docs/baselines/0.3.0/domain-purity.json").read_bytes())
         self.baseline["public_event_methods"] = {
-            "meneau-ui::runtime::HitRegion": ["accessibility", "cursor", "focus", "new", "on_input"],
-            "meneau-ui::runtime::KeyDownEvent": [],
-            "meneau-ui::runtime::SurfaceEvent": [],
+            "meneau-widgets::runtime::HitRegion": ["accessibility", "cursor", "focus", "new", "on_input"],
+            "meneau-widgets::runtime::KeyDownEvent": [],
+            "meneau-widgets::runtime::SurfaceEvent": [],
         }
         self.fixture = """pub enum SurfaceEvent {}
 pub struct HitRegion;
@@ -54,7 +54,7 @@ pub struct KeyDownEvent;
         self.assertIn("event", self.violations(self.fixture.replace("pub enum SurfaceEvent {}", "")))
 
     def test_baseline_cannot_grant_shortcuts(self):
-        self.baseline["legacy_product_helpers"] = {"meneau-ui::runtime::HitRegion": ["is_terminal_cut"]}
+        self.baseline["legacy_product_helpers"] = {"meneau-widgets::runtime::HitRegion": ["is_terminal_cut"]}
         self.assertIn("budget", self.violations(self.fixture))
 
 
@@ -73,31 +73,31 @@ class Prelude(unittest.TestCase):
             with self.subTest(addition=addition), self.assertRaises(ValueError):
                 prelude.verify(source.replace("pub mod prelude {", "pub mod prelude {\n" + addition), groups)
         with self.assertRaises(ValueError):
-            prelude.verify(source.replace('feature = "ui-editing"', 'feature = "window"'), groups)
+            prelude.verify(source.replace('feature = "window"', 'feature = "devtools"'), groups)
         with self.assertRaises(ValueError):
-            prelude.verify(source.replace("pub use runtime::{", "pub use meneau_ui::{"), groups)
+            prelude.verify(source.replace("pub use meneau_core::{", "pub use meneau_ui::{"), groups)
         with self.assertRaises(ValueError):
             prelude.verify("pub use runtime::*;\n" + source, groups)
         with self.assertRaises(ValueError):
             prelude.verify(source + "\npub use runtime::*;\n", groups)
         with self.assertRaises(ValueError):
             root_part, rest = source.split("pub mod prelude {")
-            prelude.verify(root_part.replace("Slider, ", "") + "pub mod prelude {" + rest, groups)
+            prelude.verify(root_part.replace("Point, ", "") + "pub mod prelude {" + rest, groups)
         with self.assertRaises(ValueError):
             root_part, rest = source.split("pub mod prelude {")
-            spoofed = root_part.replace("Slider, ", "") + "\n// pub use runtime::{Slider};\n"
+            spoofed = root_part.replace("Point, ", "") + "\n// pub use meneau_core::{Point};\n"
             prelude.verify(spoofed + "pub mod prelude {" + rest, groups)
 
     def test_root_literals_and_false_cfg(self):
         source = prelude.FACADE.read_text(encoding="utf-8")
         groups = json.loads(prelude.ALLOWLIST.read_bytes())
         root, body = source.split("pub mod prelude {")
-        missing = root.replace("Slider, ", "") + "pub mod prelude {" + body
-        for fake in ['const _: &str = "pub use runtime::{Slider};";',
-                     'const _: &str = r#"pub use runtime::{Slider};"#;',
-                     '#[cfg(any())] pub use runtime::{Slider};',
-                     '#[cfg(any())] #[cfg(feature = "window")] pub use runtime::{Slider};',
-                     'mod hidden { pub use runtime::{Slider}; }']:
+        missing = root.replace("Point, ", "") + "pub mod prelude {" + body
+        for fake in ['const _: &str = "pub use meneau_core::{Point};";',
+                     'const _: &str = r#"pub use meneau_core::{Point};"#;',
+                     '#[cfg(any())] pub use meneau_core::{Point};',
+                     '#[cfg(any())] #[cfg(feature = "devtools")] pub use meneau_core::{Point};',
+                     'mod hidden { pub use meneau_core::{Point}; }']:
             with self.subTest(fake=fake), self.assertRaises(ValueError):
                 prelude.verify(fake + "\n" + missing, groups)
         with self.assertRaises(ValueError):

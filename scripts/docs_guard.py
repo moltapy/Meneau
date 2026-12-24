@@ -8,7 +8,7 @@ import re
 import tomllib
 from urllib.parse import unquote, urlsplit
 
-from workspace_common import CRATES, DOC_PAGES, ROOT, public_version, require, workspace_version
+from workspace_common import PUBLIC_CRATES as CRATES, public_features, DOC_PAGES, ROOT, public_version, require, workspace_version
 import prelude_guard
 
 DOCS = ROOT / "docs"
@@ -179,7 +179,7 @@ def check_feature_table(path, lang, flags):
 
 def sources():
     pages = {}
-    facade = manifest(ROOT / "crates/meneau/Cargo.toml")["features"]
+    facade = public_features("meneau")
     features = set(facade)
     for _, flags in PROFILES.values():
         require(set(flags) <= features, f"feature drift: {flags}")
@@ -264,7 +264,8 @@ def check():
         pub_allowlist = DOCS / "baselines" / pub_ver / "prelude_allowlist.json"
         require(pub_allowlist.is_file(), f"missing public prelude baseline {pub_allowlist}")
         public_groups = json.loads(pub_allowlist.read_bytes())
-        prelude_guard.verify_subset(public_groups, workspace_groups)
+        if pub_ver.split(".")[:2] == ws_ver.split(".")[:2]:
+            prelude_guard.verify_subset(public_groups, workspace_groups)
     else:
         public_groups = workspace_groups
     site = SITE / "docs"

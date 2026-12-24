@@ -40,7 +40,7 @@ def with_development_changelog_if_pending():
 
 class WorkspaceCommonTests(unittest.TestCase):
     def test_release_order_matches_crates(self):
-        self.assertEqual(len(common.CRATES), 9)
+        self.assertEqual(len(common.CRATES), 14)
         self.assertEqual(common.RELEASE_ORDER, common.CRATES)
         self.assertEqual(common.RELEASE_ORDER[0], "meneau-config")
         self.assertEqual(common.RELEASE_ORDER[-1], "meneau")
@@ -422,9 +422,9 @@ class DocumentationTests(unittest.TestCase):
             bundle(Path(ev_dir), rows)
             with patch.object(verify, "read", side_effect=fixture):
                 self.assertEqual(verify.documentation_mode(), "release")
-                with patch.dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir):
+                with patch.object(os, "environ", dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir)):
                     checked_release()
-                with patch.dict(os.environ, GITHUB_SHA="0" * 40, MENEAU_EVIDENCE_DIR=ev_dir):
+                with patch.object(os, "environ", dict(os.environ, GITHUB_SHA="0" * 40, MENEAU_EVIDENCE_DIR=ev_dir)):
                     with self.assertRaisesRegex(ValueError, "commit drift"):
                         checked_release()
             # Unreleased marker in CHANGELOG.md must fail in release mode.
@@ -434,13 +434,13 @@ class DocumentationTests(unittest.TestCase):
                 "read",
                 side_effect=lambda p: unreleased_cl if Path(p) == Path("CHANGELOG.md") else fixture(p),
             ):
-                with patch.dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir):
+                with patch.object(os, "environ", dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir)):
                     with self.assertRaisesRegex(ValueError, "Unreleased"):
                         checked_release()
         # Missing external expected_sha / CANDIDATE must be rejected in release mode.
         with patch.object(verify, "read", side_effect=fixture), \
              patch.object(verify, "record", side_effect=[signed, [{"result": "PASS"}]]), \
-             patch.dict(verify.os.environ, {}, clear=True):
+             patch.object(verify.os, "environ", {}):
             with self.assertRaisesRegex(ValueError, "expected_sha"):
                 verify.release_documentation()
         # Wrong production_fingerprint must be rejected.
@@ -455,12 +455,12 @@ class DocumentationTests(unittest.TestCase):
         manifest = {f"{name}@{verify.WORKSPACE_VERSION}": sha for name in verify.CRATES}
         with patch.object(verify, "published_revision", return_value=sha) as published:
             verify.release_identity("meneau", manifest, sha)
-            self.assertEqual(published.call_count, 8)
+            self.assertEqual(published.call_count, len(verify.CRATES)-1)
             published.return_value = "b" * 40
             with self.assertRaisesRegex(ValueError, "registry SHA"):
                 verify.release_identity("meneau-core", manifest, sha)
         manifest[f"meneau@{verify.WORKSPACE_VERSION}"] = "b" * 40
-        with self.assertRaisesRegex(ValueError, "nine-package"):
+        with self.assertRaisesRegex(ValueError, "workspace SHA"):
             verify.release_identity("meneau-config", manifest, sha)
 
     def test_no_release_promotion_in_development_mode(self):
@@ -525,8 +525,8 @@ class DocumentationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify.documentation()
 
-    def test_macos_desktop_commands_cover_native_checks(self):
-        rows = verify.record(verify.MATRIX, "matrix")
+    def test_published_macos_desktop_commands_cover_native_checks(self):
+        rows = verify.record(Path(f"docs/verification/{verify.PUBLIC_VERSION}-matrix.md"), "matrix")
         mac = next(row for row in rows if row["platform"] == "macOS"
                    and row["check"] == "Desktop session")
         commands = [part.strip().split() for part in mac["command"].split("&&")]
