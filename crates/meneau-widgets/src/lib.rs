@@ -3,9 +3,11 @@
 #![deny(missing_docs)]
 mod cache;
 pub use cache::ImageCache;
+mod code;
 mod controls;
 mod field;
 mod workspace;
+pub use code::*;
 pub use workspace::*;
 mod heights;
 pub use controls::*;

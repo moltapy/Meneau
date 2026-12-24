@@ -72,6 +72,14 @@ impl DocumentSnapshot for TextBuffer {
     fn offset_to_line(&self, at: RawByteOffset) -> Option<usize> {
         (at <= self.byte_len()).then(|| self.starts.partition_point(|n| *n <= at.0) - 1)
     }
+    fn line_prefix(&self, line: usize, bytes: usize) -> Option<TextSlice<'_>> {
+        let start = self.line_start(line)?;
+        let text = self.line(line)?;
+        Some(TextSlice {
+            start,
+            text: &text[..floor_boundary(text, bytes)],
+        })
+    }
     fn read(&self, r: Range<RawByteOffset>) -> Option<TextSlice<'_>> {
         if !is_boundary(&self.text, r.start) || !is_boundary(&self.text, r.end) {
             return None;

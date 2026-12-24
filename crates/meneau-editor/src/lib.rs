@@ -30,6 +30,18 @@ pub trait DocumentSnapshot {
     fn byte_len(&self) -> RawByteOffset;
     /// Bounded raw slice, excluding invalid cursor boundaries.
     fn read(&self, range: Range<RawByteOffset>) -> Option<TextSlice<'_>>;
+    /// Largest valid prefix of a logical line within a byte budget.
+    /// Indexed stores can override this fallback to seek directly to a boundary.
+    fn line_prefix(&self, line: usize, bytes: usize) -> Option<TextSlice<'_>> {
+        let start = self.line_start(line)?;
+        let limit = self
+            .line_start(line.checked_add(1)?)
+            .unwrap_or_else(|| self.byte_len());
+        let end = start.0.saturating_add(bytes).min(limit.0);
+        (start.0..=end)
+            .rev()
+            .find_map(|at| self.read(start..RawByteOffset(at)))
+    }
     /// Absolute start of a logical line.
     fn line_start(&self, line: usize) -> Option<RawByteOffset>;
     /// Containing logical line.

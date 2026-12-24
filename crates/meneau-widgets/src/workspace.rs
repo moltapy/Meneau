@@ -73,20 +73,8 @@ impl<'a, S: DocumentSnapshot> CodeEditor<'a, S> {
             .clone()
             .take_while(|i| *i < doc.line_count())
             .filter_map(|i| {
-                let start = doc.line_start(i)?;
-                let limit = doc.line_start(i + 1).unwrap_or_else(|| doc.byte_len());
-                let mut end = start.0.saturating_add(self.byte_limit).min(limit.0);
-                let slice = loop {
-                    if let Some(slice) = doc.read(start..RawByteOffset(end)) {
-                        break slice;
-                    }
-                    if end <= start.0
-                        || start.0.saturating_add(self.byte_limit).saturating_sub(end) >= 4
-                    {
-                        return None;
-                    }
-                    end -= 1;
-                };
+                let slice = doc.line_prefix(i, self.byte_limit)?;
+                let start = slice.start;
                 let number = ui
                     .text(&(i + 1).to_string())
                     .width(56)

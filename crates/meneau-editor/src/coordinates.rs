@@ -39,6 +39,30 @@ pub fn is_boundary(text: &str, at: RawByteOffset) -> bool {
     text.is_char_boundary(at.0)
         && GraphemeCursor::new(at.0, text.len(), true).is_boundary(text, 0) == Ok(true)
 }
+/// Clamp a byte budget to the preceding grapheme boundary, including CRLF.
+pub fn floor_boundary(text: &str, offset: usize) -> usize {
+    let pos = text.floor_char_boundary(offset.min(text.len()));
+    let mut cursor = GraphemeCursor::new(pos, text.len(), true);
+    if cursor.is_boundary(text, 0) == Ok(true) {
+        pos
+    } else {
+        cursor.prev_boundary(text, 0).ok().flatten().unwrap_or(0)
+    }
+}
+/// Move a byte offset forward to the next valid grapheme boundary.
+pub fn ceil_boundary(text: &str, offset: usize) -> usize {
+    let pos = text.ceil_char_boundary(offset.min(text.len()));
+    let mut cursor = GraphemeCursor::new(pos, text.len(), true);
+    if cursor.is_boundary(text, 0) == Ok(true) {
+        pos
+    } else {
+        cursor
+            .next_boundary(text, 0)
+            .ok()
+            .flatten()
+            .unwrap_or(text.len())
+    }
+}
 /// Move to the preceding or following whole grapheme.
 pub fn step(
     text: &str,
