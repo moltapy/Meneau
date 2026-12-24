@@ -10,7 +10,7 @@ Follow the crate names to the public source. Use the middle column to import fro
 | Crate | Facade path | When to use it |
 | --- | --- | --- |
 | [meneau](../../../crates/meneau/src/lib.rs) | `meneau` | Combine views, host integration, configuration and opt-in testing through one dependency. |
-| [meneau-ui](../../../crates/meneau-ui/src/lib.rs) | `meneau::ui` | Build widgets and route input. `meneau::runtime` exposes the same reactive runtime as `meneau::ui::runtime`. |
+| [meneau-ui](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/lib.rs) | `meneau::ui` | Build widgets and route input. `meneau::runtime` exposes the same reactive runtime as `meneau::ui::runtime`. |
 | [meneau-core](../../../crates/meneau-core/src/lib.rs) | `meneau::core` | Inspect geometry, retained layout, accessibility trees, and scene commands before rendering. |
 | [meneau-text](../../../crates/meneau-text/src/lib.rs) | `meneau::text` | Measure and shape lines, wrap paragraphs and rasterize glyphs. |
 | [meneau-render](../../../crates/meneau-render/src/lib.rs) | `meneau::render` | Rasterize a scene via `render` for GPU or `software` for CPU. |

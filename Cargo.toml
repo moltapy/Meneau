@@ -15,7 +15,6 @@ members = [
     "crates/meneau-test",
     "crates/meneau-window",
 ]
-exclude = ["crates/meneau-ui"]
 resolver = "3"
 
 [workspace.package]

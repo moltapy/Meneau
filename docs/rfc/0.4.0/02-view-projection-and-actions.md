@@ -201,7 +201,7 @@ pub enum DockOp {
 在阶段 4 批量建设标准控件库时，每个控件必须满足以下 5 条硬性契约：
 
 1. **受控 / 非受控单一写入者声明**：每个交互属性（如选中项、展开态、滚动位置、输入文本）必须在文档与类型签名中明确声明是 **应用受控（Controlled）** 还是 **内核持有（Uncontrolled）**，绝不允许双写竞态。
-2. **零业务数据混装**：彻底消除 `0.3.1` 中 `DataGridModel` 将数据行、排序索引、滚动模型与布局缓存揉成一团的问题（见 [data_grid.rs](../../../crates/meneau-ui/src/runtime/widgets/data_grid.rs#L184)）。虚拟列表、虚拟树、虚拟表格统一采用只读数据源协议：
+2. **零业务数据混装**：彻底消除 `0.3.1` 中 `DataGridModel` 将数据行、排序索引、滚动模型与布局缓存揉成一团的问题（见 [data_grid.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/data_grid.rs#L184)）。虚拟列表、虚拟树、虚拟表格统一采用只读数据源协议：
    ```rust
    pub trait VirtualListSource {
        fn len(&self) -> usize;

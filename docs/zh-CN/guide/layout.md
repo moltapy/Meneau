@@ -72,4 +72,4 @@ fn main() {
 ```
 
 > [!WARNING]
-> 运行时控件统一留在 [Div 树](../../../crates/meneau-ui/src/runtime/element.rs)中。键值属性列表可使用 [Inspector](../components/containers.md#inspector)，需要可拖动分隔线时请用[分栏控件](../cookbook/ide-layout.md)。
+> 运行时控件统一留在 [Div 树](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element.rs)中。键值属性列表可使用 [Inspector](../components/containers.md#inspector)，需要可拖动分隔线时请用[分栏控件](../cookbook/ide-layout.md)。

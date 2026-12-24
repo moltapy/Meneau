@@ -40,7 +40,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 
 点击和激活都绑定同一任务容易重复分发。只留一条路径，验证每次点击只增加一项。
 
-查阅源码 · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs) · [transaction.rs](../../../crates/meneau-ui/src/runtime/transaction.rs)
+查阅源码 · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs) · [transaction.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/transaction.rs)
 
 <!-- anchor: checkbox -->
 ## checkbox
@@ -73,7 +73,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 }
 ```
 
-查阅源码 · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+查阅源码 · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: list-row -->
 ## list_row
@@ -107,7 +107,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 }
 ```
 
-查阅源码 · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+查阅源码 · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: radio -->
 ## radio · radio_group · RadioGroupModel
@@ -136,7 +136,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [radio.rs](../../../crates/meneau-ui/src/runtime/widgets/radio.rs)
+查阅源码 · [radio.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/radio.rs)
 
 <!-- anchor: switch -->
 ## switch · Switch
@@ -164,7 +164,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [switch.rs](../../../crates/meneau-ui/src/runtime/widgets/switch.rs)
+查阅源码 · [switch.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/switch.rs)
 
 <!-- anchor: slider -->
 ## slider · SliderModel
@@ -191,7 +191,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [slider.rs](../../../crates/meneau-ui/src/runtime/widgets/slider.rs)
+查阅源码 · [slider.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/slider.rs)
 
 <!-- anchor: spin-box -->
 ## spin_box · SpinBoxModel
@@ -222,7 +222,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [spin_box.rs](../../../crates/meneau-ui/src/runtime/widgets/spin_box.rs)
+查阅源码 · [spin_box.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/spin_box.rs)
 
 <!-- anchor: progress -->
 ## progress · progress_indeterminate · Progress
@@ -246,6 +246,6 @@ fn main() {
 }
 ```
 
-查阅源码 · [progress.rs](../../../crates/meneau-ui/src/runtime/widgets/progress.rs)
+查阅源码 · [progress.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/progress.rs)
 
 接下来可加入[文本输入](text.md)或[导航](navigation.md)。

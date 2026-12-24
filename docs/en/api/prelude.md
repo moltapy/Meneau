@@ -21,7 +21,7 @@ fn main() {
 }
 ```
 
-Source · [store.rs](../../../crates/meneau-ui/src/runtime/store.rs) · [executor.rs](../../../crates/meneau-ui/src/runtime/executor.rs)
+Source · [store.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/store.rs) · [executor.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/executor.rs)
 
 <!-- anchor: explicit-imports -->
 ## When to import explicitly
@@ -51,7 +51,7 @@ fn main() {
 }
 ```
 
-Source · [command.rs](../../../crates/meneau-ui/src/input/command.rs)
+Source · [command.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/input/command.rs)
 
 <!-- anchor: allowlist -->
 ## Read the export index

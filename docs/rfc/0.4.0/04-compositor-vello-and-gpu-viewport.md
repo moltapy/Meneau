@@ -9,7 +9,7 @@
 ## 1. 统一 2D 词汇与后端中立 `Scene` 协议
 
 1. **词汇标准化**：在 `meneau-core` / `meneau-render` 中对接 `kurbo 0.13`（路径曲线 `BezPath`、变换 `Affine`、几何原语）、`peniko 0.6`（渐变、填充规则、混合模式、画刷）与 `color 0.3`（sRGB / Linear sRGB / Oklab / Display-P3 广色域基础），与 Rust 2D 图形生态保持零转换成本互操作。
-2. **矢量路径下沉**：彻底移除 `0.3.1` 中在 UI runtime 里提前用 `zeno` 栅格化路径为 `ImageData` 的设计（原 [path/raster.rs](../../../crates/meneau-ui/src/runtime/path/raster.rs)）。路径绘制统一作为后端中立的 `SceneCommand::FillPath` / `SceneCommand::StrokePath` 进入 `Scene`，由渲染后端决定最优栅格化与缓存策略。
+2. **矢量路径下沉**：彻底移除 `0.3.1` 中在 UI runtime 里提前用 `zeno` 栅格化路径为 `ImageData` 的设计（原 [path/raster.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/path/raster.rs)）。路径绘制统一作为后端中立的 `SceneCommand::FillPath` / `SceneCommand::StrokePath` 进入 `Scene`，由渲染后端决定最优栅格化与缓存策略。
 3. **新增合成命令**：在 `Scene` 中增加 `SceneCommand::ViewportTexture`，用于将外部 `GpuViewport` 产出的离屏纹理按指定圆角、裁剪、透明度与变换合入主场景。
 
 ---
@@ -49,7 +49,7 @@ flowchart TD
 
 ## 3. 第一公民 `GpuViewport` 扩展协议（3D / 图像插件 / 终端视口）
 
-`0.3.1` 的 [surface.rs](../../../crates/meneau-ui/src/runtime/surface.rs#L16) 仍是基于 2D 命令流的叶节点，无法满足原生 3D 渲染器或 GPU 图像处理管线的直接 `wgpu` 编码需求。`0.4.0` 提供独立低层扩展接口 **`GpuViewport`**：
+`0.3.1` 的 [surface.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/surface.rs#L16) 仍是基于 2D 命令流的叶节点，无法满足原生 3D 渲染器或 GPU 图像处理管线的直接 `wgpu` 编码需求。`0.4.0` 提供独立低层扩展接口 **`GpuViewport`**：
 
 ```rust
 pub struct ViewportTarget<'a> {

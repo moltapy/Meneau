@@ -55,4 +55,4 @@ Expect `Count: 2`. `ui.action` creates a weak binding scoped to this mount. Only
 For a count shared by two windows, use a `Signal`. Reading it with `ui.get` tracks a structural dependency. Use `ui.memo` to track a cached result, like the [dirty flag](why-meneau.md). Handle unavailable values explicitly. If the only output is a color, try [binding it directly](../cookbook/paint-only.md).
 
 > [!TIP]
-> Remove `tx.notify()` and observe the stale label before any unrelated rebuild. Restore it and compare. See [transaction.rs](../../../crates/meneau-ui/src/runtime/transaction.rs) for validation and event capabilities.
+> Remove `tx.notify()` and observe the stale label before any unrelated rebuild. Restore it and compare. See [transaction.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/transaction.rs) for validation and event capabilities.

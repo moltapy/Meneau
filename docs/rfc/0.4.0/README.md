@@ -126,12 +126,12 @@ flowchart TD
 | 0.3.1 源码位置 | 现状评估 | 0.4.0 处置方式 |
 | --- | --- | --- |
 | [layout.rs](../../../crates/meneau-core/src/layout.rs#L214) | 已保留 `TaffyTree`，但每次 `layout(&Element)` 仍递归 `sync_node` 并重建输出树 | **必改**：拆分为持久 `LayoutTree` 增量节点增删改接口，局部样式变化只脏标单个 `taffy::NodeId` |
-| [retained.rs](../../../crates/meneau-ui/src/runtime/element/retained.rs#L224) | 已有 `PaintSlotId` 局部更新，但 Hover/Focus 变更归入 `InteractionChanged` 导致退化重建 | **必改**：提取局部 Paint 补丁机制并剥离 `Entity`；Hover/Focus 仅触发局部状态位与最小脏区 |
+| [retained.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/retained.rs#L224) | 已有 `PaintSlotId` 局部更新，但 Hover/Focus 变更归入 `InteractionChanged` 导致退化重建 | **必改**：提取局部 Paint 补丁机制并剥离 `Entity`；Hover/Focus 仅触发局部状态位与最小脏区 |
 | [accessibility.rs](../../../crates/meneau-window/src/accessibility.rs#L188) | 直接用前序 `ElementId` 当 AccessKit `NodeId`，且未处理 `SetTextSelection` | **必改**：切换为稳定非零 `SemanticId`，补齐 `SetTextSelection` 与虚拟化超视口文本查询 |
 | [app.rs](../../../crates/meneau-window/src/app.rs#L221) & [host/mod.rs](../../../crates/meneau/src/host/mod.rs#L180) | `WindowApp::close_window` 关完最后窗口强退循环；共享更新依赖最早存活窗口 | **必改**：应用生命周期独立于窗口列表，支持 `AppExitPolicy::ExplicitOnly`、托盘常驻与无窗后台任务 |
 | [frame_pipeline.rs](../../../crates/meneau/src/host/frame_pipeline.rs) & [app.rs](../../../crates/meneau-window/src/app.rs#L91) | CPU 基线 / 呈现后 damage 确认、`DeviceGeneration` 跨窗分代恢复非常成熟 | **强烈保留并抽象升级** |
 | [gpu/mod.rs](../../../crates/meneau-render/src/gpu/mod.rs#L44) & [encode.rs](../../../crates/meneau-render/src/gpu/encode.rs#L94) | 支持外部目标纹理、图集、透明层、混合、MSAA 与增量 damage | **作为 0.4 合成器基线，扩展 `GpuViewport` 合成指令** |
-| [controlled.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs) & [projection.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) | 已有 10 万行双投影、版本检查与 CRLF 映射 | **抽离为独立 `meneau-editor`，彻底去除 `Entity` 依赖并强类型化六坐标空间** |
+| [controlled.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs) & [projection.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) | 已有 10 万行双投影、版本检查与 CRLF 映射 | **抽离为独立 `meneau-editor`，彻底去除 `Entity` 依赖并强类型化六坐标空间** |
 | `crates/meneau-ui/src/runtime/{store,element,view,transaction,executor,widgets}` | 深度绑定 GPUI 对象模型与双轨状态 | **彻底废弃移除**（保留可独立复用的纯几何/路径/图标算法与测试用例思路） |
 
 ---

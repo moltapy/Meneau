@@ -66,7 +66,7 @@
         app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Workspace</span> { bar })
     })
 }</code></pre></figure>
-<p>The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/view.rs">view contract</a> borrows <code>self</code> and <code>Ui</code> for one build. The returned <code>Node</code> owns its subtree. <code>into_node()</code> erases the concrete builder type, so different branches can return a label or a panel. <code>ui.child</code> already returns a node with a separate mount.</p>
+<p>The <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/view.rs">view contract</a> borrows <code>self</code> and <code>Ui</code> for one build. The returned <code>Node</code> owns its subtree. <code>into_node()</code> erases the concrete builder type, so different branches can return a label or a panel. <code>ui.child</code> already returns a node with a separate mount.</p>
 <h2 id="read">Read only what the parent needs<a class="permalink" href="#read" aria-label="Link · Read only what the parent needs">#</a></h2>
 <p>If the window title also needs the file name, <code>ui.read(&amp;self.bar)</code> registers the parent as a reader when the borrow succeeds. Handle <code>None</code> for a foreign or currently leased entity. If only the child needs the name, let it read its own field and keep the parent out of this dependency.</p>
 <h2 id="lifetime">Separate mount and model lifetime<a class="permalink" href="#lifetime" aria-label="Link · Separate mount and model lifetime">#</a></h2>

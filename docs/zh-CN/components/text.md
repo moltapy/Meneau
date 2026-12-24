@@ -30,7 +30,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [element.rs](../../../crates/meneau-ui/src/runtime/element.rs)
+查阅源码 · [element.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element.rs)
 
 <!-- anchor: rich-text -->
 ## rich_text · RichText · RichSpan
@@ -52,7 +52,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [rich_text.rs](../../../crates/meneau-ui/src/runtime/widgets/rich_text.rs)
+查阅源码 · [rich_text.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/rich_text.rs)
 
 <!-- anchor: markdown -->
 ## markdown · Markdown
@@ -76,7 +76,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [markdown.rs](../../../crates/meneau-ui/src/runtime/widgets/markdown.rs)
+查阅源码 · [markdown.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/markdown.rs)
 
 <!-- anchor: text-field -->
 ## text_field · TextFieldModel
@@ -103,7 +103,7 @@ fn main() {
 
 输入法组字期间把输入交给控件。逐键替换缓冲区会干扰组字并重置水平滚动。
 
-查阅源码 · [text_field.rs](../../../crates/meneau-ui/src/runtime/widgets/text_field.rs)
+查阅源码 · [text_field.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_field.rs)
 
 <!-- anchor: text-area -->
 ## text_area · TextAreaModel
@@ -130,7 +130,7 @@ fn main() {
 
 `set_text` 会重置滚动并取消预编辑，适合打开新文件等明确的整段替换操作。
 
-查阅源码 · [text_area.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area.rs)
+查阅源码 · [text_area.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area.rs)
 
 <!-- anchor: controlled-text-area -->
 ## ControlledTextArea
@@ -170,4 +170,4 @@ fn main() {
 
 示例只挂载初始投影。接收输入前，先由文档所有者处理 `EditRequested` 并回应每张票据。冲突与跨视图同步见[受控文档协议](../advanced/controlled-document.md)。
 
-查阅源码 · [projection.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) · [controlled.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs)
+查阅源码 · [projection.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) · [controlled.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs)

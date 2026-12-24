@@ -83,7 +83,7 @@
 <ol>
 <li>业务数据放在视图模型里。<code>Surface::State</code> 用于与键、类型和所有者绑定的缓存，身份改变时缓存可能丢失。</li>
 <li>在 <code>prepare</code> 中检查 <code>SurfaceContext::bounds</code> 和 <code>clip</code>，登记具有唯一键的 <code>HitRegion</code>，准备本次绘制数据。用类型化操作传回输入。</li>
-<li>在 <code>draw</code> 中根据这些数据记录命令。返回 <code>SurfaceError</code> 时会同时丢弃暂存的绘制与注册信息。焦点、输入法及无障碍约束见 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/surface.rs">surface.rs</a>。</li>
+<li>在 <code>draw</code> 中根据这些数据记录命令。返回 <code>SurfaceError</code> 时会同时丢弃暂存的绘制与注册信息。焦点、输入法及无障碍约束见 <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/surface.rs">surface.rs</a>。</li>
 </ol>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/advanced/extensions.md">在 GitHub 查看 Markdown 源文 ↗</a>

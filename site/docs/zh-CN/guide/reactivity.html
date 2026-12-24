@@ -66,7 +66,7 @@
 <aside class="alert warning"><strong>注意</strong><p>嵌套更新共享批次。递归借用当前模型会返回 <code>ActionError::ReentrantUpdate</code>。先校验再修改字段，发生 panic 时会释放借用，但已写的数据不会回滚。</p></aside>
 <h2 id="signals">决定在哪里读取值<a class="permalink" href="#signals" aria-label="链接 · 决定在哪里读取值">#</a></h2>
 <p>两扇窗口共享计数时，用 <code>Signal</code>。用 <code>ui.get</code> 读取会追踪结构依赖。用 <code>ui.memo</code> 追踪<a href="why-meneau.html">未保存标记</a>这类缓存结果。请显式处理不可用值。唯一输出是颜色时，可以试试<a href="../cookbook/paint-only.html">直接绑定</a>。</p>
-<aside class="alert tip"><strong>提示</strong><p>暂时删除 <code>tx.notify()</code>，观察其他原因触发重建前仍显示旧值的标签。恢复后再比较。校验和事件能力请看 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/transaction.rs">transaction.rs</a>。</p></aside>
+<aside class="alert tip"><strong>提示</strong><p>暂时删除 <code>tx.notify()</code>，观察其他原因触发重建前仍显示旧值的标签。恢复后再比较。校验和事件能力请看 <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/transaction.rs">transaction.rs</a>。</p></aside>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/guide/reactivity.md">在 GitHub 查看 Markdown 源文 ↗</a>
 <nav class="pager" aria-label="继续阅读"><a href="../guide/views.html" rel="prev"><small>← 上一篇</small>视图与组件组合</a><a href="../guide/layout.html" rel="next"><small>下一篇 →</small>布局与样式</a></nav>

@@ -51,7 +51,7 @@ def main():
         root = Path(temp).resolve()
         for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
             shutil.copyfile(ROOT / name, root / name)
-        shutil.copytree(ROOT / "crates", root / "crates", ignore=shutil.ignore_patterns("meneau-ui"))
+        shutil.copytree(ROOT / "crates", root / "crates")
         for profile, flags in (("debug", []), ("release", ["--release"])):
             result[profile] = measure(root, "build", "--workspace", *flags)
         for example in ("minimal", "workbench"):

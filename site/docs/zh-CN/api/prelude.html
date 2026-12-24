@@ -48,7 +48,7 @@
     <span class="tok-keyword">let</span> _wake: <span class="tok-type">AppWakeHandle</span> = app.<span class="tok-call">wake_handle</span>();
     <span class="tok-call">assert_eq!</span>(total.<span class="tok-call">get</span>(&amp;app), <span class="tok-type">Some</span>(<span class="tok-number">6</span>));
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/store.rs">store.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/executor.rs">executor.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/store.rs">store.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/executor.rs">executor.rs</a></p>
 <h2 id="explicit-imports">何时显式导入<a class="permalink" href="#explicit-imports" aria-label="链接 · 何时显式导入">#</a></h2>
 <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">需求</th><th scope="col">导入</th><th scope="col">门面特性</th></tr></thead><tbody><tr><td>运行时按钮</td><td><code>meneau::prelude::button</code></td><td>无需额外特性</td></tr><tr><td>软件渲染器</td><td><code>meneau::render::CpuRenderer</code></td><td><code>software</code></td></tr><tr><td>命令注册表</td><td><code>meneau::ui::CommandRegistry</code></td><td>无需额外特性</td></tr><tr><td>无窗口会话</td><td><code>meneau::testing::TestSession</code></td><td><code>ui-testing</code> 或 <code>automation</code></td></tr><tr><td>原生应用</td><td><code>meneau::prelude::Application</code></td><td><code>window</code></td></tr><tr><td>本地编辑器</td><td><code>meneau::prelude::TextAreaModel</code></td><td><code>ui-editing</code></td></tr></tbody></table></div>
 <p>这个最小注册表把命令标识与可翻译的标题分开。按 ID 分发后，先检查结果再更新界面。</p>
@@ -62,7 +62,7 @@
     <span class="tok-call">assert_eq!</span>(commands.<span class="tok-call">execute</span>(&amp;<span class="tok-keyword">mut</span> enabled, <span class="tok-string">&quot;wrap&quot;</span>), <span class="tok-type">CommandOutcome</span>::<span class="tok-type">Executed</span>);
     <span class="tok-call">assert!</span>(enabled);
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/input/command.rs">command.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/input/command.rs">command.rs</a></p>
 <h2 id="allowlist">阅读导出索引<a class="permalink" href="#allowlist" aria-label="链接 · 阅读导出索引">#</a></h2>
 <p><a href="https://github.com/moltapy/Meneau/blob/main/scripts/prelude_allowlist.json">白名单</a>按职责、定义模块和所需特性对名称分组。静态文档站在下方展示这份清单。阅读仓库源码时也可以直接检查<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/lib.rs">门面导出</a>。</p>
 <aside class="alert tip"><strong>提示</strong><p><code>meneau_ui::runtime</code> 这样的来源模块说明定义的位置。只依赖 <code>meneau</code> 的应用应通过门面导入。如果找不到方法，还需确认相关 trait 已引入作用域，例如 <code>IntoNode</code>。</p></aside>

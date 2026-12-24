@@ -43,7 +43,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+查阅源码 · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: tab-bar -->
 ## tab_bar · TabBarModel
@@ -68,7 +68,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [tab_bar.rs](../../../crates/meneau-ui/src/runtime/widgets/tab_bar.rs)
+查阅源码 · [tab_bar.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tab_bar.rs)
 
 <!-- anchor: select -->
 ## select · SelectModel · SelectOption
@@ -92,7 +92,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [select.rs](../../../crates/meneau-ui/src/runtime/widgets/select.rs)
+查阅源码 · [select.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/select.rs)
 
 <!-- anchor: menu -->
 ## menu · MenuModel
@@ -116,7 +116,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [menu.rs](../../../crates/meneau-ui/src/runtime/widgets/menu.rs)
+查阅源码 · [menu.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/menu.rs)
 
 <!-- anchor: menu-bar -->
 ## menu_bar · MenuBarModel · MenuBarItem
@@ -145,7 +145,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [menu_bar.rs](../../../crates/meneau-ui/src/runtime/widgets/menu_bar.rs)
+查阅源码 · [menu_bar.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/menu_bar.rs)
 
 <!-- anchor: toolbar -->
 ## toolbar · ToolbarModel · ToolbarItem
@@ -174,7 +174,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [toolbar.rs](../../../crates/meneau-ui/src/runtime/widgets/toolbar.rs)
+查阅源码 · [toolbar.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/toolbar.rs)
 
 <!-- anchor: command-palette -->
 ## command_palette · CommandPaletteModel · CommandPaletteHost
@@ -206,7 +206,7 @@ fn main() {
 
 结合 `CommandRegistry` 与 `Keymap` 快捷键提示的完整桌面示例见下方源码（需要 `window`、`ui-editing` 和 `theme-config`）。
 
-查阅源码 · [command_palette.rs](../../../crates/meneau-ui/src/runtime/widgets/command_palette.rs) · [command_palette.rs](../../../crates/meneau/examples/command_palette.rs)
+查阅源码 · [command_palette.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/command_palette.rs) · [command_palette.rs](../../../crates/meneau/examples/command_palette.rs)
 
 <!-- anchor: tooltip -->
 ## tooltip · Tooltip
@@ -228,7 +228,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [tooltip.rs](../../../crates/meneau-ui/src/runtime/widgets/tooltip.rs)
+查阅源码 · [tooltip.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tooltip.rs)
 
 <!-- anchor: popover -->
 ## popover
@@ -251,7 +251,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [popover.rs](../../../crates/meneau-ui/src/runtime/widgets/popover.rs)
+查阅源码 · [popover.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/popover.rs)
 
 <!-- anchor: modal -->
 ## modal
@@ -275,7 +275,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [modal.rs](../../../crates/meneau-ui/src/runtime/widgets/modal.rs)
+查阅源码 · [modal.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/modal.rs)
 
 <!-- anchor: dialog -->
 ## dialog · Dialog
@@ -304,7 +304,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [dialog.rs](../../../crates/meneau-ui/src/runtime/widgets/dialog.rs)
+查阅源码 · [dialog.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/dialog.rs)
 
 <!-- anchor: toast -->
 ## toast · Toast · ToastKind
@@ -328,6 +328,6 @@ fn main() {
 }
 ```
 
-查阅源码 · [toast.rs](../../../crates/meneau-ui/src/runtime/widgets/toast.rs)
+查阅源码 · [toast.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/toast.rs)
 
 快捷键路由详见[输入、焦点与命令](../guide/input.md)。

@@ -72,4 +72,4 @@ fn main() {
 ```
 
 > [!WARNING]
-> Keep runtime controls inside the [Div tree](../../../crates/meneau-ui/src/runtime/element.rs). For two-column property lists use [Inspector](../components/containers.md#inspector), and for a draggable divider use a [splitter](../cookbook/ide-layout.md).
+> Keep runtime controls inside the [Div tree](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element.rs). For two-column property lists use [Inspector](../components/containers.md#inspector), and for a draggable divider use a [splitter](../cookbook/ide-layout.md).

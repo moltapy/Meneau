@@ -48,7 +48,7 @@
         .<span class="tok-call">size</span>(<span class="tok-call">px</span>(<span class="tok-number">14.0</span>)).<span class="tok-call">color</span>(<span class="tok-type">Color</span>::<span class="tok-type">BLACK</span>).<span class="tok-call">truncate</span>();
     <span class="tok-keyword">let</span> _row = <span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">150.0</span>)).<span class="tok-call">bg</span>(<span class="tok-type">Color</span>::<span class="tok-type">WHITE</span>).<span class="tok-call">child</span>(path).<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element.rs">element.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element.rs">element.rs</a></p>
 <h2 id="rich-text">rich_text · RichText · RichSpan<a class="permalink" href="#rich-text" aria-label="链接 · rich_text · RichText · RichSpan">#</a></h2>
 <p>只强调句子中的一个词时，按阅读顺序添加片段，整句仍是同一段富文本。空格需要写入字符串。用 <code>plain_text()</code> 检查拼接结果，再添加样式或链接回调。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -61,7 +61,7 @@
     <span class="tok-call">assert_eq!</span>(status.<span class="tok-call">plain_text</span>(), <span class="tok-string">&quot;Build succeeded&quot;</span>);
     <span class="tok-keyword">let</span> _node = status.<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/rich_text.rs">rich_text.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/rich_text.rs">rich_text.rs</a></p>
 <h2 id="markdown">markdown · Markdown<a class="permalink" href="#markdown" aria-label="链接 · markdown · Markdown">#</a></h2>
 <p>帮助面板包含标题、列表和围栏代码时可直接传入源文本。渲染器支持 CommonMark 子集。显式处理链接，例如先匹配已知目标再进入设置页，切勿把任意文本直接传给系统启动器。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -76,7 +76,7 @@
         });
     <span class="tok-keyword">let</span> _node = help.<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/markdown.rs">markdown.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/markdown.rs">markdown.rs</a></p>
 <h2 id="text-field">text_field · TextFieldModel<a class="permalink" href="#text-field" aria-label="链接 · text_field · TextFieldModel">#</a></h2>
 <p>初始化时只创建一次实体。视图使用同一个句柄重建输入框，焦点身份就能保持稳定。实时筛选用 <code>on_change</code>，回车提交用 <code>on_submit</code>。需要主动聚焦时读取模型的 <code>focus_id()</code>。</p>
 <p class="feature">依赖 · <code>ui-editing</code>。</p>
@@ -93,7 +93,7 @@
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
 <p>输入法组字期间把输入交给控件。逐键替换缓冲区会干扰组字并重置水平滚动。</p>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_field.rs">text_field.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_field.rs">text_field.rs</a></p>
 <h2 id="text-area">text_area · TextAreaModel<a class="permalink" href="#text-area" aria-label="链接 · text_area · TextAreaModel">#</a></h2>
 <p>本地多行缓冲区从实体读取选区，通过 <code>on_change</code> 处理修改。更细粒度的监听需要区分 <code>TextAreaEvent::Changed</code>、<code>SelectionChanged</code> 和 <code>PreeditChanged</code>。移动光标或输入法组字不应触发保存。</p>
 <p class="feature">依赖 · <code>ui-editing</code>。</p>
@@ -110,7 +110,7 @@
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
 <p><code>set_text</code> 会重置滚动并取消预编辑，适合打开新文件等明确的整段替换操作。</p>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area.rs">text_area.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area.rs">text_area.rs</a></p>
 <h2 id="controlled-text-area">ControlledTextArea<a class="permalink" href="#controlled-text-area" aria-label="链接 · ControlledTextArea">#</a></h2>
 <p>多个编辑器共享一个缓冲区时，从 <code>TextSnapshot</code> 投影一段逻辑行。这个单行快照由一个三字节汉字和一个 ASCII 字符组成。光标位于第 3 字节偏移，即汉字后方。偏移 1 会切开这个字符。</p>
 <p class="feature">依赖 · <code>ui-editing</code>。</p>
@@ -140,7 +140,7 @@
     <span class="tok-keyword">let</span> _node = editor.<span class="tok-call">element</span>().<span class="tok-call">into_node</span>();
 }</code></pre></figure>
 <p>示例只挂载初始投影。接收输入前，先由文档所有者处理 <code>EditRequested</code> 并回应每张票据。冲突与跨视图同步见<a href="../advanced/controlled-document.html">受控文档协议</a>。</p>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs">projection.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs">controlled.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs">projection.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs">controlled.rs</a></p>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/components/text.md">在 GitHub 查看 Markdown 源文 ↗</a>
 <nav class="pager" aria-label="继续阅读"><a href="../components/basic.html" rel="prev"><small>← 上一篇</small>基础交互控件</a><a href="../components/containers.html" rel="next"><small>下一篇 →</small>容器与虚拟化</a></nav>

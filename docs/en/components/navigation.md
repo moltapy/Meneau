@@ -43,7 +43,7 @@ fn main() {
 }
 ```
 
-Source · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+Source · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: tab-bar -->
 ## tab_bar · TabBarModel
@@ -68,7 +68,7 @@ fn main() {
 }
 ```
 
-Source · [tab_bar.rs](../../../crates/meneau-ui/src/runtime/widgets/tab_bar.rs)
+Source · [tab_bar.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tab_bar.rs)
 
 <!-- anchor: select -->
 ## select · SelectModel · SelectOption
@@ -92,7 +92,7 @@ fn main() {
 }
 ```
 
-Source · [select.rs](../../../crates/meneau-ui/src/runtime/widgets/select.rs)
+Source · [select.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/select.rs)
 
 <!-- anchor: menu -->
 ## menu · MenuModel
@@ -116,7 +116,7 @@ fn main() {
 }
 ```
 
-Source · [menu.rs](../../../crates/meneau-ui/src/runtime/widgets/menu.rs)
+Source · [menu.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/menu.rs)
 
 <!-- anchor: menu-bar -->
 ## menu_bar · MenuBarModel · MenuBarItem
@@ -145,7 +145,7 @@ fn main() {
 }
 ```
 
-Source · [menu_bar.rs](../../../crates/meneau-ui/src/runtime/widgets/menu_bar.rs)
+Source · [menu_bar.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/menu_bar.rs)
 
 <!-- anchor: toolbar -->
 ## toolbar · ToolbarModel · ToolbarItem
@@ -174,7 +174,7 @@ fn main() {
 }
 ```
 
-Source · [toolbar.rs](../../../crates/meneau-ui/src/runtime/widgets/toolbar.rs)
+Source · [toolbar.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/toolbar.rs)
 
 <!-- anchor: command-palette -->
 ## command_palette · CommandPaletteModel · CommandPaletteHost
@@ -206,7 +206,7 @@ fn main() {
 
 For full desktop integration with `CommandRegistry` and `Keymap` shortcut hints, see the linked example (requires `window`, `ui-editing`, and `theme-config`).
 
-Source · [command_palette.rs](../../../crates/meneau-ui/src/runtime/widgets/command_palette.rs) · [command_palette.rs](../../../crates/meneau/examples/command_palette.rs)
+Source · [command_palette.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/command_palette.rs) · [command_palette.rs](../../../crates/meneau/examples/command_palette.rs)
 
 <!-- anchor: tooltip -->
 ## tooltip · Tooltip
@@ -228,7 +228,7 @@ fn main() {
 }
 ```
 
-Source · [tooltip.rs](../../../crates/meneau-ui/src/runtime/widgets/tooltip.rs)
+Source · [tooltip.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tooltip.rs)
 
 <!-- anchor: popover -->
 ## popover
@@ -251,7 +251,7 @@ fn main() {
 }
 ```
 
-Source · [popover.rs](../../../crates/meneau-ui/src/runtime/widgets/popover.rs)
+Source · [popover.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/popover.rs)
 
 <!-- anchor: modal -->
 ## modal
@@ -275,7 +275,7 @@ fn main() {
 }
 ```
 
-Source · [modal.rs](../../../crates/meneau-ui/src/runtime/widgets/modal.rs)
+Source · [modal.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/modal.rs)
 
 <!-- anchor: dialog -->
 ## dialog · Dialog
@@ -304,7 +304,7 @@ fn main() {
 }
 ```
 
-Source · [dialog.rs](../../../crates/meneau-ui/src/runtime/widgets/dialog.rs)
+Source · [dialog.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/dialog.rs)
 
 <!-- anchor: toast -->
 ## toast · Toast · ToastKind
@@ -328,6 +328,6 @@ fn main() {
 }
 ```
 
-Source · [toast.rs](../../../crates/meneau-ui/src/runtime/widgets/toast.rs)
+Source · [toast.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/toast.rs)
 
 See [input and commands](../guide/input.md) for routing keyboard shortcuts.

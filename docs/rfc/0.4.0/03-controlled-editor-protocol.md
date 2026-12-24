@@ -2,7 +2,7 @@
 
 - **所属文档集**：[Meneau 0.4.0 RFC 总纲](README.md)
 - **对应 Crate**：`meneau-editor`（Layer 3，`#![forbid(unsafe_code)]`，仅依赖 `meneau-core` 与 `meneau-text`）
-- **核心目标**：将 `0.3.1` 中已验证的 [controlled.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs) 与 [projection.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) 彻底从 `Entity`/`AppContext` 解耦为独立的一等编辑协议 crate，确保 10 万行以上双视图编辑、CRLF 保留、中文 IME 与屏幕阅读器无障碍编辑具备严格数学语义。
+- **核心目标**：将 `0.3.1` 中已验证的 [controlled.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs) 与 [projection.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) 彻底从 `Entity`/`AppContext` 解耦为独立的一等编辑协议 crate，确保 10 万行以上双视图编辑、CRLF 保留、中文 IME 与屏幕阅读器无障碍编辑具备严格数学语义。
 
 ---
 

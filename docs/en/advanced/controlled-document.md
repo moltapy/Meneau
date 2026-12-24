@@ -96,7 +96,7 @@ If projection validation fails, fix the projection and retry publication with th
 <!-- anchor: large-file -->
 ## Reproduce the two-view case
 
-Run this at the workspace root. The [100,000-line example](../../../crates/meneau/examples/controlled_document.rs) pages 256 lines at a time, stores inverse patches for undo and redo and uses separate resolution and publication. Compare the [protocol checks](../../../crates/meneau-ui/tests/controlled_document.rs) for repeated or out-of-order replies.
+Run this at the workspace root. The [100,000-line example](../../../crates/meneau/examples/controlled_document.rs) pages 256 lines at a time, stores inverse patches for undo and redo and uses separate resolution and publication. Compare the [protocol checks](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/tests/controlled_document.rs) for repeated or out-of-order replies.
 
 ```bash
 cargo run --locked -p meneau --example controlled_document -- --verify-json
