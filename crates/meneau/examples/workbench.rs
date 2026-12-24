@@ -324,6 +324,8 @@ impl Projection<'_> {
     }
 }
 struct Workbench {
+    #[cfg(all(feature = "devtools", any(windows, unix)))]
+    observer: Option<meneau::desktop::ipc::Server>,
     files: Files,
     model: Workspace,
     views: BTreeMap<WindowKey, Region<u64>>,
@@ -565,6 +567,10 @@ impl DesktopProgram for Workbench {
         false
     }
     fn presented(&mut self, t: &FrameTraceRecord) -> bool {
+        #[cfg(all(feature = "devtools", any(windows, unix)))]
+        if let Some(server) = &self.observer {
+            server.observe(t);
+        }
         if self.smoke {
             println!(
                 "Presented {:?}, {} nodes",
@@ -593,6 +599,12 @@ impl DesktopProgram for Workbench {
 fn main() -> Result<(), String> {
     let smoke = std::env::args().any(|s| s == "--smoke");
     let app = Workbench {
+        #[cfg(all(feature = "devtools", any(windows, unix)))]
+        observer: std::env::args()
+            .find_map(|arg| arg.strip_prefix("--inspect=").map(str::to_owned))
+            .map(|name| meneau::desktop::ipc::Server::listen(&name, 120))
+            .transpose()
+            .map_err(|e| e.to_string())?,
         files: Files::default(),
         model: Workspace::new(),
         views: BTreeMap::new(),

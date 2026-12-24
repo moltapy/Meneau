@@ -13,6 +13,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [bitflags](https://docs.rs/crate/bitflags/2.13.2) | `2.13.2` | `MIT OR Apache-2.0` |
 | [bytemuck](https://docs.rs/crate/bytemuck/1.25.2) | `1.25.2` | `Zlib OR Apache-2.0 OR MIT` |
 | [color](https://docs.rs/crate/color/0.3.3) | `0.3.3` | `Apache-2.0 OR MIT` |
+| [concurrent-queue](https://docs.rs/crate/concurrent-queue/2.5.0) | `2.5.0` | `Apache-2.0 OR MIT` |
 | [cosmic-text](https://docs.rs/crate/cosmic-text/0.19.0) | `0.19.0` | `MIT OR Apache-2.0` |
 | [epaint_default_fonts](https://docs.rs/crate/epaint_default_fonts/0.32.3) | `0.32.3` | `(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0` |
 | [fontdb](https://docs.rs/crate/fontdb/0.23.0) | `0.23.0` | `MIT` |
@@ -34,6 +35,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [swash](https://docs.rs/crate/swash/0.2.11) | `0.2.11` | `Apache-2.0 OR MIT` |
 | [taffy](https://docs.rs/crate/taffy/0.17.0) | `0.17.0` | `MIT` |
 | [thiserror](https://docs.rs/crate/thiserror/2.0.21) | `2.0.21` | `MIT OR Apache-2.0` |
+| [tokio](https://docs.rs/crate/tokio/1.54.1) | `1.54.1` | `MIT` |
 | [toml](https://docs.rs/crate/toml/1.2.2+spec-1.1.0) | `1.2.2+spec-1.1.0` | `MIT OR Apache-2.0` |
 | [tracing](https://docs.rs/crate/tracing/0.1.44) | `0.1.44` | `MIT` |
 | [ttf-parser](https://docs.rs/crate/ttf-parser/0.25.1) | `0.25.1` | `MIT OR Apache-2.0` |

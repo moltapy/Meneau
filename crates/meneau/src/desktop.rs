@@ -2,6 +2,8 @@
 mod effects;
 #[cfg(feature = "render")]
 mod graphics;
+#[cfg(all(feature = "devtools", any(windows, unix)))]
+pub mod ipc;
 mod single;
 mod text;
 use crate::{

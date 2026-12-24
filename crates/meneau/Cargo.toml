@@ -23,10 +23,13 @@ render = ["dep:wgpu", "dep:pollster", "dep:meneau-render", "meneau-render/gpu"]
 software = ["dep:meneau-render", "meneau-render/software"]
 theme-config = ["meneau-theme/config"]
 ui-testing = ["dep:meneau-test", "software"]
-devtools = ["dep:meneau-devtools"]
+devtools = ["dep:meneau-devtools", "dep:tokio", "dep:concurrent-queue", "dep:serde_json"]
 asset-reload = ["meneau-render?/asset-reload", "meneau-window?/asset-reload"]
 
 [dependencies]
+tokio = { workspace = true, optional = true, features = ["rt", "sync", "net", "io-util", "time"] }
+concurrent-queue = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 softbuffer = { version = "0.4", optional = true }
 wgpu = {workspace = true, optional = true}
 pollster = {workspace = true, optional = true}
@@ -72,3 +75,8 @@ required-features = ["software"]
 [[example]]
 name = "controls"
 required-features = ["window", "software"]
+
+[[bin]]
+name = "meneau-inspector"
+path = "src/inspector.rs"
+required-features = ["devtools", "window", "software"]

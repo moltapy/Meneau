@@ -408,3 +408,30 @@ fn localized_text_patch_requires_fixed_geometry() {
     assert!(k.semantic_snapshot().contains("00:01"));
     assert!(k.scene().texts().iter().any(|v| v.text.as_ref() == "00:01"));
 }
+
+#[cfg(all(feature = "devtools", feature = "window", any(windows, unix)))]
+#[test]
+#[ignore = "requires an interactive desktop"]
+fn external_timeline_presents_production_sample() {
+    use std::{process::Command, time::Duration};
+    let name = format!("frames-{}", std::process::id());
+    let server = meneau::desktop::ipc::Server::listen(&name, 10).unwrap();
+    let mut k = window(3);
+    let buttons = panel(&mut k);
+    k.hover(Some(buttons[1]));
+    server.observe(&committed(&mut k).trace);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_meneau-inspector"))
+        .args([name.as_str(), "--smoke"])
+        .spawn()
+        .unwrap();
+    for _ in 0..200 {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success());
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    panic!("inspector did not present a sample");
+}

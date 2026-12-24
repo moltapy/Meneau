@@ -1,6 +1,7 @@
 //! Passive, bounded observers of production frame records.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+use meneau_kernel::{FrameTimingsUs, WindowKey};
 pub use meneau_kernel::{FrameTraceRecord, KernelDiagnostics, RegionTrace};
 use std::collections::VecDeque;
 /// Protocol shared with local diagnostic clients.
@@ -43,4 +44,28 @@ impl Timeline {
     pub fn export(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(&(PROTOCOL, &self.records))
     }
+}
+
+/// Numeric allowlist. No document data, free-form reasons or input payloads cross the wire.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sample {
+    /// Originating window.
+    pub window: WindowKey,
+    /// Per-window frame sequence.
+    pub frame: u64,
+    /// Number of projected regions.
+    pub projections: u32,
+    /// Nodes visited during reconciliation.
+    pub reconciled: u32,
+    /// Number of layout boxes updated.
+    pub layout: u32,
+    /// Number of paint fragments updated.
+    pub painted: u32,
+    /// Number of stale deliveries.
+    pub rejected: usize,
+    /// Per-stage CPU timings in microseconds.
+    pub timings: FrameTimingsUs,
+    /// Cumulative server queue overruns.
+    pub dropped: u64,
 }
