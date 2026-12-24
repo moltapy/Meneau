@@ -1,5 +1,9 @@
 //! A small application-owned document for form fields and editable panes.
 use crate::*;
+mod commands;
+mod lines;
+pub use commands::LineEdit;
+use lines::Lines;
 use std::collections::VecDeque;
 use unicode_segmentation::UnicodeSegmentation;
 /// Keyboard navigation in a logical document.
@@ -25,6 +29,8 @@ pub enum Motion {
 }
 struct Change {
     at: usize,
+    previous: Revision,
+    current: Revision,
     old: String,
     new: String,
     before: RawSelection,
@@ -43,7 +49,11 @@ pub struct TextBuffer {
     text: String,
     selection: RawSelection,
     preedit: String,
-    starts: Vec<usize>,
+    starts: Lines,
+    state: Revision,
+    saved: Revision,
+    history_budget: usize,
+    limit: usize,
     undo: VecDeque<Change>,
     redo: Vec<Change>,
     bytes: usize,
@@ -67,10 +77,10 @@ impl DocumentSnapshot for TextBuffer {
         self.starts.len()
     }
     fn line_start(&self, i: usize) -> Option<RawByteOffset> {
-        self.starts.get(i).copied().map(RawByteOffset)
+        self.starts.get(i).map(RawByteOffset)
     }
     fn offset_to_line(&self, at: RawByteOffset) -> Option<usize> {
-        (at <= self.byte_len()).then(|| self.starts.partition_point(|n| *n <= at.0) - 1)
+        (at <= self.byte_len()).then(|| self.starts.row(at.0))
     }
     fn line_prefix(&self, line: usize, bytes: usize) -> Option<TextSlice<'_>> {
         let start = self.line_start(line)?;
@@ -93,20 +103,44 @@ impl DocumentSnapshot for TextBuffer {
 impl TextBuffer {
     /// Open text without changing its line endings.
     pub fn new(id: DocumentId, text: String) -> Self {
-        let starts = std::iter::once(0)
-            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
-            .collect();
+        let starts = Lines::new(&text);
         Self {
             id,
             text,
             starts,
             revision: Revision(0),
+            state: Revision(0),
+            saved: Revision(0),
+            history_budget: 8 * 1024 * 1024,
+            limit: usize::MAX,
             selection: RawSelection::default(),
             preedit: String::new(),
             undo: VecDeque::new(),
             redo: vec![],
             bytes: 0,
         }
+    }
+    /// Cap future edits in raw UTF-8 bytes. Never truncate text or prevent undo.
+    pub fn set_byte_limit(&mut self, limit: usize) {
+        self.limit = limit.max(self.text.len());
+    }
+    /// Mark the current history position as saved after a successful write.
+    pub fn mark_saved(&mut self) {
+        self.saved = self.state;
+    }
+    /// Compare history positions in constant time. Undoing to the save point
+    /// clears this flag. Retyping identical bytes creates a distinct edit.
+    pub fn is_modified(&self) -> bool {
+        self.saved != self.state
+    }
+    /// Set the maximum retained delta payload in bytes. Shrinking drops redo
+    /// and evicts old entries. One change larger than the budget clears history.
+    pub fn set_history_budget(&mut self, bytes: usize) {
+        if bytes < self.history_budget {
+            self.redo.clear();
+        }
+        self.history_budget = bytes;
+        self.trim_history();
     }
     /// Authoritative text, excluding any IME overlay.
     pub fn text(&self) -> &str {
@@ -128,8 +162,8 @@ impl TextBuffer {
     }
     /// Read a logical line without its terminator.
     pub fn line(&self, row: usize) -> Option<&str> {
-        let start = *self.starts.get(row)?;
-        let end = self.starts.get(row + 1).copied().unwrap_or(self.text.len());
+        let start = self.starts.get(row)?;
+        let end = self.starts.get(row + 1).unwrap_or(self.text.len());
         Some(self.text[start..end].trim_end_matches(['\r', '\n']))
     }
     /// Pending IME content.
@@ -175,7 +209,7 @@ impl TextBuffer {
         let row = self.row();
         let p = self.selection.focus;
         let r = self.selection.range();
-        let start = self.starts[row];
+        let start = self.starts.get(row).unwrap_or_default();
         let at = match m {
             Motion::Left | Motion::Right => {
                 let right = matches!(m, Motion::Right);
@@ -201,7 +235,7 @@ impl TextBuffer {
                     .grapheme_indices(true)
                     .nth(n)
                     .map_or(line.len(), |p| p.0);
-                RawByteOffset(self.starts[dest] + col)
+                RawByteOffset(self.starts.get(dest).unwrap_or_default() + col)
             }
         };
         self.select_to(at, extend);
@@ -227,6 +261,15 @@ impl TextBuffer {
     }
     /// Checked replacement for one editing transaction.
     pub fn replace(&mut self, r: Range<RawByteOffset>, t: &str) -> bool {
+        if r.start > r.end
+            || r.end.0 > self.text.len()
+            || t.len()
+                > self
+                    .limit
+                    .saturating_sub(self.text.len() - (r.end.0 - r.start.0))
+        {
+            return false;
+        }
         let request = EditRequest {
             document: self.id,
             view: EditorViewId(self.id.0),
@@ -236,6 +279,9 @@ impl TextBuffer {
         if request.validate(self).is_err() || r.is_empty() && t.is_empty() {
             return false;
         }
+        let EditIntent::ReplaceRange(_, new) = request.intent else {
+            return false;
+        };
         let before = self.selection;
         let at = r.start.0;
         let old = self.text[at..r.end.0].to_owned();
@@ -248,33 +294,29 @@ impl TextBuffer {
         let change = Change {
             at,
             old,
-            new: t.into(),
+            new,
+            previous: self.state,
+            current: self.revision,
             before,
             after: self.selection,
         };
+        self.state = self.revision;
         self.redo.clear();
         self.bytes += change.bytes();
         self.undo.push_back(change);
-        while self.undo.len() > 256 || self.bytes > 8 * 1024 * 1024 {
+        self.trim_history();
+        true
+    }
+    fn trim_history(&mut self) {
+        while self.undo.len() > 256 || self.bytes > self.history_budget {
             let Some(old) = self.undo.pop_front() else {
                 break;
             };
             self.bytes -= old.bytes();
         }
-        true
     }
     fn splice(&mut self, start: usize, end: usize, t: &str) {
-        let left = self.starts.partition_point(|v| *v <= start);
-        let right = self.starts.partition_point(|v| *v <= end);
-        if t.len() != end - start {
-            for v in &mut self.starts[right..] {
-                *v = *v - (end - start) + t.len()
-            }
-        }
-        self.starts.splice(
-            left..right,
-            t.match_indices('\n').map(|(i, _)| start + i + 1),
-        );
+        self.starts.splice(start, end, t);
         self.text.replace_range(start..end, t);
         self.revision.0 += 1;
         self.preedit.clear()
@@ -285,6 +327,7 @@ impl TextBuffer {
             return false;
         };
         self.splice(c.at, c.at + c.new.len(), &c.old);
+        self.state = c.previous;
         self.selection = c.before;
         self.bytes -= c.bytes();
         self.redo.push(c);
@@ -296,6 +339,7 @@ impl TextBuffer {
             return false;
         };
         self.splice(c.at, c.at + c.old.len(), &c.new);
+        self.state = c.current;
         self.selection = c.after;
         self.bytes += c.bytes();
         self.undo.push_back(c);
