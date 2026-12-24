@@ -1,0 +1,172 @@
+{
+  "runs": [
+    {
+      "started_utc": "2026-12-24T16:14:56.978743+00:00",
+      "revision": "27516e4d9c3219e7bd0ce69630f58521f725dee0",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 16563,
+            "p95_us": 17079,
+            "p99_us": 17613,
+            "max_us": 33378,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 16607,
+            "p95_us": 16988,
+            "p99_us": 17465,
+            "max_us": 33361,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T16:18:34.236028+00:00",
+      "revision": "9b58f70579fd4949a7f3e46d4afefb1de26908d0",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 16585,
+            "p95_us": 17156,
+            "p99_us": 17708,
+            "max_us": 32294,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 16619,
+            "p95_us": 17015,
+            "p99_us": 17714,
+            "max_us": 32343,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    }
+  ],
+  "viewport_smoke": {
+    "revision": "9b58f70579fd4949a7f3e46d4afefb1de26908d0",
+    "command": "cargo run --release --locked -p meneau --all-features --example gpu_studio -- --profile --smoke",
+    "samples": [
+      {
+        "window": 1,
+        "frame": 1,
+        "viewport": 1,
+        "generation": 1,
+        "cpu_us": 22,
+        "gpu_ns": 5664
+      },
+      {
+        "window": 2,
+        "frame": 1,
+        "viewport": 1,
+        "generation": 1,
+        "cpu_us": 6,
+        "gpu_ns": 5312
+      },
+      {
+        "window": 1,
+        "frame": 2,
+        "viewport": 1,
+        "generation": 1,
+        "cpu_us": 4,
+        "gpu_ns": 3808
+      },
+      {
+        "window": 2,
+        "frame": 2,
+        "viewport": 1,
+        "generation": 1,
+        "cpu_us": 3,
+        "gpu_ns": 2976
+      },
+      {
+        "window": 1,
+        "frame": 4,
+        "viewport": 1,
+        "generation": 2,
+        "cpu_us": 6,
+        "gpu_ns": 6176
+      },
+      {
+        "window": 2,
+        "frame": 4,
+        "viewport": 1,
+        "generation": 2,
+        "cpu_us": 7,
+        "gpu_ns": 5568
+      },
+      {
+        "window": 1,
+        "frame": 5,
+        "viewport": 1,
+        "generation": 2,
+        "cpu_us": 2,
+        "gpu_ns": 3936
+      },
+      {
+        "window": 2,
+        "frame": 5,
+        "viewport": 1,
+        "generation": 2,
+        "cpu_us": 2,
+        "gpu_ns": 2976
+      }
+    ]
+  }
+}

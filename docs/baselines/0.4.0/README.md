@@ -90,3 +90,25 @@ and keyboard dispatch plus a deterministic pixel and semantics round trip.
 Run `cargo test --locked -p meneau --all-features --example gallery` separately
 from the workspace suite. The [development guide](../../implementation/0.4.0-authoring.en.md)
 documents the sampled inspector, control boundaries and native limitations.
+
+## Workspace interactions and inspection
+
+[Local observations](phase-4-workspace.json) cover the editor viewport, paged
+table, split preview, tab reorder, tree inspection and optional GPU timing.
+Each cadence run collected 240 intervals per window with profiling disabled.
+Checks 1–11 passed, with zero steady-state view calls in both windows. The
+60 Hz desktop remains unqualified for the physical 120 Hz test. Strict status
+remains NO-GO and development entry remains conditional.
+
+| Code revision | Window 1 P50 / P99 (ms) | Window 2 P50 / P99 (ms) |
+| --- | ---: | ---: |
+| `27516e4` | 16.563 / 17.613 | 16.607 / 17.465 |
+| `9b58f70` | 16.585 / 17.708 | 16.619 / 17.714 |
+
+A separate profiling smoke test returned viewport timestamps from both
+windows before and after simulated device loss. The eight samples measure
+only the plugin commands. They exclude presentation waits and cannot
+attribute the tail of the cadence distribution. Reconnecting an independent
+tree inspector succeeded on both an idle Workbench and an animating GPU
+Studio after startup. Run the [inspector checks](../../implementation/0.4.0-authoring.en.md)
+on an interactive desktop.
