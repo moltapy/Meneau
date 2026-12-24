@@ -1,0 +1,202 @@
+{
+  "runs": [
+    {
+      "started_utc": "2026-12-24T15:17:39.318308+00:00",
+      "revision": "70dda3a37466fbdc2e696b068411b46f1a8e36e9",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 16452,
+            "p95_us": 17101,
+            "p99_us": 18001,
+            "max_us": 33344,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 16549,
+            "p95_us": 16951,
+            "p99_us": 17372,
+            "max_us": 33214,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T15:19:07.719312+00:00",
+      "revision": "70dda3a37466fbdc2e696b068411b46f1a8e36e9",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 16535,
+            "p95_us": 17061,
+            "p99_us": 17861,
+            "max_us": 33057,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 16575,
+            "p95_us": 17008,
+            "p99_us": 17721,
+            "max_us": 33137,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T15:19:37.023812+00:00",
+      "revision": "70dda3a37466fbdc2e696b068411b46f1a8e36e9",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 16470,
+            "p95_us": 17081,
+            "p99_us": 31569,
+            "max_us": 47301,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 16561,
+            "p95_us": 16995,
+            "p99_us": 31568,
+            "max_us": 47123,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    }
+  ],
+  "workspace_build": {
+    "os": "Windows",
+    "machine": "AMD64",
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "debug": {
+      "seconds": 35.334,
+      "peak_tree_rss_bytes": 4061573120
+    },
+    "release": {
+      "seconds": 47.784,
+      "peak_tree_rss_bytes": 4527849472
+    },
+    "minimal": {
+      "bytes": 494080
+    },
+    "workbench": {
+      "bytes": 5827072
+    },
+    "incremental": {
+      "seconds": 3.659,
+      "peak_tree_rss_bytes": 3352682496
+    },
+    "check": {
+      "seconds": 21.765,
+      "peak_tree_rss_bytes": 3130830848
+    },
+    "delta_percent": {
+      "debug": {
+        "seconds": 3.24,
+        "peak_tree_rss_bytes": -5.63
+      },
+      "release": {
+        "seconds": -1.11,
+        "peak_tree_rss_bytes": -10.35
+      },
+      "minimal": {
+        "bytes": 0.0
+      },
+      "workbench": {
+        "bytes": 1079.38
+      },
+      "incremental": {
+        "seconds": 141.84,
+        "peak_tree_rss_bytes": 97.21
+      },
+      "check": {
+        "seconds": 6.64,
+        "peak_tree_rss_bytes": -10.88
+      }
+    }
+  }
+}

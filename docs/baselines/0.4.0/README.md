@@ -58,3 +58,35 @@ The development switch only changes the exit criterion. See the
 [application guide](../../implementation/0.4.0-authoring.en.md) for the separate
 native inspector test and the [Chinese guide](../../implementation/0.4.0-authoring.md)
 for the control migration.
+
+## Gallery and workspace probes
+
+[Three repeated runs and build data](phase-4-gallery.json) cover the same application code
+at `70dda3a`. Each window recorded 240 intervals per run on the 60 Hz desktop.
+Checks 1–11 passed in each run. Both windows had zero steady-state view calls.
+The exemption remains limited to development. The strict result is NO-GO.
+
+| Run | Window 1 P50 / P99 (ms) | Window 2 P50 / P99 (ms) |
+| --- | ---: | ---: |
+| 1 | 16.452 / 18.001 | 16.549 / 17.372 |
+| 2 | 16.535 / 17.861 | 16.575 / 17.721 |
+| 3 | 16.470 / 31.569 | 16.561 / 31.568 |
+
+The slower tail recurred without a code change. These presentation intervals
+cannot establish how much time belongs to the compositor, CPU or GPU. A physical
+120 Hz reference run is still required. The separate DX12 red-pixel readback
+passed on Windows x64. The [platform matrix](../../verification/0.4.0-matrix.md)
+and [release gates](../../verification/0.4.0-gate-signoff.md) still require fresh candidate evidence.
+
+On Windows x64 with Rust 1.99.0 the clean Debug and Release builds took
+35.334 s and 47.784 s. The incremental edit took 3.659 s and workspace check took
+21.765 s. The minimal and Workbench binaries measured 494,080 and 5,827,072 bytes.
+The example setup builds overlapped with dependency resolution in other tests
+and encountered package cache locks. Their elapsed times are excluded from the
+reported clean and incremental measurements. Treat these as local observations.
+
+The [gallery](../../../crates/meneau/examples/gallery.rs) covers live pointer
+and keyboard dispatch plus a deterministic pixel and semantics round trip.
+Run `cargo test --locked -p meneau --all-features --example gallery` separately
+from the workspace suite. The [development guide](../../implementation/0.4.0-authoring.en.md)
+documents the sampled inspector, control boundaries and native limitations.
