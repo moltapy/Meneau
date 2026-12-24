@@ -15,7 +15,7 @@ vulnerability details. For coordinated disclosure you can also contact
 
 ## Version scope
 
-The 0.3.0 unreleased candidate has no published maintenance schedule.
+Meneau 0.3.1 is an early 0.3.x release without a fixed LTS maintenance schedule.
 Include the exact source revision in reports. Maintainers will assess affected
 versions and possible fixes individually.
 

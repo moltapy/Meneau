@@ -1,6 +1,6 @@
 # Crate Map
 
-For a desktop application, start with the `meneau` facade. The nine crates share version `0.3.0`, Rust 2024 and a minimum Rust version of `1.89`. See [Getting Started](../guide/getting-started.md) to install from crates.io.
+For a desktop application, start with the `meneau` facade. The nine crates share version `0.3.1`, Rust 2024 and a minimum Rust version of `1.89`. See [Getting Started](../guide/getting-started.md) to install from crates.io.
 
 <!-- anchor: layers -->
 ## Find the owning crate
@@ -26,7 +26,7 @@ To isolate layout and paint from native events, disable defaults and request `so
 
 ```toml
 [dependencies]
-meneau = { version = "0.3.0", default-features = false, features = ["software"] }
+meneau = { version = "0.3.1", default-features = false, features = ["software"] }
 ```
 
 Build a 32 by 16 `Scene` directly and rasterize it into an image. The font engine satisfies the renderer’s glyph rasterizer interface even though this scene contains only a solid rectangle.

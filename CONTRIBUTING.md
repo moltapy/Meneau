@@ -21,9 +21,9 @@ For project decision-making, maintainer roles, and versioning rules, see
 
 ## Build and test
 
-The 0.3.0 unreleased candidate uses Rust 1.89+, Python 3.11+ and Node.js.
+Meneau 0.3.1 uses Rust 1.89+, Python 3.11+ and Node.js.
 Start desktop apps with `Application::run_view`. Review the [migration guide](docs/migration-0.3.md)
-and [gate register](docs/verification/0.3.0-gate-signoff.md). Prepare an empty
+and [gate register](docs/verification/0.3.1-gate-signoff.md). Prepare an empty
 Cargo cache with `cargo fetch --locked` before the offline checks.
 
 ```sh
@@ -47,7 +47,7 @@ On PowerShell, set `$env:RUSTDOCFLAGS = "-D warnings"` before `cargo doc`.
 The default F12 test must run exactly once. The structure check covers the
 page skeleton. After capture also run `node scripts/site-test.cjs` and
 `python scripts/gallery.py --check` with Pillow installed. Record untested
-targets in the [platform matrix](docs/verification/0.3.0-matrix.md).
+targets in the [platform matrix](docs/verification/0.3.1-matrix.md).
 
 ### MSRV and feature matrix
 

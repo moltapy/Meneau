@@ -1,6 +1,6 @@
 # Core dependency and prior art summary
 
-Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo and modern reactive UI systems. This summary covers direct production dependencies across targets and features in the 0.3.0 unreleased candidate lockfile. For redistribution, also review the resolved transitive dependencies and any bundled assets.
+Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo and modern reactive UI systems. This summary covers direct production dependencies across targets and features in the 0.3.1 release lockfile. For redistribution, also review the resolved transitive dependencies and any bundled assets.
 
 `python scripts/verify.py` checks the table against all-feature Cargo metadata from the [lockfile](Cargo.lock), including target-specific production dependencies. Cargo supplies the versions and declared SPDX expressions below. `cargo-deny` checks license and dependency policies in [deny.toml](deny.toml). `cargo-audit` checks RustSec vulnerability advisories.
 

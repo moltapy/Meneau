@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Diagnosing Paint-Only Fallbacks · Meneau 0.3.0</title>
+<title>Diagnosing Paint-Only Fallbacks · Meneau 0.3.1</title>
 <link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
 <link rel="stylesheet" href="../../assets/docs.css">
 <script src="../../assets/docs.js"></script>
@@ -15,7 +15,7 @@
 <header><div class="bar">
 <button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="Menu">☰</button>
 <a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
-<a class="version" href="../../index.html">0.3.0</a>
+<a class="version" href="../../index.html">0.3.1</a>
 <nav class="sections" aria-label="Sections"><a href="../../en/guide/why-meneau.html">Guide</a><a href="../../en/components/basic.html">Components</a><a href="../../en/advanced/extensions.html">Advanced</a><a href="../../en/api/crates.html">API</a><a href="../../en/cookbook/ide-layout.html" aria-current="true">Cookbook</a></nav>
 <button id="search-toggle" aria-label="Search docs" aria-haspopup="dialog"><span>Search docs</span><kbd>Ctrl K</kbd></button>
 <a id="lang-toggle" href="../../zh-CN/cookbook/paint-only.html" hreflang="zh-CN" lang="zh-CN">中文</a>
@@ -78,7 +78,7 @@
 <li>In the direct report, check <code>paint_slots_changed</code> and <code>views_rebuilt</code>. Then compare <code>nodes_laid_out</code> and <code>layout_passes</code>. The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/tests/test_session.rs">session regression test</a> covers the direct case.</li>
 <li>Inspect <code>fallback</code> on the structural path. A rebuild can reuse layout. Measure shaping and scene copies independently before attributing the cost to layout.</li>
 </ol>
-<p>In a local 0.3.0 run of this program, the structural read triggered two layout calls but no recomputed nodes. This is why the two layout counters are worth reading together.</p>
+<p>In a local 0.3.1 run of this program, the structural read triggered two layout calls but no recomputed nodes. This is why the two layout counters are worth reading together.</p>
 <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Binding</th><th scope="col">Views rebuilt</th><th scope="col">Layout passes</th><th scope="col">Nodes laid out</th><th scope="col">Changed paint slots</th><th scope="col">Fallback</th></tr></thead><tbody><tr><td>Direct</td><td>0</td><td>0</td><td>0</td><td>1</td><td><code>None</code></td></tr><tr><td>Structural read</td><td>1</td><td>2</td><td>0</td><td>0</td><td><code>StructureChanged</code></td></tr></tbody></table></div>
 <h2 id="triage">Investigate a fallback<a class="permalink" href="#triage" aria-label="Link · Investigate a fallback">#</a></h2>
 <p>For <code>LayoutChanged</code>, check width and height signals. For <code>EnvironmentChanged</code>, hold viewport, scale and theme constant. For <code>StructureChanged</code>, look for an extra structural read or a model notification. Inspect the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-core/src/frame_report.rs">fallback definitions</a> and reproduce the change with <a href="../advanced/devtools.html">F12 history</a>.</p>

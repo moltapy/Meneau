@@ -1,6 +1,6 @@
 # `meneau-window`
 
-**0.3.0** · Rust 1.89+.
+**0.3.1** · Rust 1.89+.
 
 Cross-platform `winit` windowing, `wgpu` surface management, AccessKit accessibility integration, system clipboard, native dialogs, desktop open/reveal, locale detection, and Chrome Trace frame telemetry for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -14,7 +14,7 @@ Most application authors should start from the top-level `meneau` crate (`Applic
 
 ```toml
 [dependencies]
-meneau-window = "0.3.0"
+meneau-window = "0.3.1"
 ```
 
 ```rust

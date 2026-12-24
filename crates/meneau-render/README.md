@@ -1,6 +1,6 @@
 # `meneau-render`
 
-**0.3.0** · Rust 1.89+.
+**0.3.1** · Rust 1.89+.
 
 Dual-backend `Scene` and shaped-text renderer for [Meneau](https://github.com/moltapy/Meneau): a hardware-accelerated `wgpu` GPU backend (`GpuRenderer`) and a deterministic CPU reference rasterizer (`CpuRenderer`) with a 1 LSB per-channel comparison for selected golden scenes.
 
@@ -15,10 +15,10 @@ Dual-backend `Scene` and shaped-text renderer for [Meneau](https://github.com/mo
 ```toml
 [dependencies]
 # GPU renderer (default)
-# meneau-render = "0.3.0"
+# meneau-render = "0.3.1"
 
 # Or CPU-only snapshot renderer without wgpu
-meneau-render = { version = "0.3.0", default-features = false, features = ["software"] }
+meneau-render = { version = "0.3.1", default-features = false, features = ["software"] }
 ```
 
 ```rust

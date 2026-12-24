@@ -1,6 +1,6 @@
 # 九个 crate 分层地图
 
-桌面应用从 `meneau` 门面开始。九个 crate 共享 `0.3.0` 版本，采用 Rust 2024，最低 Rust 版本为 `1.89`。按[快速开始](../guide/getting-started.md)即可从 crates.io 安装使用。
+桌面应用从 `meneau` 门面开始。九个 crate 共享 `0.3.1` 版本，采用 Rust 2024，最低 Rust 版本为 `1.89`。按[快速开始](../guide/getting-started.md)即可从 crates.io 安装使用。
 
 <!-- anchor: layers -->
 ## 定位所属 crate
@@ -26,7 +26,7 @@
 
 ```toml
 [dependencies]
-meneau = { version = "0.3.0", default-features = false, features = ["software"] }
+meneau = { version = "0.3.1", default-features = false, features = ["software"] }
 ```
 
 直接构造一个 32 乘 16 的 `Scene`，再由渲染器输出图像。即便这里只有纯色矩形，仍需提供字体引擎以满足渲染器的字形光栅化接口。

@@ -1,6 +1,6 @@
 # Meneau
 
-**0.3.0** · Rust 1.89+.
+**0.3.1** · Rust 1.89+.
 
 The application facade for a modular Rust desktop UI. Import `meneau::prelude::*` for runtime entities, views and declarative elements. Default features include `window`, `render`, `ui-editing` and `theme-config`. For CPU-only work, turn defaults off and enable `software`. `TestSession` runs headlessly with `ui-testing`.
 
@@ -8,7 +8,7 @@ Enable `devtools` for the F12 frame history and `asset-reload` for declarative a
 
 ```toml
 [dependencies]
-meneau = "0.3.0"
+meneau = "0.3.1"
 ```
 
 ```rust

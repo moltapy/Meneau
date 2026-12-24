@@ -1,12 +1,12 @@
-# Meneau 0.3.0 documentation
+# Meneau 0.3.1 documentation
 
 **[Developer guide](en/index.md) · [简体中文开发者文档](zh-CN/index.md) · [Offline site / 本地文档站](../site/docs/index.html)**
 
 Open `site/docs/index.html` directly from your checkout for offline search.
 在本地仓库中双击 `site/docs/index.html`，按 Ctrl+K 或 Cmd+K 搜索文档。
 
-Meneau 0.3.0 is a native, incrementally verifiable desktop UI runtime for Rust.
-Start with Rust 1.89+ and `meneau = "0.3.0"`, or run `cargo doc --locked --workspace --all-features --no-deps` to browse the API locally.
+Meneau 0.3.1 is a native, incrementally verifiable desktop UI runtime for Rust.
+Start with Rust 1.89+ and `meneau = "0.3.1"`, or run `cargo doc --locked --workspace --all-features --no-deps` to browse the API locally.
 
 | Goal | Read |
 | --- | --- |
@@ -14,7 +14,7 @@ Start with Rust 1.89+ and `meneau = "0.3.0"`, or run `cargo doc --locked --works
 | Move an existing app to `View`, actions and scoped tasks | [0.3 migration](migration-0.3.md) |
 | Trace a state change to a committed frame | [Architecture and API boundaries](architecture.md) |
 | Evaluate editing, accessibility and renderer trade-offs | [Comparison](comparison.md) |
-| Check the current evidence | [Verification](verification.md) · [Platform matrix](verification/0.3.0-matrix.md) · [Gate register](verification/0.3.0-gate-signoff.md) |
+| Check the current evidence | [Verification](verification.md) · [Platform matrix](verification/0.3.1-matrix.md) · [Gate register](verification/0.3.1-gate-signoff.md) |
 | Review the release requirements | [SPEC](spec/0.3.0-spec.md) ([简体中文](spec/0.3.0-spec.zh-CN.md)) · [Roadmap](roadmap.md) · [Release process](RELEASING.md) |
 
 ## Decision history

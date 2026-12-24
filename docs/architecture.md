@@ -1,6 +1,6 @@
 # Meneau Architecture & API Layers
 
-The 0.3.0 candidate groups its nine crates into five layers. Each arrow below points to a production dependency. L4 is the facade. L3 separates UI from native windows. L2 contains rendering, text, theme and localization. L1 is the core and L0 is configuration. `meneau-window` always brings in the GPU backend. Use `meneau-render` with defaults off and `software` enabled for CPU-only work.
+Meneau 0.3.1 groups its nine crates into five layers. Each arrow below points to a production dependency. L4 is the facade. L3 separates UI from native windows. L2 contains rendering, text, theme and localization. L1 is the core and L0 is configuration. `meneau-window` always brings in the GPU backend. Use `meneau-render` with defaults off and `software` enabled for CPU-only work.
 
 ## Workspace Crate Layering
 

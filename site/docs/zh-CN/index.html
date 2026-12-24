@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>文档首页 · Meneau 0.3.0</title>
+<title>文档首页 · Meneau 0.3.1</title>
 <link rel="icon" type="image/svg+xml" href="../../assets/logo.svg">
 <link rel="stylesheet" href="../assets/docs.css">
 <script src="../assets/docs.js"></script>
@@ -15,7 +15,7 @@
 <header><div class="bar">
 <button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
 <a class="brand" href="../../index.html"><img src="../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
-<a class="version" href="../index.html">0.3.0</a>
+<a class="version" href="../index.html">0.3.1</a>
 <nav class="sections" aria-label="分类"><a href="../zh-CN/guide/why-meneau.html">指南</a><a href="../zh-CN/components/basic.html">控件</a><a href="../zh-CN/advanced/extensions.html">进阶</a><a href="../zh-CN/api/crates.html">API</a><a href="../zh-CN/cookbook/ide-layout.html">实战</a></nav>
 <button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
 <a id="lang-toggle" href="../en/index.html" hreflang="en" lang="en">EN</a>
@@ -35,7 +35,7 @@
 <div class="crumb"><a href="index.html">Meneau</a> / <b>文档</b></div>
 <article>
 <h1>文档首页</h1>
-<p>用 Rust 和 Meneau 0.3.0 构建原生桌面应用、多面板工作区、自定义图形/画布视口与受控文档工具。从一个窗口、一个按钮起步，逐步组合独立生命周期的面板、自定义图形表面或共享受控文档，并量化每一次更新的实际开销。本手册针对尚未发布的仓库候选版。</p>
+<p>用 Rust 和 Meneau 0.3.1 构建原生桌面应用、多面板工作区、自定义图形/画布视口与受控文档工具。从一个窗口、一个按钮起步，逐步组合独立生命周期的面板、自定义图形表面或共享受控文档，并量化每一次更新的实际开销。</p>
 <h2 id="first-frame">从模型到第一帧<a class="permalink" href="#first-frame" aria-label="链接 · 从模型到第一帧">#</a></h2>
 <p>模型拥有数据，只读视图描述当前树。操作修改模型，并告诉运行时哪些读者需要新结果。先试最小的一步。在门面 crate 上设置 <code>default-features = false</code> 就能使用 <code>AppContext</code> 和 <code>Signal</code>。下面的程序无需显示器或 GPU。</p>
 <figure><figcaption>rust<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code><span class="tok-keyword">use</span> meneau::prelude::{<span class="tok-type">AppContext</span>, <span class="tok-type">Signal</span>};

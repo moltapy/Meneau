@@ -1,13 +1,13 @@
-# Release requirements for Meneau 0.3.0
+# Release requirements for Meneau 0.3.1
 
-**0.3.0 release · Public release GO.** Gates A–G are signed off in the
-[gate register](verification/0.3.0-gate-signoff.md) against the locked
+**0.3.1 release · Public release GO.** Gates A–G are signed off in the
+[gate register](verification/0.3.1-gate-signoff.md) against the locked
 production fingerprint
-`4a26c4e3390011ff0810dd0e9a55773e67508dacdabb46c6bf80d587463ccaaa`. Tier 1
+`976cafd8b513a13e97e81fffb63f23e475e30e8d20186352c555b073c638c9df`. Tier 1
 desktop targets (Windows x64 DX12 and macOS arm64 Metal) are physically
 verified; Linux X11 and Linux Wayland are explicitly scoped as Tier 2
 (Ubuntu CI verified, physical desktop `EXPERIMENTAL`) in the
-[platform matrix](verification/0.3.0-matrix.md).
+[platform matrix](verification/0.3.1-matrix.md).
 
 ## Review the candidate
 
@@ -63,7 +63,7 @@ for local development. Cargo strips them when packaging.
 
 Before the first publication, set the protected release environment variable
 `MENEAU_RELEASE_MANIFEST` to a JSON object with exactly nine keys of the form
-`meneau-core@0.3.0`. Every value must be the same reviewed full commit SHA.
+`meneau-core@0.3.1`. Every value must be the same reviewed full commit SHA.
 Keeping this record outside the commit avoids a self-reference. Each dispatch
 checks the manifest and reads the Cargo VCS metadata of **every** preceding
 package from crates.io. A missing package or different commit blocks the run.

@@ -1,6 +1,6 @@
 # Meneau roadmap
 
-Meneau 0.3.0 delivers one read-only view model, scoped tasks, incremental scene
+Meneau 0.3.1 delivers one read-only view model, scoped tasks, incremental scene
 patches, three-tier custom graphics surfaces, controlled editing, a 30-frame F12
 inspector, semantic automation, and declarative asset reload. See
 [migration](migration-0.3.md) for breaking changes from 0.2.
@@ -9,7 +9,7 @@ inspector, semantic automation, and declarative asset reload. See
 
 1. Expand physical desktop hardware verification for Linux X11 and Linux Wayland
    (currently Tier 2 CI-verified / experimental in the
-   [platform matrix](verification/0.3.0-matrix.md)), plus mixed-DPI and Intel
+   [platform matrix](verification/0.3.1-matrix.md)), plus mixed-DPI and Intel
    macOS checks.
 2. Investigate an optional Rust view reload adapter for 0.3.x. Current reload
    covers themes, keymaps, catalogs, and custom WGSL shaders.

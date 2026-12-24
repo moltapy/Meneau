@@ -1,6 +1,6 @@
 # 快速开始与 Feature 选择
 
-从 crates.io 安装 Meneau `0.3.0`。需要支持 Edition 2024 的 Rust 1.89 或更新版本。第一个窗口需要可用的桌面会话和 GPU 后端。只有 CI 环境时，从[无窗口测试](../advanced/testing.md)开始。
+从 crates.io 安装 Meneau `0.3.1`。需要支持 Edition 2024 的 Rust 1.89 或更新版本。第一个窗口需要可用的桌面会话和 GPU 后端。只有 CI 环境时，从[无窗口测试](../advanced/testing.md)开始。
 
 <!-- anchor: install -->
 ## 创建项目
@@ -16,7 +16,7 @@ cd notes
 
 ```toml
 [dependencies]
-meneau = "0.3.0"
+meneau = "0.3.1"
 ```
 
 <!-- anchor: hello -->
@@ -72,7 +72,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 
 ```toml
 [dependencies]
-meneau = { version = "0.3.0", default-features = false, features = ["ui-testing"] }
+meneau = { version = "0.3.1", default-features = false, features = ["ui-testing"] }
 ```
 
 > [!WARNING]

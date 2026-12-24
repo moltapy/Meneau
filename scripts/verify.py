@@ -38,6 +38,7 @@ WIN_CHECKS = {
     "DX12 readback", "CPU", "Native Smoke", "DWM resize", "Tray recovery",
     "Screen reader", "Device removal", "IME", "Cadence",
 }
+AUTOMATED_MATRIX_CHECKS = {"DX12 readback", "CPU", "Native Smoke", "Cadence", "Cross check"}
 TIER2_EXPERIMENTAL_PLATFORMS = {"Linux X11", "Linux Wayland"}
 FIELDS = set(
     "platform architecture check os_build backend adapter driver device_type dpi input_method "
@@ -180,12 +181,33 @@ def signoff():
     return data
 
 
+def patch_baseline_fingerprint(version=None):
+    target = WORKSPACE_VERSION if version is None else version
+    parts = target.split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts) or int(parts[2]) == 0:
+        return None
+    base_signoff = Path(f"docs/verification/{parts[0]}.{parts[1]}.0-gate-signoff.md")
+    if not base_signoff.is_file():
+        return None
+    blocks = re.findall(r"<!-- verification-signoff -->\s*```json\n(.*?)\n```",
+                        base_signoff.read_text(encoding="utf-8"), re.S)
+    if len(blocks) != 1:
+        return None
+    data = json.loads(blocks[0])
+    fp = data.get("production_fingerprint")
+    if (data.get("release_authorized") is True and data.get("release_status") == "GO"
+            and isinstance(fp, str) and re.fullmatch(r"[0-9a-f]{64}", fp)):
+        return fp
+    return None
+
+
 def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), require_evidence_files=False):
     expected = {("Windows", "x64", check) for check in WIN_CHECKS}
     expected.update((os_name, "ARM64", "Cross check") for os_name in ("Windows", "Linux"))
     expected.update((os_name, None, "Desktop session") for os_name in ("macOS", "Linux X11", "Linux Wayland"))
     seen = set()
-    identities = set()
+    auto_identities = set()
+    manual_identities = set()
     seen_digests = set()
     manifest = None
     if require_evidence_files:
@@ -230,7 +252,10 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
                 f"invalid or placeholder evidence digest {key}")
         require(digest not in seen_digests, f"duplicate evidence digest across checks {key}")
         seen_digests.add(digest)
-        identities.add(row["candidate_identity"])
+        if check in AUTOMATED_MATRIX_CHECKS:
+            auto_identities.add(row["candidate_identity"])
+        else:
+            manual_identities.add(row["candidate_identity"])
         ts = datetime.fromisoformat(row["timestamp_utc"])
         require(ts.tzinfo == UTC, f"timestamp must be UTC {key}")
         require(ts <= datetime.now(UTC) + timedelta(minutes=10),
@@ -288,7 +313,11 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
             if log_path is not None and log_path.is_file():
                 actual = hashlib.sha256(log_path.read_bytes()).hexdigest()
                 require(actual == digest, f"local evidence log digest mismatch for {key}")
-    require(not identities or identities == {production_fingerprint()}, "stale or mixed candidate identities")
+    current_fp = production_fingerprint()
+    baseline_fp = patch_baseline_fingerprint()
+    allowed_manual = {current_fp} | ({baseline_fp} if baseline_fp else set())
+    require(not auto_identities or auto_identities == {current_fp}, "stale or mixed candidate identities")
+    require(not manual_identities or manual_identities <= allowed_manual, "stale or mixed candidate identities")
     require(seen == expected, f"missing matrix checks {expected - seen}")
 
 

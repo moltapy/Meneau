@@ -14,7 +14,7 @@
 
 ## 本地构建与验证
 
-0.3.0 未发布候选版使用 Rust 1.89+、Python 3.11+ 和 Node.js。桌面应用从 `Application::run_view` 开始。请先阅读[迁移指南](docs/migration-0.3.md)与[门禁登记](docs/verification/0.3.0-gate-signoff.md)。首次构建可用 `cargo fetch --locked` 准备缓存。
+Meneau 0.3.1 使用 Rust 1.89+、Python 3.11+ 和 Node.js。桌面应用从 `Application::run_view` 开始。请先阅读[迁移指南](docs/migration-0.3.md)与[门禁登记](docs/verification/0.3.1-gate-signoff.md)。首次构建可用 `cargo fetch --locked` 准备缓存。
 
 ```sh
 python scripts/verify.py --examples
@@ -34,7 +34,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --no-default
 
 在 PowerShell 下请先执行 `$env:RUSTDOCFLAGS = "-D warnings"` 再运行 `cargo doc`。
 
-默认 F12 测试必须恰好执行一项。站点结构检查只验证页面结构。正式采集后还需运行 `node scripts/site-test.cjs` 和 `python scripts/gallery.py --check`（需要 Pillow）。各平台待验证项见[平台矩阵](docs/verification/0.3.0-matrix.md)。
+默认 F12 测试必须恰好执行一项。站点结构检查只验证页面结构。正式采集后还需运行 `node scripts/site-test.cjs` 和 `python scripts/gallery.py --check`（需要 Pillow）。各平台待验证项见[平台矩阵](docs/verification/0.3.1-matrix.md)。
 
 ### MSRV 与 Feature 矩阵
 

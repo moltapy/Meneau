@@ -1,14 +1,14 @@
-# Verification for Meneau 0.3.0
+# Verification for Meneau 0.3.1
 
 **Public release GO.** Gates A–G are verified on locked production fingerprint
-`4a26c4e3390011ff0810dd0e9a55773e67508dacdabb46c6bf80d587463ccaaa`. Tier 1
+`976cafd8b513a13e97e81fffb63f23e475e30e8d20186352c555b073c638c9df`. Tier 1
 targets (**Windows x64** RTX 5080 DX12 and **macOS arm64** Apple M1 Metal 4)
 are hardware-verified; **Windows ARM64** and **Linux ARM64** are CI
 cross-checked; **Linux X11** and **Linux Wayland** are Tier 2 (Ubuntu CI
 verified, physical desktop **EXPERIMENTAL**).
 
-- [Platform matrix](verification/0.3.0-matrix.md) separates software, physical hardware, CI and manual checks.
-- [Gate register](verification/0.3.0-gate-signoff.md) maps the [SPEC](spec/0.3.0-spec.md) to commands, verified evidence, and release scope.
+- [Platform matrix](verification/0.3.1-matrix.md) separates software, physical hardware, CI and manual checks.
+- [Gate register](verification/0.3.1-gate-signoff.md) maps the [SPEC](spec/0.3.0-spec.md) to commands, verified evidence, and release scope.
 
 ## Reproduce selected checks
 

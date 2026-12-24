@@ -1,6 +1,6 @@
 # Getting Started with Meneau
 
-This guide walks you through setting up Meneau 0.3.0, running your first
+This guide walks you through setting up Meneau 0.3.1, running your first
 native window, adding fine-grained reactive updates, and testing UI frames
 headlessly.
 
@@ -8,7 +8,7 @@ headlessly.
 
 Windows x64 and macOS arm64 are hardware-verified Tier 1 targets; Linux X11,
 Linux Wayland, and ARM64 targets are Tier 2 (CI-verified / experimental). Check
-the [platform matrix](verification/0.3.0-matrix.md) before deployment.
+the [platform matrix](verification/0.3.1-matrix.md) before deployment.
 
 - **Rust 1.89 or newer** (MSRV is checked in CI across Windows, macOS, and Linux).
 - **Platform notes**:
@@ -21,12 +21,12 @@ the [platform matrix](verification/0.3.0-matrix.md) before deployment.
 
 ## 1. Add Meneau to `Cargo.toml`
 
-Install Meneau 0.3.0 from crates.io. See [migration](migration-0.3.md) for
+Install Meneau 0.3.1 from crates.io. See [migration](migration-0.3.md) for
 breaking changes from 0.2.
 
 ```toml
 [dependencies]
-meneau = "0.3.0"
+meneau = "0.3.1"
 ```
 
 Default features enable `theme-config`, `ui-editing`, `render` (`wgpu` GPU
@@ -36,7 +36,7 @@ For headless layout or CPU snapshot rendering without a window or GPU:
 
 ```toml
 [dependencies]
-meneau = { version = "0.3.0", default-features = false, features = ["software"] }
+meneau = { version = "0.3.1", default-features = false, features = ["software"] }
 ```
 
 ## 2. Your first native window
@@ -152,9 +152,9 @@ Run `cargo run -p meneau-render --no-default-features --features software --exam
 
 ```toml
 [dependencies]
-meneau-core = "0.3.0"
-meneau-text = "0.3.0"
-meneau-render = { version = "0.3.0", default-features = false, features = ["software"] }
+meneau-core = "0.3.1"
+meneau-text = "0.3.1"
+meneau-render = { version = "0.3.1", default-features = false, features = ["software"] }
 ```
 
 ```rust

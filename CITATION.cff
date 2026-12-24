@@ -3,12 +3,12 @@ message: "If you use Meneau in published work, please cite it as below."
 title: "Meneau"
 abstract: >-
   Meneau is a native, incrementally verifiable desktop UI runtime for Rust.
-  Version 0.3.0 combines read-only views, incremental scene updates, and
+  Version 0.3.1 combines read-only views, incremental scene updates, and
   frame diagnostics with application-owned editing, custom graphics surfaces,
   CPU and GPU rendering, deterministic tests, and opt-in semantic automation.
 type: software
-version: 0.3.0
-date-released: "2026-12-23"
+version: 0.3.1
+date-released: "2026-12-24"
 license:
   - MIT
   - Apache-2.0

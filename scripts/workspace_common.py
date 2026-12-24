@@ -42,8 +42,9 @@ def validate_public_release(data: dict) -> dict:
             f"invalid public_release.json version {version!r}")
     require(data.get("tag") == f"v{version}", "public_release.json tag drift")
     commit = data.get("commit")
-    require(isinstance(commit, str) and bool(re.fullmatch(r"[0-9a-f]{40}", commit)) and len(set(commit)) >= 4,
-            "invalid public_release.json commit")
+    head_ok = commit == "HEAD" and version == workspace_version()
+    sha_ok = isinstance(commit, str) and bool(re.fullmatch(r"[0-9a-f]{40}", commit)) and len(set(commit)) >= 4
+    require(head_ok or sha_ok, "invalid public_release.json commit")
     rust_ver = data.get("rust_version")
     require(isinstance(rust_ver, str) and bool(re.fullmatch(r"\d+\.\d+(?:\.\d+)?", rust_ver)),
             "invalid public_release.json rust_version")

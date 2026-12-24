@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 2. In the direct report, check `paint_slots_changed` and `views_rebuilt`. Then compare `nodes_laid_out` and `layout_passes`. The [session regression test](../../../crates/meneau/tests/test_session.rs) covers the direct case.
 3. Inspect `fallback` on the structural path. A rebuild can reuse layout. Measure shaping and scene copies independently before attributing the cost to layout.
 
-In a local 0.3.0 run of this program, the structural read triggered two layout calls but no recomputed nodes. This is why the two layout counters are worth reading together.
+In a local 0.3.1 run of this program, the structural read triggered two layout calls but no recomputed nodes. This is why the two layout counters are worth reading together.
 
 | Binding | Views rebuilt | Layout passes | Nodes laid out | Changed paint slots | Fallback |
 | --- | --- | --- | --- | --- | --- |

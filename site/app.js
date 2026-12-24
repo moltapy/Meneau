@@ -14,7 +14,7 @@ const CRATES = {
       "meneau-ui",
       "meneau-window?"
     ],
-    "snippet": "meneau = \"0.3.0\"",
+    "snippet": "meneau = \"0.3.1\"",
     "desc": {
       "en": "Top-level facade crate providing the prelude, unified Application & WindowHost, native system_locale(), and single-document TOML Config.",
       "zh": "顶层门面 crate，提供 prelude、统一 Application 与 WindowHost、原生 system_locale() 与单文件 TOML Config。"
@@ -39,7 +39,7 @@ const CRATES = {
       "meneau-text",
       "meneau-theme"
     ],
-    "snippet": "meneau-ui = { version = \"0.3.0\", features = [\"editing\"] }",
+    "snippet": "meneau-ui = { version = \"0.3.1\", features = [\"editing\"] }",
     "desc": {
       "en": "Hybrid Entity + Signal reactive runtime, three-phase UiElement pipeline, interactive widgets, ControlledTextArea, keymaps, CommandRouter, and scoped tasks.",
       "zh": "Entity 和 Signal 响应式运行时、三阶段 UiElement 管线、交互控件、受控编辑器、快捷键与作用域任务。"
@@ -61,7 +61,7 @@ const CRATES = {
       "meneau-render",
       "meneau-text"
     ],
-    "snippet": "meneau-window = \"0.3.0\"",
+    "snippet": "meneau-window = \"0.3.1\"",
     "desc": {
       "en": "Cross-platform winit event loop, wgpu surface management, Windows DWM synchronized resize, AccessKit adapter, clipboard, dialogs, open/reveal, and ChromeTrace.",
       "zh": "跨平台 winit 事件循环、wgpu Surface、Windows DWM 同步缩放、AccessKit 适配、剪贴板、对话框与 ChromeTrace。"
@@ -92,7 +92,7 @@ const CRATES = {
       "meneau-core",
       "meneau-text"
     ],
-    "snippet": "meneau-render = { version = \"0.3.0\", default-features = false, features = [\"software\"] }",
+    "snippet": "meneau-render = { version = \"0.3.1\", default-features = false, features = [\"software\"] }",
     "desc": {
       "en": "wgpu GPU backend (9 WGSL shaders, scissored damage repaints, MSAA, isolated blend groups, LRU glyph atlas) plus deterministic CPU rasterizer.",
       "zh": "wgpu GPU 后端（9 套 WGSL 着色器、scissor 损伤重绘、MSAA、隔离混合组、LRU 字形图集）及确定性 CPU 光栅器。"
@@ -113,7 +113,7 @@ const CRATES = {
     "deps": [
       "meneau-core"
     ],
-    "snippet": "meneau-theme = \"0.3.0\"",
+    "snippet": "meneau-theme = \"0.3.1\"",
     "desc": {
       "en": "Semantic dark/light/high-contrast palettes with WCAG AA/AAA contrast validation, sparse TOML ThemePatch overrides, and ColorVision simulation.",
       "zh": "语义化深/浅/高对比度配色体系，支持 WCAG AA/AAA 对比度校验、稀疏 TOML 补丁与色觉模拟。"
@@ -133,7 +133,7 @@ const CRATES = {
       "meneau-config",
       "meneau-core"
     ],
-    "snippet": "meneau-text = { version = \"0.3.0\", features = [\"editing\"] }",
+    "snippet": "meneau-text = { version = \"0.3.1\", features = [\"editing\"] }",
     "desc": {
       "en": "Line-oriented Unicode shaping (cosmic-text), soft wrapping, visible-window caching, swash glyph rasterization, and bounded undo/IME editing state.",
       "zh": "面向行的 Unicode 排版（cosmic-text）、软换行、可视窗口缓存、swash 字形光栅化与受限撤销/IME 状态。"
@@ -156,7 +156,7 @@ const CRATES = {
     "deps": [
       "meneau-core"
     ],
-    "snippet": "meneau-i18n = \"0.3.0\"",
+    "snippet": "meneau-i18n = \"0.3.1\"",
     "desc": {
       "en": "Locale fallback, catalogs, selected integer cardinal families and text direction. Regions share language rules.",
       "zh": "区域回退、消息目录、部分整数基数复数规则与文本方向。同一主语言的地区共用规则。"
@@ -171,7 +171,7 @@ const CRATES = {
     "defaults": "—",
     "optin": "—",
     "deps": [],
-    "snippet": "meneau-core = \"0.3.0\"",
+    "snippet": "meneau-core = \"0.3.1\"",
     "desc": {
       "en": "Zero-window geometry, typed coordinates (Pixels/DevicePixels), retained Taffy Flexbox & Grid layout, display-list Scene, RTL mirroring, and A11yTree.",
       "zh": "零窗口依赖的几何、强类型像素、保留式 Taffy 布局、Scene 显示列表、无障碍树与 RTL 镜像。"
@@ -188,7 +188,7 @@ const CRATES = {
     "defaults": "—",
     "optin": "—",
     "deps": [],
-    "snippet": "meneau-config = \"0.3.0\"",
+    "snippet": "meneau-config = \"0.3.1\"",
     "desc": {
       "en": "Shared typography defaults, standard OS application data/log paths, and strict TOML configuration validation.",
       "zh": "跨 crate 共享排版默认值、标准系统数据/日志目录与严格 TOML 配置校验。"
@@ -207,7 +207,7 @@ const I18N = {
     "nav.architecture": "Architecture",
     "nav.platforms": "Platforms",
     "nav.docs": "Docs",
-    "hero.eyebrow": "v0.3.0 · Rust 1.89+ · MIT OR Apache-2.0",
+    "hero.eyebrow": "v0.3.1 · Rust 1.89+ · MIT OR Apache-2.0",
     "hero.title1": "Verifiable Native UI",
     "hero.title2": "for Rust Desktop Apps",
     "hero.lead": "Build complex multi-pane desktop apps, editors, and custom graphics or canvas surfaces in Rust—with read-only views, explicit `Signal` to `PaintSlotId` updates, `FrameReport` diagnostics, and native semantic automation.",
@@ -292,7 +292,7 @@ const I18N = {
     "source": "Source",
     "darkAlt": "Dark notebook with switches, progress and an editor",
     "lightAlt": "Light notebook with switches, progress and an editor",
-    "title": "Meneau 0.3.0 · Verifiable Native UI for Rust Desktop Apps",
+    "title": "Meneau 0.3.1 · Verifiable Native UI for Rust Desktop Apps",
     "description": "Build complex multi-pane desktop apps, editors, and custom graphics or canvas surfaces in Rust—with read-only views, explicit Signal to PaintSlotId updates, FrameReport diagnostics, and native semantic automation.",
     "reports": "Test evidence and hardware checklist",
     "manifest": "Version manifest",
@@ -300,7 +300,7 @@ const I18N = {
     "common.failed": "Select and copy manually",
     "nav.bench": "Benchmarks",
     "nav.demos": "Demos",
-    "release": "v0.3.0 · Public release `GO`. Gates A–G signed off on verified Tier 1 hardware and multi-platform CI.",
+    "release": "v0.3.1 · Public release `GO`. Gates A–G signed off on verified Tier 1 hardware and multi-platform CI.",
     "demo.title": "Inspect a frame, an edit and a test failure",
     "demo.about": "Run the examples from the workspace root. Open a capture at full resolution to inspect the actual output.",
     "inspector.alt": "Inspector overlay with a highlighted paint slot and 30 frames of history",
@@ -328,7 +328,7 @@ const I18N = {
     "nav.architecture": "架构分层",
     "nav.platforms": "平台支持",
     "nav.docs": "文档中心",
-    "hero.eyebrow": "v0.3.0 · Rust 1.89+ · MIT OR Apache-2.0",
+    "hero.eyebrow": "v0.3.1 · Rust 1.89+ · MIT OR Apache-2.0",
     "hero.title1": "可验证增量式",
     "hero.title2": "Rust 原生桌面 UI",
     "hero.lead": "用 Rust 构建复杂多面板桌面应用、代码编辑器与自定义图形/画布/3D 视口。只读视图、显式 `Signal` 到 `PaintSlotId` 增量更新、每帧 `FrameReport` 验证与原生语义自动化。",
@@ -413,7 +413,7 @@ const I18N = {
     "source": "示例源码",
     "darkAlt": "深色笔记本，含开关、进度条和文本编辑器",
     "lightAlt": "浅色笔记本，含开关、进度条和文本编辑器",
-    "title": "Meneau 0.3.0 · 可验证增量式 Rust 原生桌面 UI",
+    "title": "Meneau 0.3.1 · 可验证增量式 Rust 原生桌面 UI",
     "description": "用 Rust 构建复杂多面板桌面应用、代码编辑器与自定义图形/画布/3D 视口。只读视图、显式 Signal 到 PaintSlotId 增量更新、每帧 FrameReport 验证与原生语义自动化。",
     "reports": "测试证据与实机验收清单",
     "manifest": "版本清单",
@@ -421,7 +421,7 @@ const I18N = {
     "common.failed": "请选中文本手动复制",
     "nav.bench": "基准",
     "nav.demos": "演示",
-    "release": "v0.3.0 · 公开发布 `GO`。门禁 A–G 已基于 Tier 1 实机硬件与三平台 CI 签署通过。",
+    "release": "v0.3.1 · 公开发布 `GO`。门禁 A–G 已基于 Tier 1 实机硬件与三平台 CI 签署通过。",
     "demo.title": "检查一帧渲染、一次编辑和一份失败报告",
     "demo.about": "在工作区根目录运行示例。点击截图可查看原尺寸输出。",
     "inspector.alt": "检查器覆盖层显示高亮绘制槽和 30 帧历史",

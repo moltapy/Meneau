@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>排查 Paint-Only 回退 · Meneau 0.3.0</title>
+<title>排查 Paint-Only 回退 · Meneau 0.3.1</title>
 <link rel="icon" type="image/svg+xml" href="../../../assets/logo.svg">
 <link rel="stylesheet" href="../../assets/docs.css">
 <script src="../../assets/docs.js"></script>
@@ -15,7 +15,7 @@
 <header><div class="bar">
 <button id="menu-toggle" aria-controls="drawer" aria-expanded="false" aria-label="目录">☰</button>
 <a class="brand" href="../../../index.html"><img src="../../../assets/logo.svg" width="32" height="32" alt="">Meneau</a>
-<a class="version" href="../../index.html">0.3.0</a>
+<a class="version" href="../../index.html">0.3.1</a>
 <nav class="sections" aria-label="分类"><a href="../../zh-CN/guide/why-meneau.html">指南</a><a href="../../zh-CN/components/basic.html">控件</a><a href="../../zh-CN/advanced/extensions.html">进阶</a><a href="../../zh-CN/api/crates.html">API</a><a href="../../zh-CN/cookbook/ide-layout.html" aria-current="true">实战</a></nav>
 <button id="search-toggle" aria-label="搜索文档" aria-haspopup="dialog"><span>搜索文档</span><kbd>Ctrl K</kbd></button>
 <a id="lang-toggle" href="../../en/cookbook/paint-only.html" hreflang="en" lang="en">EN</a>
@@ -78,7 +78,7 @@
 <li>在直接绑定的报告中检查 <code>paint_slots_changed</code> 和 <code>views_rebuilt</code>，再对比 <code>nodes_laid_out</code> 与 <code>layout_passes</code>。<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/tests/test_session.rs">会话回归测试</a>覆盖了直接绑定场景。</li>
 <li>检查结构路径的 <code>fallback</code>。重建视图仍可复用布局。请独立测量文本塑形与场景复制，再判断开销是否来自布局。</li>
 </ol>
-<p>在本地运行这段 0.3.0 程序时，结构读取触发了两次布局调用，却没有节点需要重新计算。这正是两个布局计数器值得一起看的原因。</p>
+<p>在本地运行这段 0.3.1 程序时，结构读取触发了两次布局调用，却没有节点需要重新计算。这正是两个布局计数器值得一起看的原因。</p>
 <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">绑定方式</th><th scope="col">视图重建数</th><th scope="col">布局调用数</th><th scope="col">重算节点数</th><th scope="col">改变的绘制槽数</th><th scope="col">回退原因</th></tr></thead><tbody><tr><td>直接绑定</td><td>0</td><td>0</td><td>0</td><td>1</td><td><code>None</code></td></tr><tr><td>结构读取</td><td>1</td><td>2</td><td>0</td><td>0</td><td><code>StructureChanged</code></td></tr></tbody></table></div>
 <h2 id="triage">排查回退<a class="permalink" href="#triage" aria-label="链接 · 排查回退">#</a></h2>
 <p>遇到 <code>LayoutChanged</code> 时检查宽高信号。遇到 <code>EnvironmentChanged</code> 时固定视口、缩放和主题。遇到 <code>StructureChanged</code> 时查找额外的结构读取或模型通知。查看<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-core/src/frame_report.rs">回退原因定义</a>，并用 <a href="../advanced/devtools.html">F12 历史帧</a>复现变化。</p>

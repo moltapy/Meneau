@@ -2,7 +2,7 @@
 
 Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo and modern reactive UI systems. Compare the actual paths your application needs. Desktop support can vary by target, feature and upstream revision.
 
-| Question | Meneau 0.3.0 candidate | Where to check |
+| Question | Meneau 0.3.1 | Where to check |
 | --- | --- | --- |
 | What owns a view? | A runtime `Entity<T>` lives in one `AppContext`. A weak back edge avoids an ownership cycle. | [Store](../crates/meneau-ui/src/runtime/store.rs) |
 | Can a change skip the parent? | A direct or derived binding to a cached `Div` paint slot for `bg`, `border_color` or `opacity` can. Text content, width, height and tracked render reads rebuild. | [Frame and dispatch tests](../crates/meneau-ui/src/runtime/element.rs) |
@@ -14,7 +14,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | Can I drive the same UI from another process? | Enable `automation` and bind a private local transport. Use stable semantic keys for input and assertions. | [Transport tests](../crates/meneau/tests/automation_transport.rs) |
 
 An application's fonts, IME, screen reader and GPU driver can change observed
-behavior. Check the [platform matrix](verification/0.3.0-matrix.md) before
+behavior. Check the [platform matrix](verification/0.3.1-matrix.md) before
 choosing a target. Local Criterion benchmarks (`cargo bench -p meneau-core --bench layout`)
 measure Meneau revisions under recorded conditions and provide no speed
 ranking against other frameworks.

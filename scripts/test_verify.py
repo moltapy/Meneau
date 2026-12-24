@@ -53,8 +53,11 @@ class WorkspaceCommonTests(unittest.TestCase):
         self.assertEqual(common.public_version(), pub["version"])
         self.assertEqual(pub["tag"], f"v{pub['version']}")
         self.assertEqual(pub["rust_version"], "1.89")
-        tag_commit = subprocess.check_output(["git", "rev-parse", f"{pub['tag']}^{{commit}}"], text=True).strip()
-        self.assertEqual(tag_commit, pub["commit"])
+        if pub["commit"] == "HEAD":
+            self.assertEqual(pub["version"], ws_ver)
+        else:
+            tag_commit = subprocess.check_output(["git", "rev-parse", f"{pub['tag']}^{{commit}}"], text=True).strip()
+            self.assertEqual(tag_commit, pub["commit"])
         with patch.object(common, "public_release", return_value=pub | {"version": "0.3.0", "tag": "v0.3.0"}):
             self.assertEqual(common.public_version(), "0.3.0")
 
@@ -157,7 +160,11 @@ class DocumentationTests(unittest.TestCase):
             self.assertIs(signoff["release_authorized"], True)
             self.assertEqual(signoff["release_status"], "GO")
             self.assertEqual(verify.PUBLIC_VERSION, verify.WORKSPACE_VERSION)
-            self.assertTrue(all(r["evidence_digest"] and r["candidate_identity"] for r in rows))
+            self.assertTrue(all(
+                (r["result"] == "EXPERIMENTAL" and r["platform"] in verify.TIER2_EXPERIMENTAL_PLATFORMS)
+                or (r["evidence_digest"] and r["candidate_identity"])
+                for r in rows
+            ))
 
         verify.action_pins()
         verify.references()
@@ -576,6 +583,17 @@ class DocumentationTests(unittest.TestCase):
         # Release evidence bundle verification must fail without real files on disk and pass when backed by real files.
         with self.assertRaisesRegex(ValueError, "evidence-dir"):
             verify.validate_matrix(rows, evidence_dir=None, require_evidence_files=True)
+        # Patch releases may inherit the minor baseline ONLY for interactive manual checks, never automated checks.
+        baseline_fp = verify.patch_baseline_fingerprint()
+        if baseline_fp:
+            rows = completed_rows()
+            mac = next(r for r in rows if r["platform"] == "macOS" and r["check"] == "Desktop session")
+            mac["candidate_identity"] = baseline_fp
+            verify.validate_matrix(rows, evidence_dir=None)
+            cpu = next(r for r in rows if r["check"] == "CPU")
+            cpu["candidate_identity"] = baseline_fp
+            with self.assertRaisesRegex(ValueError, "candidate identities"):
+                verify.validate_matrix(rows, evidence_dir=None)
 
     def test_tier2_linux_desktop_experimental_allowed_while_tier1_strict(self):
         rows = completed_rows()

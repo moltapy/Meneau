@@ -38,4 +38,4 @@ The closure owns handles. Every read uses the current app context, so the value 
 - For CI, try [software rendering](../advanced/testing.md) with pinned fonts. Also test native focus, IME and GPU presentation on your target systems.
 
 > [!WARNING]
-> The native host targets desktop apps. A passing headless snapshot cannot certify a platform or a release. Review [the platform matrix](../../verification/0.3.0-matrix.md) before making deployment commitments.
+> The native host targets desktop apps. A passing headless snapshot cannot certify a platform or a release. Review [the platform matrix](../../verification/0.3.1-matrix.md) before making deployment commitments.

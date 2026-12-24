@@ -1,6 +1,6 @@
 # `meneau-ui`
 
-**0.3.0** · Rust 1.89+.
+**0.3.1** · Rust 1.89+.
 
 Hybrid reactive UI runtime (`Entity<T>` + fine-grained `Signal<T>` / `Memo<T>`), three-phase `UiElement` pipeline, interactive widgets, context-aware keymaps, command routing, animations, and foreground/background task execution for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -13,7 +13,7 @@ Most desktop applications should depend on the top-level `meneau` facade crate i
 
 ```toml
 [dependencies]
-meneau-ui = { version = "0.3.0", features = ["editing"] }
+meneau-ui = { version = "0.3.1", features = ["editing"] }
 ```
 
 ```rust

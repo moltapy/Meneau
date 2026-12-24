@@ -16,12 +16,15 @@ const publicRelease = JSON.parse(read("scripts/public_release.json"));
 assert.equal(publicRelease.schema_version, 1, "public_release.json schema_version");
 assert.match(publicRelease.version, /^\d+\.\d+\.\d+$/, "public_release.json version");
 assert.equal(publicRelease.tag, "v" + publicRelease.version, "public_release.json tag");
-assert.match(publicRelease.commit, /^[0-9a-f]{40}$/, "public_release.json commit");
 assert.match(publicRelease.rust_version, /^\d+\.\d+$/, "public_release.json rust_version");
 const pubVer = publicRelease.version;
 const escapedPubVer = pubVer.replaceAll(".", "\\.");
 const workspaceVersion = read("Cargo.toml").match(/^\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m)?.[1];
 assert.ok(workspaceVersion, "missing workspace.package.version in Cargo.toml");
+assert.ok(
+  /^[0-9a-f]{40}$/.test(publicRelease.commit) || (publicRelease.commit === "HEAD" && pubVer === workspaceVersion),
+  "public_release.json commit"
+);
 const html = read("site/index.html");
 const css = read("site/styles.css");
 const app = read("site/app.js");

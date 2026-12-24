@@ -73,9 +73,13 @@ jobs:
           print("PUBLIC_TAG=" + shlex.quote(pub["tag"]))
           print("PUBLIC_COMMIT=" + shlex.quote(pub["commit"]))
           ')"
-          [[ "$PUBLIC_COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          git cat-file -e "${PUBLIC_COMMIT}^{commit}"
-          test "$(git rev-parse "${PUBLIC_TAG}^{commit}")" = "$PUBLIC_COMMIT"
+          if [ "$PUBLIC_COMMIT" = "HEAD" ] && [ "$PUBLIC_VERSION" = "$WORKSPACE_VERSION" ]; then
+            PUBLIC_COMMIT="$(git rev-parse HEAD)"
+          else
+            [[ "$PUBLIC_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+            git cat-file -e "${PUBLIC_COMMIT}^{commit}"
+            test "$(git rev-parse "${PUBLIC_TAG}^{commit}")" = "$PUBLIC_COMMIT"
+          fi
 
           PUBLIC_TREE="$RUNNER_TEMP/public-release"
           rm -rf "$PUBLIC_TREE"

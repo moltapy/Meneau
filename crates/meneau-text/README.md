@@ -1,6 +1,6 @@
 # `meneau-text`
 
-**0.3.0** · Rust 1.89+.
+**0.3.1** · Rust 1.89+.
 
 Line-oriented Unicode text shaping (`cosmic-text`), soft wrapping, visible-window caching, glyph rasterization (`swash`), and optional text editing state for [Meneau](https://github.com/moltapy/Meneau).
 
@@ -11,7 +11,7 @@ Line-oriented Unicode text shaping (`cosmic-text`), soft wrapping, visible-windo
 
 ```toml
 [dependencies]
-meneau-text = { version = "0.3.0", features = ["editing"] }
+meneau-text = { version = "0.3.1", features = ["editing"] }
 ```
 
 ```rust
