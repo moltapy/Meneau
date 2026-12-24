@@ -16,6 +16,10 @@ pub struct Renderer {
 }
 
 impl Renderer {
+    /// Access the compositor to populate offscreen viewport textures before rendering.
+    pub fn compositor_mut(&mut self) -> &mut GpuRenderer {
+        &mut self.gpu
+    }
     /// Creates a headless renderer and requests a GPU adapter.
     ///
     /// The renderer tries the default adapter first and falls back to a

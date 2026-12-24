@@ -640,6 +640,16 @@ impl Kernel {
                     radius: [p.radius; 2],
                 });
             }
+            if n.kind == WidgetKind::Viewport
+                && let Some((viewport, generation)) = self.props[id.1].viewport
+            {
+                scene.push(SceneCommand::ViewportTexture {
+                    rect: n.bounds,
+                    radius: [p.radius; 2],
+                    viewport,
+                    generation,
+                });
+            }
             if let Some(text) = &p.text {
                 scene.push_text(text.clone());
             }

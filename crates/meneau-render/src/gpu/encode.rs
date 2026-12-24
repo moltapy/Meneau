@@ -595,14 +595,67 @@ impl GpuRenderer {
                             stop_count: definition.stops().len() as u32,
                         });
                     }
-                    SceneCommand::ImageRect {
-                        rect,
-                        radius,
-                        image,
-                        uv_origin,
-                        uv_x,
-                        uv_y,
-                    } => {
+                    SceneCommand::ImageRect { .. }
+                    | SceneCommand::ViewportTexture { .. }
+                    | SceneCommand::FillPath { .. }
+                    | SceneCommand::StrokePath { .. } => {
+                        use super::TextureSlot;
+                        let raster;
+                        let (rect, radius, image, uv_origin, uv_x, uv_y, viewport) = match command {
+                            SceneCommand::ImageRect {
+                                rect,
+                                radius,
+                                image,
+                                uv_origin,
+                                uv_x,
+                                uv_y,
+                            } => {
+                                let Some(data) = scene.image(image) else {
+                                    continue;
+                                };
+                                (rect, radius, Some(data), uv_origin, uv_x, uv_y, None)
+                            }
+                            SceneCommand::ViewportTexture {
+                                rect,
+                                radius,
+                                viewport,
+                                generation,
+                            } => {
+                                if self
+                                    .viewports
+                                    .get(&viewport)
+                                    .is_none_or(|v| v.generation.0 != generation)
+                                {
+                                    continue;
+                                }
+                                (
+                                    rect,
+                                    radius,
+                                    None,
+                                    [0., 0.],
+                                    [1., 0.],
+                                    [0., 1.],
+                                    Some(viewport),
+                                )
+                            }
+                            _ => {
+                                let Some((rect, pixels)) =
+                                    crate::vector::rasterize(scene, command, clip)
+                                else {
+                                    continue;
+                                };
+                                raster = pixels;
+                                (
+                                    rect,
+                                    [0.; 2],
+                                    Some(&raster),
+                                    [0., 0.],
+                                    [1., 0.],
+                                    [0., 1.],
+                                    None,
+                                )
+                            }
+                        };
                         let aa_rect = Rect::new(
                             rect.x - 1.0,
                             rect.y - 1.0,
@@ -618,14 +671,6 @@ impl GpuRenderer {
                         {
                             continue;
                         }
-                        let Some(definition) = scene.image(image) else {
-                            tracing::warn!(
-                                target: "meneau::render",
-                                ?image,
-                                "scene image id does not resolve"
-                            );
-                            continue;
-                        };
                         if !uv_origin[0].is_finite()
                             || !uv_origin[1].is_finite()
                             || !uv_x[0].is_finite()
@@ -655,7 +700,11 @@ impl GpuRenderer {
                             self.shadow_instances.len(),
                         );
                         shadow_start = self.shadow_instances.len() as u32;
-                        let Some(slot) = self.image_slot(definition) else {
+                        let Some(slot) = viewport.map(TextureSlot::Viewport).or_else(|| {
+                            image
+                                .and_then(|data| self.image_slot(data))
+                                .map(TextureSlot::Image)
+                        }) else {
                             continue;
                         };
                         let index = self.image_instances.len() as u32;

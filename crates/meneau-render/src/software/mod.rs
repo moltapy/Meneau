@@ -600,6 +600,30 @@ impl CpuRenderer {
                             blend,
                         )?;
                     }
+                    command @ (SceneCommand::FillPath { .. } | SceneCommand::StrokePath { .. }) => {
+                        let Some((rect, image)) =
+                            crate::vector::rasterize(layer.scene, command, clip.rect)
+                        else {
+                            continue;
+                        };
+                        let pixels = groups
+                            .last_mut()
+                            .map_or(next.as_mut_slice(), |group| group.pixels.as_mut_slice());
+                        paint_image(
+                            pixels,
+                            self.space,
+                            self.width,
+                            self.height,
+                            rect,
+                            [0.; 2],
+                            clip,
+                            &image,
+                            [0., 0.],
+                            [1., 0.],
+                            [0., 1.],
+                            blend,
+                        );
+                    }
                     SceneCommand::ImageRect {
                         rect,
                         radius,

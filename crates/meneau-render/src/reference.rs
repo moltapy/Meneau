@@ -56,6 +56,15 @@ pub fn reference_image(
     let mut stack = vec![];
     for cmd in scene.iter_commands() {
         match *cmd {
+            Cmd::FillPath { path, color } => {
+                ctx.set_paint(rgba(color));
+                ctx.fill_path(scene.path(path).ok_or(ReferenceError::Scene)?);
+            }
+            Cmd::StrokePath { path, color, width } => {
+                ctx.set_paint(rgba(color));
+                ctx.set_stroke(kurbo::Stroke::new(width as f64));
+                ctx.stroke_path(scene.path(path).ok_or(ReferenceError::Scene)?);
+            }
             Cmd::FillRect {
                 rect: r,
                 color,

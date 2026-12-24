@@ -726,13 +726,20 @@ impl GpuRenderer {
             }
             DrawOp::Images { range, blend } => {
                 if !range.is_empty()
-                    && let Some(cached) = self
-                        .image_slots
-                        .get(range.start as usize)
-                        .and_then(|slot| self.image_textures.get(*slot as usize))
+                    && let Some(cached) =
+                        self.image_slots
+                            .get(range.start as usize)
+                            .and_then(|slot| match *slot {
+                                super::TextureSlot::Image(i) => {
+                                    self.image_textures.get(i as usize).map(|v| &v.bind_group)
+                                }
+                                super::TextureSlot::Viewport(i) => {
+                                    self.viewports.get(&i).map(|v| &v.binding)
+                                }
+                            })
                 {
                     pass.set_pipeline(self.image_pipelines.get(*blend));
-                    pass.set_bind_group(0, &cached.bind_group, &[]);
+                    pass.set_bind_group(0, cached, &[]);
                     pass.set_vertex_buffer(0, self.image_buffer.slice(..));
                     pass.draw(0..6, range.clone());
                 }

@@ -78,8 +78,8 @@ pub use layout::{
 pub use measure::{AvailableSpace, Measure, MeasureInput};
 pub use popup::{PopupAlign, PopupGeometry, PopupPlacement, PopupSide, PopupSpec, place_popup};
 pub use scene::{
-    CommittedScene, GradientId, ImageId, PaintEdit, PaintSlotId, PaintValue, Scene, SceneCommand,
-    ScenePatch, ScenePatchError, TextId,
+    CommittedScene, GradientId, ImageId, PaintEdit, PaintSlotId, PaintValue, PathId, Scene,
+    SceneCommand, ScenePatch, ScenePatchError, TextId,
 };
 pub use style::{
     AlignContent, AlignItems, AlignSelf, BlendMode, BoxShadow, ConicGradient, FlexWrap, Gradient,

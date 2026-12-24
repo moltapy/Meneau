@@ -59,3 +59,8 @@ all-features = true
 name = "editor"
 path = "examples/editor/main.rs"
 required-features = ["window", "software"]
+
+[[example]]
+name = "gpu_studio"
+path = "examples/gpu_studio/main.rs"
+required-features = ["window", "render", "software"]

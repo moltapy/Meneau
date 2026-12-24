@@ -41,6 +41,8 @@ pub struct Props {
     pub text: Arc<str>,
     /// Optional accessibility run for editable text.
     pub run: Option<Arc<TextRunMetrics>>,
+    /// Window-local GPU viewport and its device generation.
+    pub viewport: Option<(u64, u64)>,
     /// Base fill.
     pub fill: Color,
     /// Pointer-over fill.
@@ -61,6 +63,7 @@ impl Default for Props {
         Self {
             text: "".into(),
             run: None,
+            viewport: None,
             fill: Color::TRANSPARENT,
             hover: None,
             ink: Color::BLACK,

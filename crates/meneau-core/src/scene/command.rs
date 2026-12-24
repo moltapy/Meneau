@@ -31,6 +31,13 @@ pub struct ImageId {
     pub(super) index: u32,
 }
 
+/// Identifies a vector path in the owning scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PathId {
+    pub(super) namespace: u32,
+    pub(super) index: u32,
+}
+
 /// Identifies a text run stored in a [`Scene`].
 ///
 /// Values are created by [`Scene::push_text`] and are meaningful only for the
@@ -162,6 +169,33 @@ pub enum SceneCommand {
         /// Source coordinate change down the destination's left edge.
         uv_y: [f32; 2],
     },
+    /// Sample a generation-qualified offscreen GPU texture.
+    ViewportTexture {
+        /// Logical destination.
+        rect: Rect,
+        /// Horizontal and vertical corner radii.
+        radius: [f32; 2],
+        /// Window-local viewport identity.
+        viewport: u64,
+        /// Device lifetime.
+        generation: u64,
+    },
+    /// Fill a non-zero winding path.
+    FillPath {
+        /// Scene-local geometry.
+        path: PathId,
+        /// Solid paint.
+        color: Color,
+    },
+    /// Outline a vector path.
+    StrokePath {
+        /// Scene-local geometry.
+        path: PathId,
+        /// Solid paint.
+        color: Color,
+        /// Logical stroke width.
+        width: f32,
+    },
     /// Stroke a rectangle's inside edge, optionally with rounded corners.
     ///
     /// The ring is drawn inside `rect`: its outer edge is the rectangle
@@ -259,6 +293,35 @@ pub enum SceneCommand {
 impl SceneCommand {
     fn eq_with(&self, other: &Self, by_slot: bool) -> bool {
         match (self, other) {
+            (
+                Self::ViewportTexture {
+                    rect: a,
+                    radius: b,
+                    viewport: c,
+                    generation: d,
+                },
+                Self::ViewportTexture {
+                    rect: e,
+                    radius: f,
+                    viewport: g,
+                    generation: h,
+                },
+            ) => a == e && b == f && c == g && d == h,
+            (Self::FillPath { path: a, color: x }, Self::FillPath { path: b, color: y }) => {
+                x == y && (if by_slot { a.index == b.index } else { a == b })
+            }
+            (
+                Self::StrokePath {
+                    path: a,
+                    color: x,
+                    width: m,
+                },
+                Self::StrokePath {
+                    path: b,
+                    color: y,
+                    width: n,
+                },
+            ) => m == n && x == y && (if by_slot { a.index == b.index } else { a == b }),
             (
                 Self::ShadowRect {
                     rect: a_rect,

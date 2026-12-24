@@ -507,7 +507,9 @@ fn slot_bounds(scene: &Scene) -> Vec<Bounds> {
             | StrokeRect { rect, .. }
             | StrokeEdgesRect { rect, .. }
             | GradientRect { rect, .. }
+            | ViewportTexture { rect, .. }
             | ImageRect { rect, .. } => Bounds::rect(rect),
+            FillPath { .. } | StrokePath { .. } => Bounds::Unknown,
             ShadowRect {
                 rect,
                 offset,

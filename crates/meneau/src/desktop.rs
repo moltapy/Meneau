@@ -1,4 +1,6 @@
 //! Native host with one kernel per window and a shared application event loop.
+#[cfg(feature = "render")]
+mod graphics;
 use crate::{
     kernel::*,
     render::{CpuRenderer, Image},
@@ -15,6 +17,8 @@ use crate::{
         },
     },
 };
+#[cfg(feature = "render")]
+pub use graphics::Graphics;
 use std::{collections::BTreeMap, num::NonZeroU32, sync::Arc};
 
 /// A host event that can wake the application with zero windows.
@@ -27,6 +31,9 @@ pub enum Wake {
     Tray(window::TrayEvent),
     /// Application-defined background message.
     User(u64),
+    /// Device invalidation, qualified by lifetime.
+    #[cfg(feature = "render")]
+    DeviceLost(crate::render::DeviceGeneration),
 }
 impl From<a11y::Event> for Wake {
     fn from(e: a11y::Event) -> Self {
@@ -52,6 +59,8 @@ pub trait DesktopProgram {
         _delivery: Delivery,
     ) {
     }
+    /// Refresh rate reported by the window's initial monitor, if available.
+    fn monitor(&mut self, _key: WindowKey, _millihertz: Option<u32>) {}
     /// Startup hook for background or notification services.
     fn start(&mut self, _proxy: EventLoopProxy<Wake>) {}
     /// Whether a background service is available to reopen windows.
@@ -70,6 +79,31 @@ pub trait DesktopProgram {
     fn presented(&mut self, _trace: &FrameTraceRecord) -> bool {
         false
     }
+    /// Request a paint-only redraw after a confirmed frame.
+    fn animate(&mut self, _k: &mut Kernel) -> bool {
+        false
+    }
+    /// Optional device shared by all application windows.
+    #[cfg(feature = "render")]
+    fn graphics(&self) -> Option<&Graphics> {
+        None
+    }
+    /// Recreate a lost shared device after all surfaces have been discarded.
+    #[cfg(feature = "render")]
+    fn recover(&mut self) -> Result<(), String> {
+        Err("device lost".into())
+    }
+    /// Encode plugin targets and append application overlays in logical coordinates.
+    #[cfg(feature = "render")]
+    fn compose(
+        &mut self,
+        _k: &Kernel,
+        _gpu: &mut crate::render::GpuRenderer,
+        _scene: &mut crate::core::Scene,
+        _scale: f32,
+    ) -> Result<(), String> {
+        Ok(())
+    }
     /// Optional custom renderer. A returned image must match the physical client dimensions.
     fn render(
         &mut self,
@@ -81,13 +115,17 @@ pub trait DesktopProgram {
     }
 }
 struct Surface {
+    #[cfg(feature = "render")]
+    gpu: Option<graphics::Target>,
     adapter: a11y::Adapter,
+    accessibility_active: bool,
     buffer: softbuffer::Surface<Arc<Window>, Arc<Window>>,
     window: Arc<Window>,
     kernel: Kernel,
     pointer: window::pointer::PointerAdapter,
     renderer: Option<(u32, u32, CpuRenderer)>,
     project: bool,
+    animate: bool,
 }
 impl Surface {
     fn create(
@@ -115,13 +153,17 @@ impl Surface {
         let kernel = Kernel::new(key, Size::new(size.width, size.height));
         w.set_ime_allowed(true);
         Ok(Self {
+            #[cfg(feature = "render")]
+            gpu: None,
             window: w,
             adapter,
+            accessibility_active: false,
             buffer,
             kernel,
             pointer: Default::default(),
             renderer: None,
             project: true,
+            animate: false,
         })
     }
     fn present(
@@ -159,8 +201,23 @@ impl Surface {
                 LogicalSize::new(c.width, c.height),
             );
         }
-        self.adapter.update_if_active(|| frame.accessibility);
+        // Activation is dispatched asynchronously. Never initialize an adapter with a delta.
+        if self.accessibility_active {
+            self.adapter.update_if_active(|| frame.accessibility);
+        }
         let result = (|| {
+            #[cfg(feature = "render")]
+            if app.graphics().is_some() {
+                return graphics::Target::present(
+                    &mut self.gpu,
+                    &self.window,
+                    &self.kernel,
+                    app,
+                    fonts,
+                    (w, h),
+                    scale,
+                );
+            }
             let image = if let Some(custom) = app.render(&self.kernel, (w, h), scale) {
                 custom?
             } else {
@@ -187,8 +244,13 @@ impl Surface {
                 *dst = u32::from_be_bytes([0, *r, *g, *b]);
             }
             self.window.pre_present_notify();
-            buffer.present().map_err(|e| e.to_string())
+            buffer.present().map(|_| true).map_err(|e| e.to_string())
         })();
+        if matches!(result, Ok(false)) {
+            self.kernel.retry_frame(frame.token);
+            self.window.request_redraw();
+            return Ok(false);
+        }
         if let Err(error) = result {
             self.kernel.retry_frame(frame.token);
             return Err(error);
@@ -197,7 +259,9 @@ impl Surface {
         if self.window.is_visible() != Some(true) {
             self.window.set_visible(true);
         }
-        Ok(app.presented(&frame.trace))
+        let exit = app.presented(&frame.trace);
+        self.animate = !exit && app.animate(&mut self.kernel);
+        Ok(exit)
     }
 }
 struct Host<P> {
@@ -219,6 +283,12 @@ impl<P: DesktopProgram> Host<P> {
                                 key,
                                 s.window.inner_size().into(),
                                 s.window.scale_factor(),
+                            );
+                            self.app.monitor(
+                                key,
+                                s.window
+                                    .current_monitor()
+                                    .and_then(|m| m.refresh_rate_millihertz()),
                             );
                             self.surfaces.insert(key, s);
                             e
@@ -276,11 +346,62 @@ impl<P: DesktopProgram> Host<P> {
     }
 }
 impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        use window::winit::event_loop::ControlFlow;
+        // WM_PAINT can repeatedly select the same topmost window. Give all
+        // animated surfaces one submission opportunity before polling again.
+        if el.exiting() {
+            return;
+        }
+        let mut active = false;
+        for s in self.surfaces.values_mut() {
+            if std::mem::take(&mut s.animate) {
+                match s.present(&mut self.app, &mut self.fonts) {
+                    Ok(true) => {
+                        el.exit();
+                        return;
+                    }
+                    Ok(false) => active |= s.animate,
+                    Err(e) => {
+                        self.error = Some(e);
+                        el.exit();
+                        return;
+                    }
+                }
+            }
+        }
+        el.set_control_flow(if active {
+            ControlFlow::Poll
+        } else {
+            ControlFlow::Wait
+        });
+    }
     fn resumed(&mut self, el: &ActiveEventLoop) {
         self.reconcile(el)
     }
     fn user_event(&mut self, el: &ActiveEventLoop, event: Wake) {
         match event {
+            #[cfg(feature = "render")]
+            Wake::DeviceLost(generation) => {
+                if self
+                    .app
+                    .graphics()
+                    .is_none_or(|g| g.generation != generation)
+                {
+                    return;
+                }
+                for s in self.surfaces.values_mut() {
+                    s.gpu = None;
+                }
+                if let Err(error) = self.app.recover() {
+                    self.error = Some(error);
+                    el.exit();
+                    return;
+                }
+                if let Some(g) = self.app.graphics() {
+                    g.listen(self.proxy.clone())
+                }
+            }
             Wake::Access(e) => {
                 let Some(s) = self
                     .surfaces
@@ -291,6 +412,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 };
                 match e.window_event {
                     a11y::WindowEvent::InitialTreeRequested => {
+                        s.accessibility_active = true;
                         s.kernel.request_accessibility_snapshot();
                         s.window.request_redraw();
                         return;
@@ -300,7 +422,10 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                             self.app.accessible(&mut s.kernel, &r, d)
                         }
                     }
-                    _ => return,
+                    a11y::WindowEvent::AccessibilityDeactivated => {
+                        s.accessibility_active = false;
+                        return;
+                    }
                 }
             }
             e => {
@@ -322,6 +447,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             .convert(&event, s.window.scale_factor())
             .and_then(|e| s.kernel.pointer(&e));
         match &event {
+            Native::RedrawRequested if s.animate => return,
             Native::RedrawRequested => {
                 match s.present(&mut self.app, &mut self.fonts) {
                     Ok(true) => el.exit(),
@@ -371,6 +497,10 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
         .map_err(|e| e.to_string())?;
     let proxy = event_loop.create_proxy();
     app.start(proxy.clone());
+    #[cfg(feature = "render")]
+    if let Some(g) = app.graphics() {
+        g.listen(proxy.clone())
+    }
     let mut host = Host {
         app,
         proxy,

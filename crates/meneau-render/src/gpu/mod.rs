@@ -1,5 +1,11 @@
 //! wgpu GPU rendering backend split into pipelines, encoding, image cache, pass submission, and headless readback.
 
+pub(crate) mod viewport;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextureSlot {
+    Image(u32),
+    Viewport(u64),
+}
 mod encode;
 mod headless;
 mod images;
@@ -121,7 +127,8 @@ pub struct GpuRenderer {
     gradient_stops: Vec<GradientStopRaw>,
     image_instances: Vec<ImageInstance>,
     /// Texture-cache slot for each image instance, in instance order.
-    image_slots: Vec<u32>,
+    image_slots: Vec<TextureSlot>,
+    viewports: std::collections::HashMap<u64, viewport::Surface>,
     pub(crate) shadow_instances: Vec<ShadowInstance>,
     glyph_instances: Vec<GlyphInstance>,
     rect_cache: Vec<RectInstance>,
