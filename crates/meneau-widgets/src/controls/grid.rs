@@ -148,6 +148,7 @@ impl<'u, 'v, 'a, A> DataGrid<'u, 'v, 'a, A> {
         let pager = ui
             .row([
                 ui.button("‹")
+                    .name("Previous page")
                     .height(30)
                     .disabled(self.first == 0)
                     .on_click(dispatch(GridAction::Page(
@@ -157,6 +158,7 @@ impl<'u, 'v, 'a, A> DataGrid<'u, 'v, 'a, A> {
                     .color(t.muted)
                     .build(),
                 ui.button("›")
+                    .name("Next page")
                     .height(30)
                     .disabled(end == self.count)
                     .on_click(dispatch(GridAction::Page(end))),

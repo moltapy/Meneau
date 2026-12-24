@@ -100,7 +100,10 @@ where
         if d.value.is_some()
             || matches!(
                 r.action,
-                accesskit::Action::Click | accesskit::Action::ShowContextMenu
+                accesskit::Action::Click
+                    | accesskit::Action::Expand
+                    | accesskit::Action::Collapse
+                    | accesskit::Action::ShowContextMenu
             )
         {
             self.dispatch(k, &d);

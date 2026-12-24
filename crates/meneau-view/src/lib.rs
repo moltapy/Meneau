@@ -86,6 +86,11 @@ impl<'a, A> ViewBuilder<'a, A> {
         let children = children.into_iter().collect::<Vec<_>>();
         self.arena.borrow_mut().push(desc, children)
     }
+    /// Annotate a row with its logical position and optional source key without a wrapper.
+    pub fn list_item_at(&self, row: Node, key: Option<u64>, index: usize) -> Node {
+        self.arena.borrow_mut().list_item(row, key, index);
+        row
+    }
     /// A read-only text primitive.
     pub fn label(&self, text: &str) -> Node {
         let mut d = NodeDesc::new(WidgetKind::Text);

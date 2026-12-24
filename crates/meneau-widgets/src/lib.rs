@@ -50,6 +50,9 @@ pub fn project_rows<A>(
     prefetch: usize,
 ) -> Vec<Node> {
     visible_rows(source.row_count(), first, visible, prefetch)
-        .map(|i| source.project_item(i, ui))
+        .map(|i| {
+            let row = source.project_item(i, ui);
+            ui.list_item_at(row, Some(source.item_key(i)), i)
+        })
         .collect()
 }

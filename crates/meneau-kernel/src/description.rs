@@ -103,6 +103,10 @@ pub enum CollectionInfo {
     Cell(usize),
     /// Column position and current sort order.
     Header(usize, Option<accesskit::SortDirection>),
+    /// Total logical items, including items outside the mounted range.
+    SetSize(usize),
+    /// Zero-based item position in the full collection.
+    Position(usize),
     /// Zero-based tree indentation level.
     Depth(u16),
 }
@@ -301,6 +305,15 @@ impl DescriptionArena {
         let node = Node(self.nodes.len() as u32);
         self.nodes.push(desc);
         node
+    }
+    /// Annotate the emitted row itself, preserving specialized tree and grid metadata.
+    pub fn list_item(&mut self, node: Node, key: Option<u64>, position: usize) {
+        if let Some(d) = self.nodes.get_mut(node.0 as usize) {
+            d.key = key.or(d.key);
+            d.props
+                .collection
+                .get_or_insert(CollectionInfo::Position(position));
+        }
     }
     /// Inspect a description before submission.
     pub fn get(&self, node: Node) -> Option<&NodeDesc> {

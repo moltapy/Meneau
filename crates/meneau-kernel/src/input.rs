@@ -14,6 +14,7 @@ pub(crate) struct Interaction {
     outside: Option<NodeId>,
     pub modal_dirty: bool,
     modals: Vec<(NodeId, Option<NodeId>)>,
+    pub toolbar_focus: std::collections::HashMap<NodeId, NodeId>,
 }
 
 /// A validated delivery to the owning component.
@@ -103,10 +104,17 @@ impl Kernel {
         self.delivery(id)
     }
     fn context_delivery(&mut self, mut id: NodeId, point: Option<Point>) -> Option<Delivery> {
-        if !self.interactive(id) || self.capture().is_some() {
+        if self.capture().is_some() {
             return None;
         }
-        while self.props(id)?.context_action.is_none() {
+        loop {
+            let p = self.props(id)?;
+            if p.disabled {
+                return None;
+            }
+            if p.context_action.is_some() && self.interactive(id) {
+                break;
+            }
             if self.modal() == Some(id) {
                 return None;
             }
@@ -137,7 +145,7 @@ impl Kernel {
     pub fn interactive(&self, mut id: NodeId) -> bool {
         let mut in_scope = self.modal().is_none();
         loop {
-            if self.props(id).is_none_or(|p| p.disabled) {
+            if self.props(id).is_none_or(|p| p.disabled || p.decorative) {
                 return false;
             }
             in_scope |= self.modal() == Some(id);
@@ -167,7 +175,11 @@ impl Kernel {
         let mut next = vec![];
         let mut stack: Vec<_> = self.root.into_iter().collect();
         while let Some(id) = stack.pop() {
-            if self.props(id).expect("live child").modal {
+            let props = self.props(id).expect("live child");
+            if props.disabled || props.decorative {
+                continue;
+            }
+            if props.modal {
                 next.push(id);
             }
             stack.extend(
@@ -208,6 +220,17 @@ impl Kernel {
                         .and_then(|m| self.tab_order(m).first().copied().or(Some(m)))
                 });
             self.set_focus(target);
+        } else if let Some(scope) = self.modal()
+            && self.focus().is_none_or(|id| {
+                id == scope
+                    || !self.interactive(id)
+                    || self
+                        .node(id)
+                        .is_some_and(|n| n.kind == WidgetKind::Container)
+            })
+        {
+            let target = self.tab_order(scope).first().copied().unwrap_or(scope);
+            self.set_focus(Some(target));
         }
     }
     fn group(&self, id: NodeId) -> bool {
@@ -233,7 +256,7 @@ impl Kernel {
             .copied()
             .filter(|c| {
                 self.node(*c).expect("live child").kind == WidgetKind::Button
-                    && !self.props(*c).expect("live child").disabled
+                    && self.props(*c).is_some_and(|p| !p.disabled && !p.decorative)
             })
             .collect()
     }
@@ -242,7 +265,8 @@ impl Kernel {
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
             let n = self.node(id).expect("live child");
-            if self.props(id).expect("live child").disabled {
+            let props = self.props(id).expect("live child");
+            if props.disabled || props.decorative {
                 continue;
             }
             if self.group(id) {
@@ -262,9 +286,27 @@ impl Kernel {
                     }
                 }
                 let items = self.group_items(id);
+                if props.role == Some(Role::Toolbar)
+                    && n.children.iter().any(|&child| {
+                        self.node(child).is_some_and(|n| {
+                            !matches!(n.kind, WidgetKind::Button | WidgetKind::Text)
+                        })
+                    })
+                {
+                    // Composite fields must remain reachable by Tab in a mixed toolbar.
+                    stack.extend(n.children.iter().rev().copied());
+                    continue;
+                }
                 if let Some(item) =
                     self.focus()
                         .filter(|i| items.contains(i))
+                        .or_else(|| {
+                            self.interaction
+                                .toolbar_focus
+                                .get(&id)
+                                .copied()
+                                .filter(|i| props.role == Some(Role::Toolbar) && items.contains(i))
+                        })
                         .or_else(|| {
                             items.iter().copied().find(|i| {
                                 self.props(*i).expect("live child").selected == Some(true)
@@ -321,6 +363,12 @@ impl Kernel {
                 self.interaction.reset_ime = true;
             }
             self.interaction.focus = target;
+            if let Some(id) = target
+                && let Some(parent) = self.node(id).and_then(|n| n.parent)
+                && self.props(parent).and_then(|p| p.role) == Some(Role::Toolbar)
+            {
+                self.interaction.toolbar_focus.insert(parent, id);
+            }
             for id in [old, target].into_iter().flatten() {
                 self.mark(id, DirtyFlags::PAINT_PROP)
             }
@@ -330,18 +378,26 @@ impl Kernel {
     // Labels and decorative descendants inherit their control. Keep hit_test
     // geometric so text selection and diagnostics can still resolve the leaf.
     fn pointer_owner(&self, mut id: NodeId) -> Option<NodeId> {
+        let mut fallback = None;
         loop {
             let node = self.node(id)?;
             let props = self.props(id)?;
             if props.disabled {
                 return None;
             }
-            if (!props.decorative
-                && node.kind != WidgetKind::Text
-                && props.role != Some(Role::Cell))
-                || props.action.is_some()
-            {
+            if props.decorative {
+                fallback = None;
+            } else if node.kind != WidgetKind::Text && props.role != Some(Role::Cell) {
+                if node.kind != WidgetKind::Container || props.action.is_some() {
+                    return self.interactive(id).then_some(id);
+                }
+                // Plain layout wrappers inside an actionable row are transparent to input.
+                fallback.get_or_insert(id);
+            } else if props.action.is_some() {
                 return self.interactive(id).then_some(id);
+            }
+            if self.modal() == Some(id) || node.parent.is_none() {
+                return fallback.filter(|&target| self.interactive(target));
             }
             id = node.parent?;
         }
@@ -682,13 +738,18 @@ impl Kernel {
                     out.set_sort_direction(d);
                 }
             }
+            Some(CollectionInfo::SetSize(count)) => out.set_size_of_set(count),
+            Some(CollectionInfo::Position(index)) => out.set_position_in_set(index),
             Some(CollectionInfo::Depth(depth)) => out.set_level(usize::from(depth) + 1),
             None => {}
+        }
+        if role == Role::Status {
+            out.set_live(accesskit::Live::Polite);
         }
         if let Some(kind) = p.opens {
             out.set_has_popup(kind);
         }
-        if p.modal {
+        if p.modal && self.modal() == Some(id) {
             out.set_modal();
         }
         if let Some(expanded) = p.expanded {
@@ -737,7 +798,7 @@ impl Kernel {
         if let Some(selected) = p.selected {
             if matches!(
                 role,
-                Role::Tab | Role::ListBoxOption | Role::TreeItem | Role::Row
+                Role::Tab | Role::ListBoxOption | Role::ListItem | Role::TreeItem | Role::Row
             ) {
                 out.set_selected(selected);
             } else {
@@ -780,7 +841,14 @@ impl Kernel {
                 out.add_action(Action::ShowContextMenu);
             }
             if p.action.is_some() && !p.modal && p.slider_step.is_none() {
-                out.add_action(Action::Click)
+                out.add_action(Action::Click);
+                if let Some(open) = p.expanded {
+                    out.add_action(if open {
+                        Action::Collapse
+                    } else {
+                        Action::Expand
+                    });
+                }
             }
             if n.kind == WidgetKind::Editor {
                 for a in [
@@ -833,13 +901,16 @@ impl Kernel {
             (Action::ShowContextMenu, None) if self.props(id)?.context_action.is_some() => {
                 return self.context_delivery(id, None);
             }
-            (Action::Click, _) if self.props(id)?.opens.is_some() => {
+            (Action::Expand | Action::Collapse, None) => {
                 self.set_focus(Some(id));
             }
-            (Action::Focus, _) => {
+            (Action::Click, None) if self.props(id)?.opens.is_some() => {
                 self.set_focus(Some(id));
             }
-            (Action::Blur, _) if self.focus() == Some(id) => {
+            (Action::Focus, None) => {
+                self.set_focus(Some(id));
+            }
+            (Action::Blur, None) if self.focus() == Some(id) => {
                 self.set_focus(None);
             }
             (Action::SetScrollOffset, Some(ActionData::SetScrollOffset(p)))
@@ -868,7 +939,7 @@ impl Kernel {
                 | Action::ScrollDown
                 | Action::ScrollLeft
                 | Action::ScrollRight,
-                _,
+                None,
             ) => {
                 self.begin();
             }
@@ -892,14 +963,21 @@ impl Kernel {
             let (_, node) = self.accessible(id);
             let _ = writeln!(
                 out,
-                "{depth} {:?} {:?} {:?} {:?} focus={} disabled={} scroll={:?}",
+                "{depth} {:?} {:?} {:?} {:?} focus={} disabled={} scroll={:?} hidden={} selected={:?} toggled={:?} expanded={:?} numeric={:?} position={:?} size={:?}",
                 node.role(),
                 node.label(),
                 node.value(),
                 node.bounds(),
                 self.focus() == Some(id),
                 node.is_disabled(),
-                node.scroll_y()
+                node.scroll_y(),
+                node.is_hidden(),
+                node.is_selected(),
+                node.toggled(),
+                node.is_expanded(),
+                node.numeric_value(),
+                node.position_in_set(),
+                node.size_of_set()
             );
             if let Some(n) = self.node(id) {
                 stack.extend(n.children.iter().rev().map(|&child| (child, depth + 1)));

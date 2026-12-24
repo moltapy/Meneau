@@ -420,6 +420,7 @@ impl Kernel {
             self.invalidate(old.damage);
         }
         self.transitions.remove(&id);
+        self.interaction.toolbar_focus.remove(&id);
         self.props.remove(id.1);
         self.dirty.remove(&id);
         self.mounts.remove(&n.mount);
@@ -519,9 +520,10 @@ impl Kernel {
                     changes |= D::HIT_TREE | D::STYLE;
                 }
                 let changed_visibility = props.decorative != d.props.decorative;
-                if d.props.disabled != props.disabled {
+                if d.props.disabled != props.disabled || changed_visibility {
                     self.full_semantics = true;
-                    if d.props.disabled {
+                    self.interaction.modal_dirty = true;
+                    if d.props.disabled || d.props.decorative {
                         self.deactivate(id);
                     }
                 }

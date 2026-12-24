@@ -132,12 +132,30 @@ pub trait WidgetExt<'v, A: 'v> {
         visible: std::ops::Range<usize>,
         mut item: impl FnMut(usize, &T) -> Node,
     ) -> Stack<'_, 'v, A> {
-        self.column(
-            visible
-                .take_while(|i| *i < items.len())
-                .map(|i| item(i, &items[i])),
-        )
-        .role(Role::List)
+        let ui = self.panel().ui;
+        let mut list = self
+            .column(
+                visible
+                    .take_while(|i| *i < items.len())
+                    .map(|i| ui.list_item_at(item(i, &items[i]), None, i)),
+            )
+            .role(Role::List);
+        list.d.props.collection = Some(meneau_kernel::CollectionInfo::SetSize(items.len()));
+        list
+    }
+    /// Build a bounded list with source-owned stable keys and global item positions.
+    fn virtual_list(
+        &mut self,
+        source: &impl crate::VirtualListSource<A>,
+        first: usize,
+        visible: usize,
+        prefetch: usize,
+    ) -> Node;
+    /// A named, activatable row. The owner supplies the selected state.
+    fn list_item(&self, label: &str, selected: bool) -> Button<'_, 'v, A> {
+        self.menu_item(label)
+            .role(Role::ListItem)
+            .selected(selected)
     }
     /// Flat, already expanded rows. The application owns order, expansion and selection.
     fn tree_view(
@@ -407,6 +425,30 @@ pub trait WidgetExt<'v, A: 'v> {
     }
     /// Start a button with an accessible label.
     fn button(&self, label: &str) -> Button<'_, 'v, A>;
+    /// A compact button whose accessible name is independent of its graphic.
+    fn icon_button(&self, icon: Icon, name: &str) -> Button<'_, 'v, A> {
+        let side = self.panel().ui.theme().metrics.height;
+        self.button("")
+            .name(name)
+            .icon(icon)
+            .width(side)
+            .padding_x(0)
+    }
+    /// A single keyboard stop for a group of direct command buttons.
+    fn toolbar(&self, name: &str, buttons: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        self.row(buttons)
+            .name(name)
+            .role(Role::Toolbar)
+            .gap(4)
+            .align_center()
+    }
+    /// A named link. Navigation is an explicit application action.
+    fn link(&self, label: &str) -> Button<'_, 'v, A> {
+        self.button(label)
+            .role(Role::Link)
+            .ghost()
+            .color(self.panel().ui.theme().accent)
+    }
     /// Start a styled single-line label.
     fn text(&self, label: &str) -> Text<'_, 'v, A>;
     /// Start one shaped line with multiple foreground colors.
@@ -489,6 +531,18 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
             b.d.props.decoration = Some(fx.into());
         }
         b
+    }
+    fn virtual_list(
+        &mut self,
+        source: &impl crate::VirtualListSource<A>,
+        first: usize,
+        visible: usize,
+        prefetch: usize,
+    ) -> Node {
+        let rows = crate::project_rows(source, self, first, visible, prefetch);
+        let mut list = self.column(rows).role(Role::List);
+        list.d.props.collection = Some(meneau_kernel::CollectionInfo::SetSize(source.row_count()));
+        list.build()
     }
     fn button(&self, label: &str) -> Button<'_, 'v, A> {
         let mut d = NodeDesc::new(WidgetKind::Button);
@@ -909,6 +963,11 @@ fn shade(c: Color, f: f32) -> Color {
     )
 }
 impl<A> Button<'_, '_, A> {
+    /// Override the accessible name without changing the visible label or glyph.
+    pub fn name(mut self, name: &str) -> Self {
+        self.d.props.name = Some(name.into());
+        self
+    }
     /// Override the default accessible role.
     pub fn role(mut self, role: Role) -> Self {
         self.d.props.role = Some(role);
@@ -1029,7 +1088,9 @@ impl<A> Button<'_, '_, A> {
         p.ink = t.focus;
         p.hover = Some(hover);
         p.pressed = Some(self.pressed.unwrap_or(shade(hover, 0.85)));
-        p.name = Some(self.label.clone().into());
+        if p.name.is_none() && !self.label.is_empty() {
+            p.name = Some(self.label.clone().into());
+        }
         if self.fx != Decoration::default() {
             p.decoration = Some(self.fx.into());
         }
@@ -1061,6 +1122,9 @@ impl<A> Button<'_, '_, A> {
                 d.props.decoration = Some(decoration.into());
             }
             children.push(self.ui.node(d, []));
+        }
+        if self.label.is_empty() {
+            return self.ui.node(self.d, children);
         }
         let mut d = NodeDesc::new(WidgetKind::Text);
         d.props.ink = color;
