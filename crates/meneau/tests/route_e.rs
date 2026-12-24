@@ -326,3 +326,43 @@ fn application_controls_and_typography() {
         (0, 0, 1)
     );
 }
+
+#[test]
+fn field_layout_and_height_cache() {
+    use meneau::editor::{Motion, RawByteOffset as Byte, TextBuffer};
+    use meneau::widgets::{RowHeights, TextArea};
+    let mut b = TextBuffer::new(DocumentId(1), "ab\r\n界e\u{301}x".into());
+    b.navigate(Motion::Last, false);
+    b.navigate(Motion::Left, true);
+    let measure = |t: &str| meneau::text::grapheme_indices(t).count() as f32 * 10.;
+    let field = TextArea::new(&b, Rect::new(0., 0., 20., 60.), 20.);
+    let layout = field.layout(measure);
+    assert_eq!(layout.rows.len(), 3);
+    assert_eq!(layout.rows[1].text, "界e\u{301}");
+    assert!(layout.rows[2].selection.is_some());
+    assert_eq!(
+        layout.hit(Point::new(0., 25.), |_, _| Byte(0)),
+        Some(Byte(4))
+    );
+    let mut k = window(1);
+    let mut region = Region::<()>::new(RegionId(1), None);
+    let id = region
+        .project(&mut k, None, |ui| field.build(ui, &layout, 1))
+        .unwrap();
+    k.set_focus(Some(id));
+    k.set_caret(id, layout.caret);
+    committed(&mut k);
+    assert_eq!(k.press(Point::new(4., 8.)), Some(id));
+    let mut cache = RowHeights::default();
+    cache.sync(3, 1, |i| [12., 24., 18.][i]);
+    assert_eq!(cache.visible(12., 24.), 1..2);
+    cache.sync(4, 1, |i| {
+        assert_eq!(i, 3);
+        10.
+    });
+    cache.sync(4, 1, |_| unreachable!());
+    assert_eq!(cache.total(), 64.);
+    cache.invalidate_from(2);
+    cache.sync(3, 1, |_| 8.);
+    assert_eq!(cache.total(), 44.);
+}

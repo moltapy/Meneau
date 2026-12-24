@@ -1,6 +1,8 @@
 //! Application-owned document snapshots and checked view-local editing transactions.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+mod buffer;
+pub use buffer::*;
 mod coordinates;
 mod transaction;
 pub use coordinates::*;

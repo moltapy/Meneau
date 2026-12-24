@@ -1,6 +1,7 @@
 //! Native host with one kernel per window and a shared application event loop.
 #[cfg(feature = "render")]
 mod graphics;
+mod text;
 use crate::{
     kernel::*,
     render::{CpuRenderer, Image},
@@ -20,6 +21,7 @@ use crate::{
 #[cfg(feature = "render")]
 pub use graphics::Graphics;
 use std::{cell::RefCell, collections::BTreeMap, num::NonZeroU32, rc::Rc, sync::Arc};
+pub use text::TextInput;
 
 /// A host event that can wake the application with zero windows.
 #[derive(Debug)]

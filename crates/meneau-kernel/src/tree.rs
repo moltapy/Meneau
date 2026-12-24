@@ -667,7 +667,7 @@ impl Kernel {
         n.clip = clip;
         n.local = local;
         n.transform = transform;
-        let clip = if n.kind == WidgetKind::Scroll {
+        let clip = if matches!(n.kind, WidgetKind::Scroll | WidgetKind::Editor) {
             clip.intersect(bounds)
         } else {
             clip
@@ -812,7 +812,7 @@ impl Kernel {
                 });
             }
         }
-        if n.kind == WidgetKind::Scroll {
+        if matches!(n.kind, WidgetKind::Scroll | WidgetKind::Editor) {
             scene.push_clip(n.bounds)
         }
         for &child in &n.children {
@@ -827,7 +827,7 @@ impl Kernel {
                 radius: [0.; 2],
             });
         }
-        if n.kind == WidgetKind::Scroll {
+        if matches!(n.kind, WidgetKind::Scroll | WidgetKind::Editor) {
             scene.pop_clip()
         }
     }

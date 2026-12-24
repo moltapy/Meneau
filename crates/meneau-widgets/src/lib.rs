@@ -2,7 +2,11 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 mod controls;
+mod field;
+mod heights;
 pub use controls::*;
+pub use field::*;
+pub use heights::*;
 use meneau_view::{Node, ViewBuilder};
 use std::ops::Range;
 
