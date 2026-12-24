@@ -164,7 +164,12 @@ impl TextBuffer {
     pub fn line(&self, row: usize) -> Option<&str> {
         let start = self.starts.get(row)?;
         let end = self.starts.get(row + 1).unwrap_or(self.text.len());
-        Some(self.text[start..end].trim_end_matches(['\r', '\n']))
+        let raw = &self.text[start..end];
+        Some(
+            raw.strip_suffix("\r\n")
+                .or_else(|| raw.strip_suffix('\n'))
+                .unwrap_or(raw),
+        )
     }
     /// Pending IME content.
     pub fn preedit(&self) -> &str {
@@ -266,6 +271,7 @@ impl TextBuffer {
             || t.len()
                 > self
                     .limit
+                    .max(self.text.len())
                     .saturating_sub(self.text.len() - (r.end.0 - r.start.0))
         {
             return false;
@@ -349,6 +355,17 @@ impl TextBuffer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preserve_standalone_carriage_returns_in_line_coordinates() {
+        let mut b = TextBuffer::new(DocumentId(1), "a\r\r\nb\r".into());
+        assert_eq!(b.line(0), Some("a\r"));
+        b.navigate(Motion::End, false);
+        assert_eq!(b.selection().focus, RawByteOffset(2));
+        b.navigate(Motion::Last, false);
+        assert_eq!(b.line(1), Some("b\r"));
+        b.navigate(Motion::End, false);
+        assert_eq!(b.selection().focus, b.byte_len());
+    }
     #[test]
     fn boundaries_history_and_line_index() {
         let mut b = TextBuffer::new(DocumentId(1), "甲\r\n👨‍👩‍👧".into());

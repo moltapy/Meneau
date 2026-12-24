@@ -21,6 +21,23 @@ impl Lines {
             result.push(Block { row, base, offsets });
             row += BLOCK;
         }
+        // Repeated newlines at the front must not create one block per edit.
+        if result.len() > 1 && result.last().is_some_and(|b| b.offsets.len() < BLOCK / 2) {
+            let i = result.len() - 2;
+            let (left, right) = result.split_at_mut(i + 1);
+            let (a, b) = (&mut left[i], &mut right[0]);
+            let mut spill = a.offsets.split_off(BLOCK / 2);
+            let base = spill[0] + a.base;
+            for n in &mut spill {
+                *n -= base - a.base;
+            }
+            spill.extend(b.offsets.iter().map(|v| v + (b.base - base)));
+            *b = Block {
+                base,
+                row: a.row + BLOCK / 2,
+                offsets: spill,
+            };
+        }
         result
     }
     pub fn len(&self) -> usize {
@@ -87,6 +104,17 @@ impl Lines {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[cfg(not(miri))]
+    fn repeated_front_edits_keep_index_compact() {
+        let mut lines = Lines::new(&"a\n".repeat(4095));
+        for _ in 0..1024 {
+            lines.splice(0, 0, "\n");
+        }
+        assert!(lines.0.len() <= 20);
+        assert_eq!(lines.get(1024), Some(1024));
+        assert_eq!(lines.get(5119), Some(9214));
+    }
     #[test]
     fn edits_across_block_edges_match_a_full_scan() {
         let mut text = "aaa\nb\n".repeat(if cfg!(miri) { 16 } else { 1300 });
