@@ -36,7 +36,7 @@ pub struct TextRunMetrics {
     pub positions: Vec<f32>,
 }
 
-/// Single-line typography shared by intrinsic sizing and paint.
+/// Text typography shared by intrinsic sizing and paint.
 /// Unspecified fields inherit the scene defaults.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
@@ -51,6 +51,8 @@ pub struct Typography {
     pub weight: Option<u16>,
     /// Request an italic face.
     pub italic: bool,
+    /// Wrap words against the available content width.
+    pub wrap: bool,
     /// Additional logical pixels between letters.
     pub letter_spacing: f32,
 }
@@ -194,7 +196,11 @@ impl Props {
             run.line_height = t.line_height.unwrap_or(run.line_height);
             run.weight = t.weight.unwrap_or(run.weight);
             run.italic = t.italic;
+            run.wrap = t.wrap && !self.ellipsis;
             run.letter_spacing = t.letter_spacing;
+        }
+        if let Some(spans) = &self.spans {
+            run.spans.extend_from_slice(spans);
         }
         run
     }

@@ -23,7 +23,7 @@ impl VirtualListSource<()> for Entries {
         Some(format!("Record  {:06}", i + 1))
     }
     fn project_item(&self, i: usize, ui: &mut ViewBuilder<'_, ()>) -> Node {
-        ui.list_item(&self.summary(i).unwrap(), i == 8451)
+        ui.list_item(self.summary(i).unwrap(), i == 8451)
             .on_click(())
     }
 }
@@ -120,22 +120,20 @@ fn sample(name: &str, ui: &mut ViewBuilder<'_, ()>) -> Node {
         "tab" => ui.tab("Overview", true).on_click(()),
         "text" => ui
             .column([
-                ui.text("Typography")
-                    .font_size(25)
-                    .bold()
-                    .line_height(36)
-                    .build(),
-                ui.text("Body and caption").color(t.muted).build(),
+                ui.text("Typography").h1().build(),
+                ui.text("Body and caption").caption().secondary().build(),
             ])
             .gap(4)
             .build(),
         "rich_text" => ui
             .rich_text()
-            .span("Hello, ", t.text)
-            .span("Meneau!", t.accent)
-            .font_size(23)
-            .line_height(32)
-            .bold()
+            .append("Hello, ")
+            .accent("Meneau!")
+            .title()
+            .build(),
+        "markdown" => ui
+            .markdown("**Release notes**\n\nNew _themes_ for `Gallery`\n\n- Faster search")
+            .width(206)
             .build(),
         "icon" => ui
             .row(
@@ -294,7 +292,7 @@ fn sample(name: &str, ui: &mut ViewBuilder<'_, ()>) -> Node {
                 0..3,
                 |i| i as u64,
                 |r, c| {
-                    ui.text(&format!("{}{}", (b'A' + c as u8) as char, r + 1))
+                    ui.text(format!("{}{}", (b'A' + c as u8) as char, r + 1))
                         .build()
                 },
             )
@@ -392,10 +390,8 @@ fn main() -> Result<(), String> {
                 .project(&mut session.kernel, None, |ui| {
                     let node = sample(&name, ui);
                     ui.row([node])
-                        .full_width()
-                        .full_height()
-                        .align_center()
-                        .justify_center()
+                        .fill_parent()
+                        .centered()
                         .background(bg)
                         .build()
                 })

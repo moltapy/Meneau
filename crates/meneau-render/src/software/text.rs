@@ -13,30 +13,6 @@ use super::geometry::{clip_coverage, finite_rect, inside_bounds};
 use super::shapes::fill_rect;
 use super::{BlendSpace, CpuGlyphKey, GlyphCache};
 
-/// Builds the shaping style of an in-scene text run.
-///
-/// The GPU backend builds the same style for the same run, so a run shapes the
-/// same way on both backends, including the fallbacks for a font size and a
-/// line height that are not usable.
-/// Returns the color of one glyph of a run.
-///
-/// The last span that contains the glyph's byte wins, exactly as the GPU
-/// backend resolves it, so a run that styles the same byte twice paints the
-/// same color on both backends.
-fn span_color(
-    run: &meneau_core::SceneTextRun,
-    row_byte_offset: usize,
-    glyph: &meneau_text::ShapedGlyph,
-) -> Color {
-    let absolute = row_byte_offset.saturating_add(glyph.start);
-    run.spans
-        .iter()
-        .rev()
-        .find(|span| span.range.contains(&absolute))
-        .and_then(|span| span.color)
-        .unwrap_or(run.color)
-}
-
 /// Paints one in-scene text run, honouring spans, wrapping and direction.
 ///
 /// This mirrors `GpuRenderer::emit_scene_text` line for line: the text is split
@@ -69,12 +45,8 @@ pub(super) fn paint_scene_text(
         return Ok(());
     }
     let line_height = style.line_height;
-    let has_span_bg = run.decoration == meneau_core::TextDecoration::Wavy
-        || run.rotation == QuarterTurn::None
-            && run
-                .spans
-                .iter()
-                .any(|span| span.background.is_some_and(|c| c.a > 0));
+    let has_span_bg = crate::text_layout::has_decorations(run);
+    let spans = crate::text_layout::RunSpans::new(run);
     let raw_text: &str = run.text.as_ref();
     let has_newlines = raw_text.contains('\n');
     let mut cursor_y = run.bounds.y;
@@ -89,7 +61,13 @@ pub(super) fn paint_scene_text(
         if run.wrap && run.bounds.width > 0.0 {
             if let Some(wrapped) = match meneau_text::LineLayout::scene_rows(run) {
                 Some(retained) => Some(retained),
-                None => rasterizer.shape_scene_wrapped(para_clean, style, run.bounds.width)?,
+                None => rasterizer.shape_scene_styled_wrapped(
+                    para_clean,
+                    style,
+                    run.bounds.width,
+                    &run.spans,
+                    para_offset,
+                )?,
             } {
                 for row in &wrapped.rows {
                     let origin = Point::new(run.bounds.x, cursor_y + row.top);
@@ -124,7 +102,7 @@ pub(super) fn paint_scene_text(
                         &row.line,
                         origin,
                         clip,
-                        |glyph| span_color(run, para_offset + row.range.start, glyph),
+                        |glyph| spans.ink(para_offset + row.range.start + glyph.start),
                         run.rotation,
                         pivot,
                         rasterizer,
@@ -137,7 +115,9 @@ pub(super) fn paint_scene_text(
             }
         } else if let Some(shaped) = match meneau_text::LineLayout::scene_line(run) {
             Some(retained) => Some(retained),
-            None => rasterizer.shape_scene_line(para_clean, style)?,
+            None => {
+                rasterizer.shape_scene_styled_line(para_clean, style, &run.spans, para_offset)?
+            }
         } {
             let x = if run.direction.is_rtl() {
                 (run.bounds.right() - shaped.width).max(run.bounds.x)
@@ -181,7 +161,7 @@ pub(super) fn paint_scene_text(
                 &shaped,
                 origin,
                 clip,
-                |glyph| span_color(run, para_offset, glyph),
+                |glyph| spans.ink(para_offset + glyph.start),
                 run.rotation,
                 pivot,
                 rasterizer,
@@ -205,7 +185,7 @@ fn paint_shaped_line(
     line: &meneau_text::ShapedLine,
     origin: Point,
     clip: EffectiveClip<'_>,
-    color_of: impl Fn(&meneau_text::ShapedGlyph) -> Color,
+    color_of: impl Fn(&meneau_text::ShapedGlyph) -> (Color, meneau_text::FontWeight),
     rotation: QuarterTurn,
     pivot: Point,
     rasterizer: &mut dyn GlyphRasterizer,
@@ -216,7 +196,7 @@ fn paint_shaped_line(
     }
     let baseline = (origin.y + line.ascent).round();
     for glyph in &line.glyphs {
-        let color = color_of(glyph);
+        let (color, weight) = color_of(glyph);
         if color.a == 0 {
             continue;
         }
@@ -229,14 +209,14 @@ fn paint_shaped_line(
             font: glyph.font,
             glyph_id: glyph.glyph_id,
             font_size_bits: glyph.font_size.to_bits(),
-            weight: line.style.weight,
+            weight,
             phase,
             fake_italic: glyph.fake_italic,
         };
         let subpixel_x = f32::from(phase) / f32::from(SUBPIXEL_PHASES);
         let image = cache.get_or_insert_with(key, || {
             rasterizer
-                .rasterize_subpixel(glyph, line.style.weight, subpixel_x)
+                .rasterize_subpixel(glyph, weight, subpixel_x)
                 .map_err(RenderError::from)
         })?;
         if image.is_empty() {

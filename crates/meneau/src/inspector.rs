@@ -528,7 +528,7 @@ mod timeline {
                 }
                 for (i, n) in detail.nodes.iter().take(8).enumerate() {
                     nodes.push(
-                        ui.button(&format!(
+                        ui.button(format!(
                             "#{}     {}     {}",
                             n.id,
                             if n.layout { "Layout" } else { "—" },
@@ -624,7 +624,7 @@ mod timeline {
                 .into_iter()
                 .enumerate()
                 .map(|(col, v)| {
-                    ui.text(&v.to_string())
+                    ui.text(v)
                         .at(r(14. + col as f32 * 110., 0., 106., 31.).scale(z))
                         .font_size(14. * z)
                         .line_height(18. * z)

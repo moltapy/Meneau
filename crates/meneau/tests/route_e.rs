@@ -881,3 +881,7 @@ fn tree_arrows_follow_hierarchy_and_toggle_only_when_needed() {
 }
 
 mod widget_contracts;
+
+#[cfg(feature = "ui-testing")]
+#[path = "rich_text.rs"]
+mod rich_text;

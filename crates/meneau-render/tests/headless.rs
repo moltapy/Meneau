@@ -2928,6 +2928,32 @@ fn the_cpu_and_gpu_agree_on_a_text_run_with_a_coloured_span() {
     assert!(saw_span, "the CPU frame does not contain the red span");
 }
 
+#[test]
+fn styled_multiline_text_matches_on_cpu_and_gpu() {
+    let _gpu = GPU_LOCK.lock();
+    let mut fonts = FONTS.lock();
+    let text = "note\r\none two three four";
+    let mut run = scene_text_run(Rect::new(0., 0., 80., 128.), text);
+    run.wrap = true;
+    run.spans = vec![TextStyleSpan {
+        range: text.find("two").unwrap()..text.len(),
+        color: Some(RED),
+        weight: Some(700),
+        italic: Some(true),
+        underline: Some(true),
+        strikethrough: Some(true),
+        background: Some(Color::rgb(240, 240, 255)),
+    }];
+    let mut scene = Scene::new();
+    scene.push(SceneCommand::FillRect {
+        rect: run.bounds,
+        color: WHITE,
+        radius: [0.; 2],
+    });
+    scene.push_text(run);
+    assert_backends_agree(80, 128, &scene, &mut *fonts, "styled multiline text");
+}
+
 /// A wrapped run breaks the same rows on both backends.
 #[test]
 fn the_cpu_and_gpu_agree_on_a_wrapped_text_run() {

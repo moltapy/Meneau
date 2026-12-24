@@ -147,6 +147,31 @@ pub trait GlyphRasterizer {
         self.rasterize(glyph, weight)
     }
 
+    /// Shape a paragraph using byte ranges relative to the entire scene run.
+    /// Custom engines can override this to select per-span font faces.
+    fn shape_scene_styled_line(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        _spans: &[meneau_core::TextStyleSpan],
+        _offset: usize,
+    ) -> Result<Option<Arc<ShapedLine>>, TextError> {
+        self.shape_scene_line(text, style)
+    }
+
+    /// Shape a paragraph using byte ranges relative to the entire scene run.
+    /// Custom engines can override this to select per-span font faces.
+    fn shape_scene_styled_wrapped(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        width: f32,
+        _spans: &[meneau_core::TextStyleSpan],
+        _offset: usize,
+    ) -> Result<Option<Arc<WrappedLine>>, TextError> {
+        self.shape_scene_wrapped(text, style, width)
+    }
+
     /// Optional hook allowing a combined text engine/rasterizer (such as
     /// [`CosmicTextEngine`](crate::CosmicTextEngine)) to shape an in-scene
     /// single-line text run directly during rendering.

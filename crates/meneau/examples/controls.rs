@@ -31,7 +31,7 @@ impl AppProjection for Counter {
             .on_click(Action::Toggle);
         let t = ui.theme();
         let label = ui
-            .text(&format!("{:04}", s.ticks))
+            .text(format!("{:04}", s.ticks))
             .font_size(32)
             .line_height(40)
             .bold()
@@ -68,7 +68,7 @@ impl AppProjection for Counter {
         let delay = interval(s).as_millis();
         let speed = ui
             .row([
-                ui.text(&format!("{delay} ms")).width(64).semibold().build(),
+                ui.text(format!("{delay} ms")).width(64).semibold().build(),
                 slider,
                 tools,
             ])

@@ -40,6 +40,54 @@ pub(crate) fn scene_text_has_visible_color(run: &meneau_core::SceneTextRun) -> b
             .any(|span| span.background.is_some_and(|c| c.a > 0))
 }
 
+#[cfg(any(feature = "software", feature = "gpu"))]
+pub(crate) struct RunSpans<'a> {
+    run: &'a meneau_core::SceneTextRun,
+    ordered: bool,
+}
+#[cfg(any(feature = "software", feature = "gpu"))]
+impl<'a> RunSpans<'a> {
+    pub fn new(run: &'a meneau_core::SceneTextRun) -> Self {
+        Self {
+            run,
+            ordered: run
+                .spans
+                .windows(2)
+                .all(|s| s[0].range.end <= s[1].range.start),
+        }
+    }
+    fn at(&self, byte: usize) -> Option<&meneau_core::TextStyleSpan> {
+        let spans = &self.run.spans;
+        if self.ordered {
+            spans
+                .get(spans.partition_point(|s| s.range.end <= byte))
+                .filter(|s| s.range.contains(&byte))
+        } else {
+            spans.iter().rev().find(|s| s.range.contains(&byte))
+        }
+    }
+    pub fn ink(&self, byte: usize) -> (Color, meneau_text::FontWeight) {
+        let span = self.at(byte);
+        (
+            span.and_then(|s| s.color).unwrap_or(self.run.color),
+            meneau_text::FontWeight::new(span.and_then(|s| s.weight).unwrap_or(self.run.weight)),
+        )
+    }
+}
+
+#[cfg(any(feature = "software", feature = "gpu"))]
+pub(crate) fn has_decorations(run: &meneau_core::SceneTextRun) -> bool {
+    run.decoration == meneau_core::TextDecoration::Wavy
+        || run.rotation == meneau_core::QuarterTurn::None
+            && (run.underline
+                || run.strikethrough
+                || run.spans.iter().any(|s| {
+                    s.background.is_some_and(|c| c.a > 0)
+                        || s.underline == Some(true)
+                        || s.strikethrough == Some(true)
+                }))
+}
+
 /// Upper bound on wavy underline segments emitted for a single shaped row so
 /// huge line widths cannot trigger runaway per-frame allocations.
 #[cfg(any(feature = "gpu", feature = "software"))]
@@ -95,10 +143,49 @@ pub(crate) fn span_background_rects(
                 }
             }
         }
-        if !run.spans.iter().any(|s| s.background.is_some()) {
-            return out;
+    }
+    let spans = RunSpans::new(run);
+    if run.rotation == meneau_core::QuarterTurn::None {
+        let thickness = (line.style.font_size / 15.).round().max(1.);
+        for (struck, y) in [(false, line.ascent + thickness), (true, line.ascent * 0.62)] {
+            let base = if struck {
+                run.strikethrough
+            } else {
+                run.underline
+            };
+            let mut start = None;
+            for g in &line.glyphs {
+                let byte = row_byte_offset + g.start;
+                let span = spans.at(byte);
+                if !span
+                    .and_then(|s| if struck { s.strikethrough } else { s.underline })
+                    .unwrap_or(base)
+                {
+                    start = None;
+                    continue;
+                }
+                let color = span.and_then(|s| s.color).unwrap_or(run.color);
+                let x = origin.x + g.x;
+                let end = x + g.width;
+                if let Some(index) = start {
+                    let (prev, ink): &mut (Rect, Color) = &mut out[index];
+                    if *ink == color && (prev.right() - x).abs() < 0.5 {
+                        prev.width = end - prev.x;
+                        continue;
+                    }
+                }
+                start = Some(out.len());
+                out.push((
+                    Rect::new(x, (origin.y + y).round(), g.width, thickness),
+                    color,
+                ));
+            }
         }
     }
+    if !run.spans.iter().any(|s| s.background.is_some()) {
+        return out;
+    }
+    let decorations = out.len();
     let pad_x = (line_height * 0.08).clamp(1.0, 2.0);
     let pad_y = (line_height * 0.06).clamp(0.5, 2.0);
     let row_h = line.line_height.max(line_height);
@@ -125,11 +212,8 @@ pub(crate) fn span_background_rects(
 
     for glyph in &line.glyphs {
         let abs_byte = row_byte_offset.saturating_add(glyph.start);
-        let bg = run
-            .spans
-            .iter()
-            .rev()
-            .find(|span| span.range.contains(&abs_byte))
+        let bg = spans
+            .at(abs_byte)
             .and_then(|span| span.background)
             .filter(|c| c.a > 0);
         let gx0 = glyph.x;
@@ -149,6 +233,7 @@ pub(crate) fn span_background_rects(
         }
     }
     flush(current, &mut out);
+    out.rotate_left(decorations);
     out
 }
 

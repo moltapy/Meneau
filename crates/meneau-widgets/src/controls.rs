@@ -1,8 +1,9 @@
 //! Builders only borrow the projection until a node is emitted.
+use crate::{RichText, SpanStyle};
 use meneau_kernel::accesskit::Role;
 use meneau_kernel::{
     Color, Decoration, NodeDesc, Rect, SliderPaint, Typography, WidgetKind,
-    core::{BoxShadow, LinearGradient, TextStyleSpan},
+    core::{BoxShadow, LinearGradient},
     taffy::{self, Dimension, LengthPercentage as Space},
 };
 use meneau_view::{Node, ViewBuilder};
@@ -152,7 +153,7 @@ pub trait WidgetExt<'v, A: 'v> {
         prefetch: usize,
     ) -> Node;
     /// A named, activatable row. The owner supplies the selected state.
-    fn list_item(&self, label: &str, selected: bool) -> Button<'_, 'v, A> {
+    fn list_item(&self, label: impl Into<RichText>, selected: bool) -> Button<'_, 'v, A> {
         self.menu_item(label)
             .role(Role::ListItem)
             .selected(selected)
@@ -168,12 +169,14 @@ pub trait WidgetExt<'v, A: 'v> {
     /// Indented tree row. Use None for a leaf.
     fn tree_item(
         &self,
-        label: &str,
+        label: impl Into<RichText>,
         depth: u16,
         open: Option<bool>,
         selected: bool,
     ) -> Stack<'_, 'v, A> {
         let t = self.panel().ui.theme();
+        let label = label.into();
+        let name = label.as_str().into();
         let fg = if selected { t.on_selected } else { t.text };
         let icon = match open {
             Some(expanded) => self.icon(
@@ -193,7 +196,6 @@ pub trait WidgetExt<'v, A: 'v> {
                 self.text(label).color(fg).ellipsis().decorative().build(),
             ])
             .role(Role::TreeItem)
-            .name(label)
             .height(t.metrics.height)
             .align_center()
             .gap(6)
@@ -202,6 +204,7 @@ pub trait WidgetExt<'v, A: 'v> {
             .ink(t.focus)
             .hover_bg(t.hover);
         row.d.style.padding.left = Space::length(6. + depth as f32 * 16.);
+        row.d.props.name = Some(name);
         row.d.props.expanded = open;
         row.d.props.collection = Some(meneau_kernel::CollectionInfo::Depth(depth));
         if selected {
@@ -234,19 +237,19 @@ pub trait WidgetExt<'v, A: 'v> {
         .role(Role::Grid)
     }
     /// Controlled square check mark.
-    fn checkbox(&self, label: &str, checked: bool) -> Stack<'_, 'v, A> {
+    fn checkbox(&self, label: impl Into<RichText>, checked: bool) -> Stack<'_, 'v, A> {
         self.choice(label, Role::CheckBox, checked)
     }
     /// Controlled radio option. Group siblings with radio_group.
-    fn radio(&self, label: &str, checked: bool) -> Stack<'_, 'v, A> {
+    fn radio(&self, label: impl Into<RichText>, checked: bool) -> Stack<'_, 'v, A> {
         self.choice(label, Role::RadioButton, checked)
     }
     /// Controlled switch with a moving thumb.
-    fn switch(&self, label: &str, checked: bool) -> Stack<'_, 'v, A> {
+    fn switch(&self, label: impl Into<RichText>, checked: bool) -> Stack<'_, 'v, A> {
         self.choice(label, Role::Switch, checked)
     }
     #[doc(hidden)]
-    fn choice(&self, label: &str, role: Role, checked: bool) -> Stack<'_, 'v, A> {
+    fn choice(&self, label: impl Into<RichText>, role: Role, checked: bool) -> Stack<'_, 'v, A> {
         let t = self.panel().ui.theme();
         let m = t.metrics;
         let (bg, ink) = if checked {
@@ -278,14 +281,12 @@ pub trait WidgetExt<'v, A: 'v> {
             }
             Role::RadioButton => self
                 .row(checked.then(|| dot(10)))
-                .align_center()
-                .justify_center()
+                .centered()
                 .width(20)
                 .rounded(10),
             _ => self
                 .row(checked.then(|| self.icon(Icon::Check, 14, ink).build()))
-                .align_center()
-                .justify_center()
+                .centered()
                 .width(20)
                 .rounded(5),
         }
@@ -293,7 +294,10 @@ pub trait WidgetExt<'v, A: 'v> {
         .background(bg)
         .decorative()
         .build();
-        self.row([mark, self.text(label).decorative().build()])
+        let label = label.into();
+        let name = label.as_str().into();
+        let mut row = self
+            .row([mark, self.text(label).decorative().build()])
             .align_center()
             .gap(m.gap)
             .height(m.height)
@@ -302,16 +306,17 @@ pub trait WidgetExt<'v, A: 'v> {
             .ink(t.focus)
             .hover_bg(t.hover)
             .pressed_bg(t.panel_active)
-            .name(label)
             .role(role)
-            .selected(checked)
+            .selected(checked);
+        row.d.props.name = Some(name);
+        row
     }
     /// Mutually exclusive radio options.
     fn radio_group(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
         self.row(children).role(Role::RadioGroup)
     }
     /// A single tab. Bind its activation to a page change.
-    fn tab(&self, label: &str, current: bool) -> Button<'_, 'v, A> {
+    fn tab(&self, label: impl Into<RichText>, current: bool) -> Button<'_, 'v, A> {
         self.button(label).ghost().role(Role::Tab).selected(current)
     }
     /// Horizontal page navigation.
@@ -319,19 +324,19 @@ pub trait WidgetExt<'v, A: 'v> {
         self.row(children).role(Role::TabList).gap(4)
     }
     /// Trigger a controlled menu. Append the menu after its opener at the window root.
-    fn menu_button(&self, label: &str, open: bool) -> Button<'_, 'v, A> {
+    fn menu_button(&self, label: impl Into<RichText>, open: bool) -> Button<'_, 'v, A> {
         let mut b = self.button(label).expanded(open).icon(Icon::ChevronDown);
         b.d.props.opens = Some(meneau_kernel::accesskit::HasPopup::Menu);
         b
     }
     /// Trigger a select-only combo box. Display the current application value.
-    fn select(&self, value: &str, open: bool) -> Button<'_, 'v, A> {
+    fn select(&self, value: impl Into<RichText>, open: bool) -> Button<'_, 'v, A> {
         let mut b = self.menu_button(value, open).role(Role::ComboBox);
         b.d.props.opens = Some(meneau_kernel::accesskit::HasPopup::Listbox);
         b
     }
     /// One choice in a controlled list box.
-    fn option(&self, label: &str, current: bool) -> Button<'_, 'v, A> {
+    fn option(&self, label: impl Into<RichText>, current: bool) -> Button<'_, 'v, A> {
         self.menu_item(label)
             .role(Role::ListBoxOption)
             .selected(current)
@@ -341,7 +346,7 @@ pub trait WidgetExt<'v, A: 'v> {
         self.popover(children).role(Role::ListBox)
     }
     /// Menu command.
-    fn menu_item(&self, label: &str) -> Button<'_, 'v, A> {
+    fn menu_item(&self, label: impl Into<RichText>) -> Button<'_, 'v, A> {
         let mut b = self.button(label).ghost().role(Role::MenuItem).full_width();
         b.d.style.justify_content = taffy::JustifyContent::START;
         b
@@ -351,10 +356,8 @@ pub trait WidgetExt<'v, A: 'v> {
     fn backdrop(&self, popup: Node) -> Stack<'_, 'v, A> {
         let mut layer = self
             .row([popup])
-            .full_width()
-            .full_height()
-            .align_center()
-            .justify_center()
+            .fill_parent()
+            .centered()
             .background(Color::rgba(7, 21, 38, 120));
         layer.d.style.position = taffy::Position::Absolute;
         layer.d.style.inset.left = taffy::LengthPercentageAuto::length(0.);
@@ -381,7 +384,7 @@ pub trait WidgetExt<'v, A: 'v> {
         s
     }
     /// Compact status label.
-    fn badge(&self, label: &str) -> Stack<'_, 'v, A> {
+    fn badge(&self, label: impl Into<RichText>) -> Stack<'_, 'v, A> {
         let t = self.panel().ui.theme();
         self.row([self.text(label).color(t.on_selected).font_size(12).build()])
             .height(24)
@@ -391,11 +394,11 @@ pub trait WidgetExt<'v, A: 'v> {
             .background(t.selected)
     }
     /// Transient explanatory text.
-    fn tooltip(&self, label: &str) -> Stack<'_, 'v, A> {
+    fn tooltip(&self, label: impl Into<RichText>) -> Stack<'_, 'v, A> {
         self.popover([self.text(label).build()]).role(Role::Tooltip)
     }
     /// Status message for an application-controlled lifetime.
-    fn toast(&self, label: &str) -> Stack<'_, 'v, A> {
+    fn toast(&self, label: impl Into<RichText>) -> Stack<'_, 'v, A> {
         self.popover([self.text(label).build()]).role(Role::Status)
     }
     /// Non-interactive progress bar. Fractions outside the unit interval saturate.
@@ -424,7 +427,7 @@ pub trait WidgetExt<'v, A: 'v> {
         s
     }
     /// Start a button with an accessible label.
-    fn button(&self, label: &str) -> Button<'_, 'v, A>;
+    fn button(&self, label: impl Into<RichText>) -> Button<'_, 'v, A>;
     /// A compact button whose accessible name is independent of its graphic.
     fn icon_button(&self, icon: Icon, name: &str) -> Button<'_, 'v, A> {
         let side = self.panel().ui.theme().metrics.height;
@@ -443,15 +446,20 @@ pub trait WidgetExt<'v, A: 'v> {
             .align_center()
     }
     /// A named link. Navigation is an explicit application action.
-    fn link(&self, label: &str) -> Button<'_, 'v, A> {
+    fn link(&self, label: impl Into<RichText>) -> Button<'_, 'v, A> {
         self.button(label)
             .role(Role::Link)
             .ghost()
             .color(self.panel().ui.theme().accent)
     }
-    /// Start a styled single-line label.
-    fn text(&self, label: &str) -> Text<'_, 'v, A>;
-    /// Start one shaped line with multiple foreground colors.
+    /// Render Markdown paragraphs, lists, headings, quotes and code with inline styles.
+    /// Links and image descriptions are displayed without navigation or network access.
+    fn markdown(&self, source: &str) -> Stack<'_, 'v, A> {
+        crate::markdown::project(self.panel().ui, source)
+    }
+    /// Start a label from borrowed or owned text, a number, format arguments or a `rich!` value.
+    fn text(&self, label: impl Into<RichText>) -> Text<'_, 'v, A>;
+    /// Start an empty label and append styled ranges. For a plain prefix use text instead.
     fn rich_text(&self) -> Text<'_, 'v, A> {
         self.text("")
     }
@@ -544,7 +552,7 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
         list.d.props.collection = Some(meneau_kernel::CollectionInfo::SetSize(source.row_count()));
         list.build()
     }
-    fn button(&self, label: &str) -> Button<'_, 'v, A> {
+    fn button(&self, label: impl Into<RichText>) -> Button<'_, 'v, A> {
         let mut d = NodeDesc::new(WidgetKind::Button);
         d.style.align_items = taffy::AlignItems::CENTER;
         d.style.justify_content = taffy::JustifyContent::CENTER;
@@ -569,7 +577,7 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
         .font_size(m.body)
         .line_height(m.line)
     }
-    fn text(&self, label: &str) -> Text<'_, 'v, A> {
+    fn text(&self, label: impl Into<RichText>) -> Text<'_, 'v, A> {
         let mut d = NodeDesc::new(WidgetKind::Text);
         d.props.ink = self.theme().text;
         Text {
@@ -577,7 +585,6 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
             d,
             value: label.into(),
             ty: Typography::default(),
-            spans: vec![],
         }
         .font_size(self.theme().metrics.body)
         .line_height(self.theme().metrics.line)
@@ -749,6 +756,22 @@ impl<A> Stack<'_, '_, A> {
 
     layout!();
     spacing!();
+    /// Center children along both axes.
+    pub fn centered(self) -> Self {
+        self.align_center().justify_center()
+    }
+    /// Fill both dimensions of a parent with a definite size.
+    pub fn fill_parent(self) -> Self {
+        self.full_width().full_height()
+    }
+    /// Use the theme's panel fill, corner radius, padding and gap.
+    pub fn card(self) -> Self {
+        let t = self.ui.theme();
+        self.background(t.panel)
+            .rounded(t.metrics.radius)
+            .padding(t.metrics.inset)
+            .gap(t.metrics.gap)
+    }
     /// Center items across the direction of flow.
     pub fn center(mut self) -> Self {
         self.d.style.align_items = taffy::AlignItems::CENTER;
@@ -879,8 +902,7 @@ pub struct Text<'u, 'v, A> {
     ui: &'u ViewBuilder<'v, A>,
     d: NodeDesc,
     ty: Typography,
-    value: String,
-    spans: Vec<TextStyleSpan>,
+    value: RichText,
 }
 impl<A> Text<'_, '_, A> {
     /// Hide duplicate text when the parent already supplies a label.
@@ -904,33 +926,85 @@ impl<A> Text<'_, '_, A> {
     /// Truncate at grapheme boundaries after layout.
     pub fn ellipsis(mut self) -> Self {
         self.d.props.ellipsis = true;
+        self.ty.wrap = false;
+        self.d.style.min_size.width = taffy::LengthPercentageAuto::length(0.);
+        self
+    }
+    /// Allow wrapping within the available width. The last of wrap and ellipsis wins.
+    pub fn wrap(mut self) -> Self {
+        self.d.props.ellipsis = false;
+        self.ty.wrap = true;
         self.d.style.min_size.width = taffy::LengthPercentageAuto::length(0.);
         self
     }
     /// Append one UTF-8 range with a foreground override.
-    pub fn span(mut self, t: &str, c: Color) -> Self {
-        let start = self.value.len();
-        self.value.push_str(t);
-        if !t.is_empty() {
-            self.spans.push(TextStyleSpan {
-                range: start..self.value.len(),
-                color: Some(c),
-                weight: None,
-                italic: None,
-                underline: None,
-                strikethrough: None,
-                background: None,
-            })
+    pub fn span(self, t: impl std::fmt::Display, c: Color) -> Self {
+        self.styled(t, SpanStyle::default().color(c))
+    }
+    /// Append an iterator of (value, color) or (value, style) pairs, e.g. syntax tokens.
+    pub fn spans<V: std::fmt::Display, S: Into<SpanStyle>>(
+        mut self,
+        tokens: impl IntoIterator<Item = (V, S)>,
+    ) -> Self {
+        for (value, style) in tokens {
+            self.value.push(value, style.into());
         }
         self
     }
+    /// Append plain content using the base style.
+    pub fn append(self, value: impl std::fmt::Display) -> Self {
+        self.styled(value, SpanStyle::default())
+    }
+    /// Append content using the current accent.
+    pub fn accent(self, value: impl std::fmt::Display) -> Self {
+        self.styled(value, SpanStyle::default().accent())
+    }
+    /// Append secondary information using the muted foreground.
+    pub fn muted(self, value: impl std::fmt::Display) -> Self {
+        self.styled(value, SpanStyle::default().muted())
+    }
+    /// Append content with combined inline overrides.
+    pub fn styled(mut self, value: impl std::fmt::Display, style: SpanStyle) -> Self {
+        self.value.push(value, style);
+        self
+    }
+    /// Use a muted foreground for the whole label.
+    pub fn secondary(self) -> Self {
+        let t = self.ui.theme();
+        self.color(t.muted)
+    }
+    /// Main heading based on the active theme's body scale.
+    pub fn h1(self) -> Self {
+        self.preset(14, 18, 700)
+    }
+    /// Section heading based on the active theme's body scale.
+    pub fn h2(self) -> Self {
+        self.preset(7, 10, 700)
+    }
+    /// A title one step below the main heading.
+    pub fn title(self) -> Self {
+        self.h2()
+    }
+    /// Restore the theme's body size, line height and normal weight.
+    pub fn body(self) -> Self {
+        self.preset(0, 0, 400)
+    }
+    /// Smaller type for captions and metadata.
+    pub fn caption(self) -> Self {
+        self.preset(-2, -3, 400)
+    }
+    fn preset(self, size: i32, line: i32, weight: u16) -> Self {
+        let m = self.ui.theme().metrics;
+        self.font_size((i32::from(m.body) + size).max(1))
+            .line_height((i32::from(m.line) + line).max(1))
+            .weight(weight)
+    }
     /// Append exactly one text node.
     pub fn build(mut self) -> Node {
-        self.d.props.text = self.value.into();
+        let theme = self.ui.theme();
+        self.value
+            .apply(&mut self.d.props, theme.accent, theme.muted);
         self.d.props.typography = Some(self.ty.into());
-        if !self.spans.is_empty() {
-            self.d.props.spans = Some(self.spans.into())
-        }
         self.ui.node(self.d, [])
     }
 }
@@ -944,7 +1018,7 @@ enum Variant {
 pub struct Button<'u, 'v, A> {
     ui: &'u ViewBuilder<'v, A>,
     d: NodeDesc,
-    label: String,
+    label: RichText,
     icon: Option<Icon>,
     variant: Variant,
     ty: Typography,
@@ -1088,8 +1162,8 @@ impl<A> Button<'_, '_, A> {
         p.ink = t.focus;
         p.hover = Some(hover);
         p.pressed = Some(self.pressed.unwrap_or(shade(hover, 0.85)));
-        if p.name.is_none() && !self.label.is_empty() {
-            p.name = Some(self.label.clone().into());
+        if p.name.is_none() && !self.label.as_str().is_empty() {
+            p.name = Some(self.label.as_str().into());
         }
         if self.fx != Decoration::default() {
             p.decoration = Some(self.fx.into());
@@ -1123,12 +1197,21 @@ impl<A> Button<'_, '_, A> {
             }
             children.push(self.ui.node(d, []));
         }
-        if self.label.is_empty() {
+        if self.label.as_str().is_empty() {
             return self.ui.node(self.d, children);
         }
         let mut d = NodeDesc::new(WidgetKind::Text);
         d.props.ink = color;
-        d.props.text = self.label.into();
+        self.label.apply(&mut d.props, t.accent, t.muted);
+        // Preserve the disabled palette even on labels with explicit highlights.
+        if p.disabled
+            && let Some(spans) = &mut d.props.spans
+        {
+            for span in std::sync::Arc::make_mut(spans) {
+                span.color = None;
+                span.background = None;
+            }
+        }
         d.props.typography = Some(self.ty.into());
         d.props.decorative = true;
         d.style.min_size.width = taffy::LengthPercentageAuto::length(0.);

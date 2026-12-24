@@ -94,7 +94,7 @@ impl<'u, 'v, 'a, A> DataGrid<'u, 'v, 'a, A> {
                     _ => "",
                 };
                 let mut header = ui
-                    .button(&format!("{label}{mark}"))
+                    .button(format!("{label}{mark}"))
                     .role(Role::ColumnHeader)
                     .key(i as u64)
                     .padding_x(4)
@@ -154,7 +154,7 @@ impl<'u, 'v, 'a, A> DataGrid<'u, 'v, 'a, A> {
                     .on_click(dispatch(GridAction::Page(
                         self.first.saturating_sub(self.limit),
                     ))),
-                ui.text(&format!("{}–{} / {}", self.first + 1, end, self.count))
+                ui.text(format!("{}–{} / {}", self.first + 1, end, self.count))
                     .color(t.muted)
                     .build(),
                 ui.button("›")

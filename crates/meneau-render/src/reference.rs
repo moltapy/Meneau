@@ -75,70 +75,123 @@ pub fn retained_image(
 ) -> Result<Image, ReferenceError> {
     let mut faces = std::collections::HashMap::new();
     raster(scene, width, height, |ctx, resources, run| {
-        if run.wrap
-            || run.rotation != meneau_core::QuarterTurn::None
-            || run.underline
-            || run.strikethrough
-            || run.decoration != Default::default()
-            || run.spans.iter().any(|s| {
-                s.background.is_some()
-                    || s.weight.is_some()
-                    || s.italic.is_some()
-                    || s.underline.is_some()
-                    || s.strikethrough.is_some()
-            })
-            || run.text.contains(['\n', '\r'])
-        {
+        if run.rotation != meneau_core::QuarterTurn::None {
             return Err(ReferenceError::Unsupported);
         }
         let style = crate::scene_text_style(run);
-        let line = engine
-            .shape_line_shared(&run.text, &style)
-            .map_err(|_| ReferenceError::Font)?;
-        let y =
-            (run.bounds.y + ((run.bounds.height - line.line_height) * 0.5).max(0.) + line.ascent)
-                .round();
-        let x = if run.direction.is_rtl() {
-            (run.bounds.right() - line.width).max(run.bounds.x)
-        } else {
-            run.bounds.x
+        let spans = crate::text_layout::RunSpans::new(run);
+        let decorations = crate::text_layout::has_decorations(run);
+        let mut draw_row = |line: &meneau_text::ShapedLine,
+                            origin: meneau_core::Point,
+                            offset: usize,
+                            engine: &mut meneau_text::CosmicTextEngine|
+         -> Result<(), ReferenceError> {
+            if decorations {
+                for (bounds, color) in crate::span_background_rects(
+                    run,
+                    line,
+                    origin,
+                    offset,
+                    style.line_height,
+                    run.bounds,
+                ) {
+                    ctx.set_paint(rgba(color));
+                    ctx.fill_rect(&rect(bounds));
+                }
+            }
+            let baseline = (origin.y + line.ascent).round();
+            for group in line.glyphs.chunk_by(|a, b| {
+                a.font == b.font
+                    && a.font_size == b.font_size
+                    && a.fake_italic == b.fake_italic
+                    && spans.ink(offset + a.start) == spans.ink(offset + b.start)
+            }) {
+                let first = &group[0];
+                let (ink, weight) = spans.ink(offset + first.start);
+                ctx.set_paint(rgba(ink));
+                let (data, synthetic) = faces.entry((first.font, weight)).or_insert_with(|| {
+                    let data = engine.font_data(first.font, weight);
+                    let bold = data.as_ref().is_some_and(|f| {
+                        weight.value() >= 600
+                            && ttf_parser::Face::parse(f.data.as_ref(), f.index).is_ok_and(|face| {
+                                !face.is_variable() && face.weight().to_number() < 600
+                            })
+                    });
+                    (data, bold)
+                });
+                let data = data.as_ref().ok_or(ReferenceError::Font)?;
+                if first.fake_italic {
+                    let skew = f64::from(14_f32.to_radians().tan());
+                    ctx.set_transform(kurbo::Affine::new([
+                        1.,
+                        0.,
+                        -skew,
+                        1.,
+                        skew * f64::from(baseline),
+                        0.,
+                    ]));
+                }
+                // The deterministic test font may only contain a regular face.
+                for pass in 0..=u8::from(*synthetic) {
+                    let glyphs = group.iter().map(|g| Glyph {
+                        id: g.glyph_id.into(),
+                        x: origin.x + g.x + f32::from(pass) * first.font_size * 0.035,
+                        y: baseline + g.y,
+                    });
+                    ctx.glyph_run(resources, data)
+                        .font_size(first.font_size)
+                        .fill_glyphs(glyphs)
+                        .map_err(|_| ReferenceError::Font)?;
+                }
+                if first.fake_italic {
+                    ctx.reset_transform();
+                }
+            }
+            Ok(())
         };
-        let ordered = run
-            .spans
-            .windows(2)
-            .all(|s| s[0].range.end <= s[1].range.start);
-        let ink = |byte: usize| {
-            let span = if ordered {
-                run.spans
-                    .get(run.spans.partition_point(|s| s.range.end <= byte))
-                    .filter(|s| s.range.contains(&byte))
+        let mut top = run.bounds.y;
+        let mut offset = 0;
+        for raw in run.text.split('\n') {
+            let text = raw.strip_suffix('\r').unwrap_or(raw);
+            if text.is_empty() {
+                top += style.line_height;
+            } else if run.wrap && run.bounds.width > 0. {
+                let lines = engine
+                    .shape_styled_wrapped_line_shared(
+                        text,
+                        &style,
+                        run.bounds.width,
+                        &run.spans,
+                        offset,
+                    )
+                    .map_err(|_| ReferenceError::Font)?;
+                for row in &lines.rows {
+                    draw_row(
+                        &row.line,
+                        meneau_core::Point::new(run.bounds.x, top + row.top),
+                        offset + row.range.start,
+                        engine,
+                    )?;
+                }
+                top += lines.height.max(style.line_height);
             } else {
-                run.spans
-                    .iter()
-                    .rev()
-                    .find(|s| s.range.contains(&byte) && s.color.is_some())
-            };
-            span.and_then(|s| s.color).unwrap_or(run.color)
-        };
-        for group in line.glyphs.chunk_by(|a, b| {
-            a.font == b.font && a.font_size == b.font_size && ink(a.start) == ink(b.start)
-        }) {
-            let first = &group[0];
-            ctx.set_paint(rgba(ink(first.start)));
-            let data = faces
-                .entry((first.font, style.weight))
-                .or_insert_with(|| engine.font_data(first.font, style.weight))
-                .as_ref()
-                .ok_or(ReferenceError::Font)?;
-            let glyphs = group.iter().map(|g| Glyph {
-                id: g.glyph_id.into(),
-                x: x + g.x,
-                y: y + g.y,
-            });
-            ctx.glyph_run(resources, data)
-                .font_size(first.font_size)
-                .fill_glyphs(glyphs)
-                .map_err(|_| ReferenceError::Font)?;
+                let line = engine
+                    .shape_styled_line_shared(text, &style, &run.spans, offset)
+                    .map_err(|_| ReferenceError::Font)?;
+                let x = if run.direction.is_rtl() {
+                    (run.bounds.right() - line.width).max(run.bounds.x)
+                } else {
+                    run.bounds.x
+                };
+                let y = if run.text.contains('\n') {
+                    top
+                } else {
+                    top + ((run.bounds.height - line.line_height) * 0.5).max(0.)
+                };
+                draw_row(&line, meneau_core::Point::new(x, y), offset, engine)?;
+                top += line.line_height.max(style.line_height);
+            }
+            offset += raw.len() + 1;
         }
         Ok(())
     })

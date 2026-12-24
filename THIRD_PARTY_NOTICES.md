@@ -25,6 +25,7 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [peniko](https://docs.rs/crate/peniko/0.6.1) | `0.6.1` | `Apache-2.0 OR MIT` |
 | [png](https://docs.rs/crate/png/0.18.1) | `0.18.1` | `MIT OR Apache-2.0` |
 | [pollster](https://docs.rs/crate/pollster/1.0.3) | `1.0.3` | `MIT OR Apache-2.0` |
+| [pulldown-cmark](https://docs.rs/crate/pulldown-cmark/0.13.6) | `0.13.6` | `MIT` |
 | [raw-window-handle](https://docs.rs/crate/raw-window-handle/0.6.2) | `0.6.2` | `MIT OR Apache-2.0 OR Zlib` |
 | [rfd](https://docs.rs/crate/rfd/0.18.0) | `0.18.0` | `MIT` |
 | [serde](https://docs.rs/crate/serde/1.0.230) | `1.0.230` | `MIT OR Apache-2.0` |

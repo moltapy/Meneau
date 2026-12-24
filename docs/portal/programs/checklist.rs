@@ -42,7 +42,7 @@ impl AppProjection for Checklist {
         let summary = format!("{done} / {} complete", tasks.len());
         let progress = done as f32 / tasks.len().max(1) as f32;
         ui.column([
-            ui.text(&summary).semibold().build(),
+            ui.text(summary).semibold().build(),
             ui.progress(progress).name("Completion").build(),
             ui.column(rows).build(),
             ui.button("Reset").ghost().on_click(Action::Reset),

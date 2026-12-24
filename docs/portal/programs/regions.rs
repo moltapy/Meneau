@@ -8,7 +8,7 @@ fn main() {
         region
             .project(&mut k, Some(DataVersion(revision)), |ui| {
                 calls += 1;
-                ui.text(&format!("Version {revision}")).build()
+                ui.text(format!("Version {revision}")).build()
             })
             .expect("live region");
         if let Some(frame) = k.prepare_frame() {

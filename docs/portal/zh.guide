@@ -33,7 +33,7 @@ cargo run --bin hello
 cargo test --bins
 ```
 ## 检查结果
-关闭计数器后，测试命令会验证七个行为，包括稳定键、撤销、命令和键盘焦点。若 Cargo 找不到 `meneau`，先检查两个目录是否同级。若 `desktop` 无法导入，查看[功能开关](features)。
+关闭计数器后，测试命令会验证八个行为，包括稳定键、撤销、命令和键盘焦点。若 Cargo 找不到 `meneau`，先检查两个目录是否同级。若 `desktop` 无法导入，查看[功能开关](features)。
 > 本地路径依赖是开发预览的安装方式。入门包包含示例源代码，编译时仍需要本地 Meneau 工作区及依赖。
 
 # first 第一个窗口
@@ -123,7 +123,7 @@ cargo test --bin checklist identity_survives_reordering
 @controls row column grid layers panel spacer divider
 ## 文字、图像与反馈
 编辑文字需要保存光标与组合状态，请转到[文本编辑](editing)。
-@controls text rich_text icon image badge progress tooltip toast
+@controls text rich_text markdown icon image badge progress tooltip toast
 ## 列表、表格与树
 只有部分行可见时，参考[虚拟列表](lists)和[排序](tables)。
 @controls list list_item virtual_list tree_view tree_item table data_grid
@@ -158,12 +158,39 @@ Controls 的标题行使用 `spacer` 吸收空白。滑杆所在行则把 `grow`
 @slice settings 47 57
 `dynamic_theme` 从应用状态读取配色。只想改变一个面板时，用 `ViewBuilder::themed` 限定作用域。密度变化会影响高度、间距和布局缓存。
 ## 文字与图标
-`font_size`、`line_height` 和 `weight` 一起确定文本测量。保留足够行高容纳中文和重音符号。`rich_text` 用多个 `span` 表达一行不同颜色的内容。图标按钮要传入说明用途的名称。
+`font_size`、`line_height` 和 `weight` 一起确定文本测量。保留足够行高容纳中文和重音符号。一个词上色只需调用一次 `accent`，详见[富文本与 Markdown](rich)。图标按钮要传入说明用途的名称。
 @slice controls 55 67
 ## 定义控件外观
 主操作用 `primary`，次要操作用 `ghost`。`rounded_full` 从最终尺寸计算圆角。需要渐变或阴影时使用 `gradient` 和 `shadow`。用键盘聚焦一次，检查阴影边缘和焦点边框是否被裁剪。
 @image gallery Gallery
 @api theme-Theme theme-Metrics widgets-Icon widgets-Button
+
+# rich 富文本与 Markdown
+给标题中的一个词上色，只需追加一次强调色。下面用一张构建报告卡片演示四种写法。
+@slice rich 11 11
+@image rich 构建报告
+## 1　指定片段颜色
+前缀直接交给 `ui.text`，它会继承主题文字颜色。只有颜色不同的片段才需要 `span`。已有的 `ui.rich_text()` 仍可用，适合从空内容开始逐段追加。
+@slice rich 10 13
+## 2　用主题表达意图
+`accent` 追加强调色，`muted` 追加辅助色，`append` 回到当前正文样式。比如 `ui.text("共找到 ").accent(128).append(" 个文件，耗时 ").muted("0.32s").build()`。数字可以直接传入。
+`title()` 与 `h2()` 等效。`h1()`、`body()`、`caption()` 分别适合主标题、正文和注释。它们一起设置字号、行高和字重，需要微调时把 `font_size` 等覆盖项写在预设后面。整行使用辅助色可调用 `secondary()`。
+## 3　组合动态数据
+`use meneau::prelude::*;` 会导入 `rich!`。宏按书写顺序借用并拼接可显示的值，保留 UTF-8 范围。可以直接传入状态里的字符串字段。同一份富文本可用 `ui.text(&label)` 重复展示。变量里的星号、方括号会原样显示。聊天消息、文件名和搜索结果都适合这种写法。
+@slice rich 15 17
+可用的行内标记有 `bold`、`italic`、`accent`、`muted`、`underline` 和 `strike`。一个片段需要多种样式时，在 `styled` 中传入 `SpanStyle`。下例只绘制快捷键提示，实际响应需另行绑定。
+@slice rich 23 29
+按钮、复选框、标签页、树项、徽标和消息提示也接受同一个 `rich!` 值。例如 `ui.button(rich!("保存 ", bold(2), " 项")).on_click(Action::Save)`。控件默认用拼接后的纯文字作为无障碍名称。禁用按钮会保留禁用配色。
+编辑器已经有分词结果时，直接写 `ui.rich_text().spans(tokens).build()`。迭代器每项可以是 `(&str, Color)` 或 `(&str, SpanStyle)`，无需手动循环重绑构建器。
+## 4　显示 Markdown 文档
+`ui.markdown` 将段落、标题、列表、引用和代码块排成一列，每段沿用同一套富文本测量和绘制。双星号表示局部粗体。强调色请用 `accent`。链接只展示文字，图片只展示替代文字，不打开网址、不下载资源、不执行 HTML。任务列表的勾选状态仅供展示。
+@slice rich 19 21
+## 让文字适应窗口
+在有宽度约束的容器中，`wrap()` 允许换行，`ellipsis()` 保持单行并在末尾省略，同时调用时以最后一次为准。Markdown 默认换行。`card()` 提供主题面板、圆角、内边距和间距，后续调用可以逐项覆盖。
+@slice rich 31 42
+在[入门工程](starter)目录运行 `cargo run --locked --bin rich`。把 `128` 换成更大的数字，缩窄卡片，再给文件数量那一行加上 `wrap()` 观察变化。
+@api widgets-Text widgets-rich widgets-RichText widgets-SpanStyle widgets-Stack
+@quiz 用户名里可能有一对星号，怎样让它原样显示并带有强调色？|拼入 Markdown 源码|*用 accent 追加用户名|为整行设置 bold|accent 接收普通显示值，星号不会被解析。
 
 # locale 本地化与语言切换
 让同一条消息在不同语言下选用正确的文案、数字和复数形式。
@@ -258,6 +285,8 @@ cargo test --locked -p meneau --all-features --test route_e widget_contracts
 同一挂载内的订阅键必须稳定且唯一。键与周期不变时保留原截止时间。`when(false)` 或省略声明会取消，重新启用后从新周期开始。迟到的定时器只递交一次。
 ## 把系统操作变成可测试的命令
 `apply` 向 `CommandQueue` 追加命令。测试可以直接读取队列。以下测试不会修改系统剪贴板。
+`q.copy_text(value)` 负责复制文字，`q.after(mount, delay, action)` 安排单次定时，`q.spawn(mount, future)` 让后台任务返回动作，`q.request_focus(window)` 请求窗口焦点。通过 `prelude` 导入这些方法。
+原生对话框使用 `q.dialog(window, mount, id, request, reply)`，最后一个参数把对话框结果转换成动作。
 @slice settings 59 66
 ## 后台任务返回时
 自定义 `DesktopProgram` 可以在 `effects` 里调用 `Effects::spawn`，传入存活的 `MountId`、拥有输入数据的工作函数和结果处理函数。只在有新请求时提交，先取走待办项，避免每帧重复启动。

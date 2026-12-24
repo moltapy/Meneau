@@ -13,6 +13,7 @@ categories.workspace = true
 readme = "README.md"
 
 [dependencies]
+pulldown-cmark.workspace = true
 meneau-kernel.workspace = true
 meneau-view.workspace = true
 meneau-editor.workspace = true

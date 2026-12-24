@@ -94,15 +94,28 @@ struct Fragment {
 pub fn measure_text(engine: &mut CosmicTextEngine, run: &SceneTextRun) -> Size {
     let style = scene_text_style(run);
     let mut size = Size::new(0., 0.);
-    for line in run.text.split('\n') {
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        match engine.shape_line_shared(line, &style) {
-            Ok(shaped) => {
-                size.width = size.width.max(shaped.width);
-                size.height += shaped.line_height;
-            }
-            Err(_) => size.height += style.line_height,
-        }
+    let mut offset = 0;
+    for raw in run.text.split('\n') {
+        let line = raw.strip_suffix('\r').unwrap_or(raw);
+        let measured = if run.wrap && run.bounds.width > 0. && !line.is_empty() {
+            engine
+                .shape_styled_wrapped_line_shared(
+                    line,
+                    &style,
+                    run.bounds.width,
+                    &run.spans,
+                    offset,
+                )
+                .map(|rows| (rows.width, rows.height.max(style.line_height)))
+        } else {
+            engine
+                .shape_styled_line_shared(line, &style, &run.spans, offset)
+                .map(|line| (line.width, line.line_height))
+        };
+        let (width, height) = measured.unwrap_or((0., style.line_height));
+        size.width = size.width.max(width);
+        size.height += height;
+        offset += raw.len() + 1;
     }
     size
 }
@@ -494,7 +507,25 @@ impl Kernel {
             }
             let props = &self.props[id.1];
             if *props != d.props {
-                if props.text != d.props.text || props.typography != d.props.typography {
+                fn font_spans(
+                    props: &Props,
+                ) -> impl Iterator<Item = (&std::ops::Range<usize>, Option<u16>, Option<bool>)>
+                {
+                    props
+                        .spans
+                        .as_deref()
+                        .unwrap_or_default()
+                        .iter()
+                        .filter(|span| span.weight.is_some() || span.italic.is_some())
+                        .map(|span| (&span.range, span.weight, span.italic))
+                }
+                let geometry_spans_changed =
+                    props.spans != d.props.spans && font_spans(props).ne(font_spans(&d.props));
+                if props.text != d.props.text
+                    || props.typography != d.props.typography
+                    || props.ellipsis != d.props.ellipsis
+                    || geometry_spans_changed
+                {
                     self.layout.mark_dirty(layout).expect("live layout");
                     changes |= D::MEASURE | D::SEMANTICS | D::PAINT_STRUCTURE;
                 }
@@ -636,7 +667,7 @@ impl Kernel {
                         input,
                         style,
                         |_, _| 0.,
-                        |_, _| {
+                        |known, available| {
                             let Some(key) = slot else {
                                 return taffy::Size::ZERO;
                             };
@@ -645,7 +676,16 @@ impl Kernel {
                                 return taffy::Size::ZERO;
                             }
                             stats.text_measurements += 1;
-                            let size = fonts(&leaf.text_run(Rect::ZERO));
+                            let mut run = leaf.text_run(Rect::ZERO);
+                            if run.wrap {
+                                run.bounds.width =
+                                    known.width.unwrap_or_else(|| match available.width {
+                                        taffy::AvailableSpace::Definite(w) => w.max(1.),
+                                        taffy::AvailableSpace::MinContent => 1.,
+                                        taffy::AvailableSpace::MaxContent => 0.,
+                                    });
+                            }
+                            let size = fonts(&run);
                             taffy::Size {
                                 width: size.width,
                                 height: size.height,
@@ -796,22 +836,6 @@ impl Kernel {
             let mut run = props.text_run(n.bounds);
             if props.ellipsis {
                 crate::paint::truncate(&mut run, &mut self.fonts);
-            }
-            if let Some(spans) = &props.spans {
-                let end = if run.text != props.text {
-                    run.text.trim_end_matches('…').len()
-                } else {
-                    run.text.len()
-                };
-                run.spans = spans
-                    .iter()
-                    .filter(|s| s.range.start < end)
-                    .cloned()
-                    .map(|mut s| {
-                        s.range.end = s.range.end.min(end);
-                        s
-                    })
-                    .collect();
             }
             run
         });

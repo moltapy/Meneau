@@ -20,7 +20,7 @@ impl AppProjection for Settings {
         let t = ui.theme();
         ui.column([
             ui.switch("Dark mode", s.dark).on_click(Action::Theme),
-            ui.text(&format!("Opacity {:.0}%", s.level * 100.)).build(),
+            ui.text(format!("Opacity {:.0}%", s.level * 100.)).build(),
             ui.slider(s.level)
                 .name("Opacity")
                 .step(0.05)
@@ -39,7 +39,7 @@ impl AppProjection for Settings {
         match action {
             Action::Theme => s.dark = !s.dark,
             Action::Level(v) => s.level = v,
-            Action::Copy => q.push_back(Command::Clipboard(format!("{:.0}%", s.level * 100.))),
+            Action::Copy => q.copy_text(format!("{:.0}%", s.level * 100.)),
         }
     }
 }

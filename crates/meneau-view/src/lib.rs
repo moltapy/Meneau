@@ -35,6 +35,51 @@ pub enum Command<A> {
 /// Ordered side effects. Tests can inspect or substitute the executor.
 pub type CommandQueue<A> = VecDeque<Command<A>>;
 
+/// Convenient host commands on the existing FIFO. Draining and delivery stay unchanged.
+pub trait CommandQueueExt<A> {
+    /// Copy text after the current action is applied.
+    fn copy_text(&mut self, text: impl Into<String>);
+    /// Schedule one action for a live mount.
+    fn after(&mut self, mount: MountId, delay: Duration, action: A);
+    /// Queue a future without manually pinning or boxing it.
+    fn spawn(&mut self, mount: MountId, work: impl Future<Output = A> + Send + 'static);
+    /// Present a parent-bound dialog and map its single reply to an action.
+    fn dialog(
+        &mut self,
+        window: WindowKey,
+        mount: MountId,
+        id: DialogRequestId,
+        request: DesktopDialogRequest,
+        reply: impl FnOnce(DesktopDialogResponse) -> A + 'static,
+    );
+    /// Request focus on a native window.
+    fn request_focus(&mut self, window: WindowKey);
+}
+impl<A> CommandQueueExt<A> for CommandQueue<A> {
+    fn copy_text(&mut self, text: impl Into<String>) {
+        self.push_back(Command::Clipboard(text.into()));
+    }
+    fn after(&mut self, mount: MountId, delay: Duration, action: A) {
+        self.push_back(Command::Timer(mount, delay, action));
+    }
+    fn spawn(&mut self, mount: MountId, work: impl Future<Output = A> + Send + 'static) {
+        self.push_back(Command::Spawn(mount, Box::pin(work)));
+    }
+    fn dialog(
+        &mut self,
+        window: WindowKey,
+        mount: MountId,
+        id: DialogRequestId,
+        request: DesktopDialogRequest,
+        reply: impl FnOnce(DesktopDialogResponse) -> A + 'static,
+    ) {
+        self.push_back(Command::Dialog(window, mount, id, request, Box::new(reply)));
+    }
+    fn request_focus(&mut self, window: WindowKey) {
+        self.push_back(Command::RequestFocus(window));
+    }
+}
+
 /// Pure projection plus explicit application mutation.
 pub trait AppProjection {
     /// Plain application state.

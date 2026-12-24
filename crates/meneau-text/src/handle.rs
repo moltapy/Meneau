@@ -130,6 +130,13 @@ impl LineLayout {
     /// Resolves the retained glyphs in scene units without changing cluster or row boundaries.
     pub fn scene_line(run: &SceneTextRun) -> Option<Arc<ShapedLine>> {
         let layout = run.layout.as_ref()?.geometry::<Self>()?;
+        if run
+            .spans
+            .iter()
+            .any(|s| s.weight.is_some() || s.italic.is_some())
+        {
+            return None;
+        }
         if layout.text != run.text || run.wrap {
             return None;
         }
@@ -143,6 +150,13 @@ impl LineLayout {
     /// Resolves retained wrapped rows in scene units.
     pub fn scene_rows(run: &SceneTextRun) -> Option<Arc<WrappedLine>> {
         let layout = run.layout.as_ref()?.geometry::<Self>()?;
+        if run
+            .spans
+            .iter()
+            .any(|s| s.weight.is_some() || s.italic.is_some())
+        {
+            return None;
+        }
         let Shape::Wrapped(rows) = &layout.shape else {
             return None;
         };

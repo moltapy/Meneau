@@ -81,6 +81,10 @@ def starter(test):
             str(OUT),
             *LABELS,
         )
+        cargo(
+            "run", "--locked", "--offline", "--manifest-path", str(folder / "Cargo.toml"),
+            "--bin", "rich", "--", "--preview", str(OUT / "rich.png"),
+        )
     files["Cargo.lock"] = read(folder / "Cargo.lock")
     with zipfile.ZipFile(OUT / "meneau-lab.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         for name, code in files.items():
@@ -123,7 +127,7 @@ GROUPS = [
     (
         "构建界面",
         "Build a UI",
-        "composition controls-guide layout style locale actions forms menus keyboard",
+        "composition controls-guide layout style rich locale actions forms menus keyboard",
     ),
     ("应用数据", "Manage data", "state effects lists tables editing"),
     ("进阶指南", "Go deeper", "regions workspace windows graphics performance"),
@@ -152,6 +156,7 @@ MODULES = {
 }
 DEMOS = {
     "hello": ("计数器", "Counter"),
+    "rich": ("富文本与 Markdown", "Rich text and Markdown"),
     "checklist": ("任务清单", "Checklist"),
     "settings": ("偏好设置", "Preferences"),
     "rows": ("百万行列表", "One million rows"),
@@ -657,7 +662,10 @@ USAGE = {
     "widgets::WidgetExt": ("hello", 14, 29, "ui.button("),
     "widgets::Slider": ("controls", 49, 54, "on_value_change"),
     "widgets::Stack": ("controls", 39, 48, ".row("),
-    "widgets::Text": ("controls", 33, 38, ".text("),
+    "widgets::Text": ("rich", 10, 13, ".accent("),
+    "widgets::rich": ("rich", 15, 17, "rich!("),
+    "widgets::RichText": ("rich", 15, 17, "rich!("),
+    "widgets::SpanStyle": ("rich", 23, 29, ".styled("),
     "widgets::DataGrid": ("gallery", 159, 175, "ui.table("),
     "widgets::VirtualListSource": ("rows", 16, 34, "VirtualListSource"),
     "widgets::GridAction": ("gallery", 357, 370, "GridAction::Sort"),
@@ -666,7 +674,8 @@ USAGE = {
     "view::AppProjection": ("hello", 10, 37, "impl AppProjection"),
     "view::Subscription": ("controls", 135, 138, "Subscription::every"),
     "view::Region": ("regions", 4, 19, "Region::<"),
-    "view::Command": ("settings", 38, 44, "Command::Clipboard"),
+    "view::Command": ("settings", 59, 66, "Command::Clipboard"),
+    "view::CommandQueueExt": ("settings", 38, 44, "q.copy_text"),
     "view::PaneGraph": ("panes", 6, 20, "PaneGraph::single"),
     "view::DockOp": ("panes", 6, 20, "DockOp"),
     "desktop::SingleWindow": ("hello", 39, 41, "SingleWindow"),
@@ -740,6 +749,8 @@ def control_detail(name, title, group, label, snippet, siblings):
         links += link(
             "controls-guide#s2", tr("按钮实验室", "Button lab") + " →", "more"
         )
+    if name in ("text", "rich_text", "markdown"):
+        links += link("rich", tr("四种富文本写法", "Four ways to style text") + " →", "more")
     helpers = ""
     if name == "image":
         helpers = code(
@@ -748,6 +759,21 @@ def control_detail(name, title, group, label, snippet, siblings):
     if name == "virtual_list":
         helpers = code(
             CARDS[CARDS.index("struct Entries") : CARDS.index("fn landscape")].strip()
+        )
+    usage = code(snippet, "rust", "ui." + name)
+    if name == "rich_text":
+        title_line = listing("rich").splitlines()[10].strip()
+        if not title_line.startswith("let title = ui.text("):
+            raise ValueError("Update the title excerpt for rich_text")
+        usage = (
+            code(title_line.removeprefix("let title = ").removesuffix(";"), "rust", "ui.text")
+            + "<p>"
+            + inline(tr(
+                "如果要从空白开始，可以用 `ui.rich_text()`。已有分词结果时，直接调用 `ui.rich_text().spans(tokens).build()`。",
+                "Use `ui.rich_text()` to start empty. For existing tokens use `ui.rich_text().spans(tokens).build()`.",
+            ))
+            + "</p>"
+            + usage
         )
     related = "".join(
         link("control-" + m, tr(*LABELS[m])) for m in siblings if m != name
@@ -760,7 +786,7 @@ def control_detail(name, title, group, label, snippet, siblings):
 <nav>{back}{link("catalog", tr("全部控件", "All controls"), "more")}</nav>
 <h1>{esc(title)}</h1><p class="lede">{esc(desc)}</p>
 <div class="card-art">{card_image(name)}</div>
-<h2>{tr("用法", "Usage")}</h2>{code(snippet, "rust", "ui." + name)}{helpers}
+<h2>{tr("用法", "Usage")}</h2>{usage}{helpers}
 <nav>{links}</nav>
 <h2>{tr("方法签名", "Signature")}</h2>{code(signature)}
 <h2>{tr("生成预览图", "Render the preview")}</h2>
@@ -950,7 +976,7 @@ def example_pages():
         + starter_link
         + link("install", tr("配置本地依赖 →", "Set up the path dependency →"), "more")
     )
-    images = {"controls": "timer", "gallery": "gallery", "workbench": "dock"}
+    images = {"rich": "rich", "controls": "timer", "gallery": "gallery", "workbench": "dock"}
     toc = []
     for ident, names, head in [
         ("starter", PROGRAMS, tr("入门工程", "Starter project")),
@@ -1289,6 +1315,7 @@ def main():
             "en-index.js",
             "meneau-lab.zip",
             "timer.png",
+            "rich.png",
             "gallery.png",
             "collections.png",
             "menus.png",

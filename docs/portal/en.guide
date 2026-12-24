@@ -33,7 +33,7 @@ cargo run --bin hello
 cargo test --bins
 ```
 ## Check your setup
-Close the counter before running the tests. Seven checks cover identity, undo, commands and keyboard focus among other behaviors. For a missing `meneau` dependency check the sibling paths. For a missing `desktop` import check [features](features).
+Close the counter before running the tests. Eight checks cover identity, undo, commands and keyboard focus among other behaviors. For a missing `meneau` dependency check the sibling paths. For a missing `desktop` import check [features](features).
 > This preview uses a local path dependency. The starter contains the examples. Building them requires the Meneau workspace and its dependencies.
 
 # first Your first window
@@ -123,7 +123,7 @@ Choose a direction with [row or column](layout), then set gaps and padding.
 @controls row column grid layers panel spacer divider
 ## Text, images and feedback
 For editable content, keep track of the caret and composition as described in [text editing](editing).
-@controls text rich_text icon image badge progress tooltip toast
+@controls text rich_text markdown icon image badge progress tooltip toast
 ## Lists, tables and trees
 When only some rows are visible, see [virtual lists](lists) and [sorting](tables).
 @controls list list_item virtual_list tree_view tree_item table data_grid
@@ -158,12 +158,39 @@ Pair `accent` with `on_accent` and `selected` with `on_selected`. Use `backgroun
 @slice settings 47 57
 `dynamic_theme` resolves colors from application state. Scope a panel override with `ViewBuilder::themed`. A density change affects heights, gaps and layout caches.
 ## Text and icons
-`font_size`, `line_height` and `weight` influence measurement. Leave room for CJK characters and accents. Use `rich_text` with several `span` calls for one line of mixed colors. Give icon buttons an action-oriented name.
+`font_size`, `line_height` and `weight` influence measurement. Leave room for CJK characters and accents. Use `accent` to highlight one word. See [Rich text and Markdown](rich). Give icon buttons an action-oriented name.
 @slice controls 55 67
 ## Style a control
 Use `primary` for the main action and `ghost` for secondary ones. `rounded_full` derives the radius from final dimensions. Apply `gradient` and `shadow` on the button. Tab into it and check that neither the shadow nor focus outline is clipped.
 @image gallery Gallery
 @api theme-Theme theme-Metrics widgets-Icon widgets-Button
+
+# rich Rich text and Markdown
+Highlight one word in a title with one call. This build report shows four ways to style text.
+@slice rich 11 11
+@image rich Build report
+## 1. Specify a color
+Pass the prefix to `ui.text` to inherit the theme foreground. Use `span` for the part that changes color. The original `ui.rich_text()` starts empty and is useful when appending content in a loop.
+@slice rich 10 13
+## 2. Use the theme
+`accent` and `muted` append text using theme colors. `append` resumes the base style. Try `ui.text("Found ").accent(128).append(" files in ").muted("0.32s").build()`. Numbers work directly.
+`title()` is equivalent to `h2()`. Use `h1()` for page headings, `body()` for ordinary text and `caption()` for small labels. Each sets size, line height and weight. Apply individual overrides after the preset. Call `secondary()` to mute the entire label.
+## 3. Combine dynamic values
+`use meneau::prelude::*;` imports `rich!`. It borrows values in order and keeps UTF-8 ranges intact. You can pass a string field directly from borrowed state and reuse a rich label with `ui.text(&label)`. Stars and brackets inside values stay literal, which is useful for chat messages, paths and search results.
+@slice rich 15 17
+Inline markers include `bold`, `italic`, `accent`, `muted`, `underline` and `strike`. To apply several attributes to a single range, pass a `SpanStyle` to `styled`. This shortcut hint is visual. Bind the command separately.
+@slice rich 23 29
+Buttons, checkboxes, tabs, tree items, badges and notifications accept the same `rich!` value. Try `ui.button(rich!("Save ", bold(2), " items")).on_click(Action::Save)`. The default accessible name uses the combined plain text. Disabled buttons retain the disabled palette.
+For syntax highlighting, pass tokens to `ui.rich_text().spans(tokens).build()`. Each iterator item can be a `(&str, Color)` or `(&str, SpanStyle)` pair.
+## 4. Display Markdown
+`ui.markdown` lays out paragraphs, headings, lists, quotes and code blocks in a column. Each block uses the same rich text measurement and rendering. Double stars mark strong text. For theme color use `accent`. Links show their labels and images contribute alt text. The control never navigates, downloads resources or executes HTML. Task markers are read-only.
+@slice rich 19 21
+## Fit the available width
+In a constrained container, `wrap()` allows line breaks and `ellipsis()` truncates a single line. The last call wins. Markdown wraps automatically. `card()` sets a panel fill, corner radius, padding and gap from the theme. Override them individually as needed.
+@slice rich 31 42
+Run `cargo run --locked --bin rich` in the [starter](starter). Replace `128` with a larger value and narrow the card. Add `wrap()` to the file count and compare.
+@api widgets-Text widgets-rich widgets-RichText widgets-SpanStyle widgets-Stack
+@quiz How can you highlight a user name containing literal stars?|Insert it into Markdown|*Append the name using accent|Apply bold to the whole line|The accent method displays literal values without parsing formatting.
 
 # locale Localization and language changes
 Select the right message, number and plural form across languages.
@@ -258,6 +285,8 @@ Run `cargo run --locked -p meneau --example controls`. Pause, change speed sever
 Keep each subscription key unique and stable within its mount. An unchanged key and period preserve the deadline. Omit the declaration or use `when(false)` to cancel. Reenabling starts a fresh period. Late timers deliver once.
 ## Test a system operation as data
 `apply` appends to `CommandQueue`. Inspect the queue directly in a test. This test leaves the system clipboard untouched.
+Import the prelude to use `q.copy_text(value)` for copying, `q.after(mount, delay, action)` for a one-shot timer, `q.spawn(mount, future)` for asynchronous actions and `q.request_focus(window)` for focus.
+For native dialogs use `q.dialog(window, mount, id, request, reply)`. The last argument maps the dialog result to an action.
 @slice settings 59 66
 ## Handle worker completion
 In `DesktopProgram::effects` call `Effects::spawn` with a live `MountId`, a worker that owns its inputs and a completion function. Take the pending request before spawning to avoid launching a worker every frame.

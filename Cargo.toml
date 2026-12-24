@@ -59,6 +59,7 @@ taffy = { version = "0.17", default-features = false, features = ["std", "taffy_
 thiserror = "2.0"
 toml = "1.2.2"
 tracing = "0.1.44"
+pulldown-cmark = { version = "0.13", default-features = false }
 unicode-script = "0.5.8"
 unicode-segmentation = "1.13"
 wgpu = "31"

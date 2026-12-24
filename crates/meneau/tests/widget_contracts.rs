@@ -106,7 +106,7 @@ impl VirtualListSource<usize> for Items {
         Some(format!("Row {i}"))
     }
     fn project_item(&self, i: usize, ui: &mut ViewBuilder<'_, usize>) -> Node {
-        ui.list_item(&self.summary(i).unwrap(), i == 900_001)
+        ui.list_item(self.summary(i).unwrap(), i == 900_001)
             .on_click(i)
     }
 }

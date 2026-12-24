@@ -17,7 +17,7 @@ impl AppProjection for Counter {
                 .icon(Icon::Add)
                 .primary()
                 .on_click(Action::Add),
-            ui.text(&count.to_string()).font_size(22).build(),
+            ui.text(*count).font_size(22).build(),
             ui.button("Reset")
                 .disabled(*count == 0)
                 .on_click(Action::Reset),

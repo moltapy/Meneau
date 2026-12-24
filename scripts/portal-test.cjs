@@ -56,15 +56,24 @@ async function test(browser) {
   const declaration = await text(".signature code");
   assert.match(declaration,/\n    fn button/);
   assert.doesNotMatch(declaration,/Show \d+ methods/);
+  await go("control-rich_text.html");
+  assert.equal(await page.locator(".code code").first().textContent(), 'ui.text("Hello, ").accent("Meneau!").title().build()');
+  await page.click('.control-detail a[href="rich.html"]');
+  await page.waitForURL("**/rich.html");
+  assert.match(await text("#main"),/\.accent\("Meneau!"\)/);
+  assert.match(await text("#main"),/rich!\(/);
+  await page.click("[data-lang]");
+  await page.waitForURL("**/en-rich.html");
+  assert.match(await text("#main"),/\.markdown\(/);
   await go("catalog.html");
   assert.equal(await page.locator(".control-group").count(),6);
-  assert.equal(await page.locator(".control-card").count(),42);
-  assert.equal(await page.locator(".control-card img").count(),84);
+  assert.equal(await page.locator(".control-card").count(),43);
+  assert.equal(await page.locator(".control-card img").count(),86);
   assert(await page.locator(".control-card img").evaluateAll(images => images.every(
     img => img.complete && img.naturalWidth === 288 && img.naturalHeight === 154)));
   for (const mode of ["dark","light"]) {
     if (await page.getAttribute("html","data-scheme") !== mode) await page.click("[data-theme]");
-    assert.equal(await page.locator(".control-card .preview-"+mode+":visible").count(),42);
+    assert.equal(await page.locator(".control-card .preview-"+mode+":visible").count(),43);
   }
   await page.click("[data-group=layout]");
   assert.equal(await page.locator(".control-card:visible").count(),7);
@@ -72,7 +81,7 @@ async function test(browser) {
   assert.equal(await page.locator(".control-card:visible").count(),1);
   await page.fill("#control-query","missing-widget");
   await page.click(".control-empty button");
-  assert.equal(await page.locator(".control-card:visible").count(),42);
+  assert.equal(await page.locator(".control-card:visible").count(),43);
   await page.fill("#control-query","ui.slider");
   await page.keyboard.press("Enter");
   await page.waitForURL("**/control-slider.html");
@@ -83,7 +92,7 @@ async function test(browser) {
   await page.click('.control-card[href="control-button.html"]');
   await page.click('a[href="controls-guide.html#s2"]');
   await page.waitForURL("**/controls-guide.html#s2");
-  assert.equal(await page.locator("td a").count(),42);
+  assert.equal(await page.locator("td a").count(),43);
   await page.click(".try-button");
   assert.equal(await text(".lab-stage output"),"1");
   await page.check("[name=full]");
@@ -114,7 +123,7 @@ async function test(browser) {
   assert.equal(await page.isDisabled(".try-button"), false);
   for (const width of [320,390,768,920,1024,1400]) {
     await page.setViewportSize({width,height:840});
-    for (const file of ["index","first","catalog","control-button","control-virtual_list","examples","api","ref-desktop-DesktopProgram","example-gpu_studio","performance"]) {
+    for (const file of ["index","first","catalog","control-button","rich","control-markdown","control-virtual_list","examples","api","ref-desktop-DesktopProgram","example-gpu_studio","performance"]) {
       for (const locale of ["","en-"]) {
         await go(locale+file+".html");
         assert(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth),locale+file+" @ "+width);
@@ -135,7 +144,7 @@ async function test(browser) {
   assert.deepEqual(errors,[]);
   execFileSync("cargo",["check","--locked","--offline","--manifest-path",path.join(project,"Cargo.toml"),"--bins"],
     {cwd:root,stdio:"inherit"});
-  console.log("Offline navigation, keyboard search, quizzes, demos, 120 layout cases and 3 generated Rust programs passed.");
+  console.log("Offline navigation, keyboard search, quizzes, demos, 144 layout cases and 3 generated Rust programs passed.");
 }
 
 (async()=>{

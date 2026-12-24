@@ -25,8 +25,10 @@ pub use meneau_core::{Point, Rect, Size};
 pub mod prelude {
     pub use meneau_core::{Point, Rect, Size};
     pub use meneau_kernel::{DataVersion, Kernel, RegionId, WindowKey};
-    pub use meneau_view::{AppProjection, Command, CommandQueue, Node, Region, ViewBuilder};
-    pub use meneau_widgets::{Icon, WidgetExt};
+    pub use meneau_view::{
+        AppProjection, Command, CommandQueue, CommandQueueExt, Node, Region, ViewBuilder,
+    };
+    pub use meneau_widgets::{Icon, RichText, SpanStyle, WidgetExt, rich};
     #[cfg(feature = "window")]
     pub use meneau_window::{SurfaceHost, WindowError};
 }

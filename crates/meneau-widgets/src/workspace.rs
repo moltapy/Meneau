@@ -20,7 +20,7 @@ pub fn dock<A>(
         |id, b, tabs, active| {
             let strip = ui
                 .tabs(tabs.iter().map(|&tab| {
-                    ui.tab(&title(tab), tab == active)
+                    ui.tab(title(tab), tab == active)
                         .key(tab.0)
                         .on_click(dispatch(DockOp::ActivateTab(id, tab)))
                 }))
@@ -76,7 +76,7 @@ impl<'a, S: DocumentSnapshot> CodeEditor<'a, S> {
                 let slice = doc.line_prefix(i, self.byte_limit)?;
                 let start = slice.start;
                 let number = ui
-                    .text(&(i + 1).to_string())
+                    .text(i + 1)
                     .width(56)
                     .color(ui.theme().muted)
                     .decorative()

@@ -88,7 +88,7 @@ impl AppProjection for Gallery {
     type State = State;
     fn view(&self, s: &State, ui: &mut ViewBuilder<'_, Action>) -> Node {
         let t = ui.theme();
-        let title = |name: &str| ui.text(name).font_size(21).line_height(30).bold().build();
+        let title = |name: &str| ui.text(name).title().build();
         let note = |name: &str| {
             ui.text(name)
                 .color(t.muted)
@@ -169,7 +169,7 @@ impl AppProjection for Gallery {
                             } else {
                                 State::lines(id).to_string()
                             };
-                            ui.text(&label).ellipsis().build()
+                            ui.text(label).ellipsis().build()
                         },
                         Action::Grid,
                     ),
@@ -199,7 +199,7 @@ impl AppProjection for Gallery {
                 title("Background task"),
                 note("A timer runs only while the task is active."),
                 ui.row([
-                    ui.text(&format!("{percent}%"))
+                    ui.text(format!("{percent}%"))
                         .font_size(38)
                         .line_height(48)
                         .bold()

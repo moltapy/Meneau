@@ -1019,12 +1019,8 @@ impl GpuRenderer {
 
         let clip = clip_bounds(clip_rect);
         let rotation = run.rotation;
-        let has_span_bg = run.decoration == meneau_core::TextDecoration::Wavy
-            || rotation == QuarterTurn::None
-                && run
-                    .spans
-                    .iter()
-                    .any(|span| span.background.is_some_and(|c| c.a > 0));
+        let has_span_bg = crate::text_layout::has_decorations(run);
+        let spans = crate::text_layout::RunSpans::new(run);
         let bg_rect_start = self.rect_instances.len() as u32;
         let glyph_start = self.glyph_instances.len() as u32;
 
@@ -1065,13 +1061,7 @@ impl GpuRenderer {
                 .unwrap_or(origin);
             for glyph in &line.glyphs {
                 let abs_byte = row_byte_offset.saturating_add(glyph.start);
-                let span_color = run
-                    .spans
-                    .iter()
-                    .rev()
-                    .find(|span| span.range.contains(&abs_byte))
-                    .and_then(|span| span.color)
-                    .unwrap_or(run.color);
+                let (span_color, weight) = spans.ink(abs_byte);
                 if span_color.a == 0 {
                     continue;
                 }
@@ -1080,13 +1070,9 @@ impl GpuRenderer {
                 } else {
                     ((origin.x + glyph.x).round(), 0)
                 };
-                let entry = self.atlas.entry(
-                    &self.queue,
-                    glyph,
-                    line.style.weight,
-                    subpixel_phase,
-                    rasterizer,
-                )?;
+                let entry =
+                    self.atlas
+                        .entry(&self.queue, glyph, weight, subpixel_phase, rasterizer)?;
                 if entry.width == 0 || entry.height == 0 {
                     continue;
                 }
@@ -1135,7 +1121,13 @@ impl GpuRenderer {
             if run.wrap && run.bounds.width > 0.0 {
                 if let Some(wrapped) = match meneau_text::LineLayout::scene_rows(run) {
                     Some(retained) => Some(retained),
-                    None => rasterizer.shape_scene_wrapped(para_clean, &style, run.bounds.width)?,
+                    None => rasterizer.shape_scene_styled_wrapped(
+                        para_clean,
+                        &style,
+                        run.bounds.width,
+                        &run.spans,
+                        para_offset,
+                    )?,
                 } {
                     for row in &wrapped.rows {
                         let origin = Point::new(run.bounds.x, cursor_y + row.top);
@@ -1147,7 +1139,12 @@ impl GpuRenderer {
                 }
             } else if let Some(shaped) = match meneau_text::LineLayout::scene_line(run) {
                 Some(retained) => Some(retained),
-                None => rasterizer.shape_scene_line(para_clean, &style)?,
+                None => rasterizer.shape_scene_styled_line(
+                    para_clean,
+                    &style,
+                    &run.spans,
+                    para_offset,
+                )?,
             } {
                 let x = if run.direction.is_rtl() {
                     (run.bounds.right() - shaped.width).max(run.bounds.x)

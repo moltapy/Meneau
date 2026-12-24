@@ -72,7 +72,7 @@ pub fn split<A>(
     } else {
         ui.row(nodes)
     };
-    Ok(root.full_width().full_height().key(pane.0).build())
+    Ok(root.fill_parent().key(pane.0).build())
 }
 
 /// Temporary preview. Keep one per window while capture is active and cancel on blur.
