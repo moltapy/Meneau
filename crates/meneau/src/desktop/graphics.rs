@@ -124,6 +124,7 @@ impl Target {
         };
         let view = frame.texture.create_view(&Default::default());
         let mut scene = k.scene();
+        app.overlay(k, &mut scene);
         app.compose(k, &mut t.renderer, &mut scene, scale)?;
         t.renderer
             .render(&view, &scene.into_scaled(scale), fonts)

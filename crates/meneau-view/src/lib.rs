@@ -1,6 +1,8 @@
 //! Application-owned projections, actions and workspace topology.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+mod time;
+pub use time::{Subscription, Timers};
 mod dock;
 pub use dock::*;
 use kernel::{DataVersion, Delivery, Kernel, MountId, NodeId, RegionId, WindowKey};

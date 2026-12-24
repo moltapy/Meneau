@@ -18,7 +18,7 @@ readme = "README.md"
 
 [features]
 default = ["window", "render", "theme-config", "software"]
-window = ["dep:meneau-window", "dep:softbuffer"]
+window = ["dep:meneau-window", "dep:softbuffer", "dep:pollster"]
 render = ["dep:wgpu", "dep:pollster", "dep:meneau-render", "meneau-render/gpu"]
 software = ["dep:meneau-render", "meneau-render/software"]
 theme-config = ["meneau-theme/config"]

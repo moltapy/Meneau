@@ -139,3 +139,51 @@ fn deferred_actions_are_bound_to_the_installed_projection() {
     assert!(r.dispatch(&k, &fresh, &mut Counter, &mut value, &mut q));
     assert_eq!(value, 9);
 }
+
+#[test]
+fn deadlines_survive_refresh_but_never_pause_or_remount() {
+    use std::{cell::Cell, time::Duration};
+    #[derive(Default)]
+    struct Clock(Cell<u64>);
+    impl kernel::KernelClock for Clock {
+        fn elapsed(&self) -> Duration {
+            Duration::from_millis(self.0.get())
+        }
+    }
+    let clock = Clock::default();
+    let mut k = Kernel::new(WindowKey(1), Size::new(200., 30.));
+    let mut region = Region::new(RegionId(3), None);
+    let root = region.refresh(&mut k, &Counter, &0).unwrap();
+    let m = k.node(root).unwrap().mount;
+    let ms = Duration::from_millis;
+    let sub = |a| [(m, Subscription::every(7, ms(250), a))];
+    let mut t = Timers::default();
+    t.sync(&clock, &k, sub(1));
+    clock.0.set(230);
+    t.sync(&clock, &k, sub(2));
+    assert_eq!(t.next_deadline(), Some(ms(250)));
+    let mut got = vec![];
+    clock.0.set(1500);
+    t.poll(&clock, &mut k, |_, v| got.push(*v));
+    assert_eq!(got, [2]);
+    t.after(&clock, m, ms(10), 3);
+    t.sync(
+        &clock,
+        &k,
+        [(m, Subscription::every(7, ms(250), 4).when(false))],
+    );
+    clock.0.set(2000);
+    t.poll(&clock, &mut k, |_, v| got.push(*v));
+    assert_eq!(got, [2, 3]);
+    assert_eq!(t.next_deadline(), None);
+    t.sync(&clock, &k, sub(5));
+    t.after(&clock, m, ms(10), 6);
+    region
+        .project(&mut k, None, |ui| ui.keyed_button(99, "new", 0))
+        .unwrap();
+    assert!(!k.is_mount_alive(m));
+    clock.0.set(3000);
+    t.poll(&clock, &mut k, |_, v| got.push(*v));
+    assert_eq!(got, [2, 3]);
+    assert_eq!(t.next_deadline(), None);
+}

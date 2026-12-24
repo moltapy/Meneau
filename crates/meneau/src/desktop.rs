@@ -1,4 +1,5 @@
 //! Native host with one kernel per window and a shared application event loop.
+mod effects;
 #[cfg(feature = "render")]
 mod graphics;
 mod text;
@@ -18,6 +19,7 @@ use crate::{
         },
     },
 };
+pub use effects::{Effects, Refresh};
 #[cfg(feature = "render")]
 pub use graphics::Graphics;
 use std::{cell::RefCell, collections::BTreeMap, num::NonZeroU32, rc::Rc, sync::Arc};
@@ -27,6 +29,8 @@ pub use text::TextInput;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Wake {
+    /// A worker completed. The originating window consumes the result.
+    Effects,
     /// Accessibility callback.
     Access(a11y::Event),
     /// Notification icon.
@@ -73,6 +77,16 @@ pub trait DesktopProgram {
     fn wake(&mut self, _event: Wake) -> bool {
         false
     }
+    /// Declare active subscriptions and drain this window's queued commands.
+    fn effects(&mut self, _k: &Kernel, _effects: &mut Effects<'_, Self>)
+    where
+        Self: Sized,
+    {
+    }
+    /// Whether a change originating elsewhere affects this window.
+    fn needs_update(&self, _k: &Kernel) -> bool {
+        true
+    }
     /// Drain one-shot platform commands.
     fn commands(&mut self) -> Vec<WindowCommand> {
         vec![]
@@ -106,6 +120,9 @@ pub trait DesktopProgram {
     ) -> Result<(), String> {
         Ok(())
     }
+    /// Append application artwork in logical coordinates before DPI scaling.
+    /// This hook runs on both standard presenters.
+    fn overlay(&self, _k: &Kernel, _scene: &mut crate::core::Scene) {}
     /// Optional custom renderer. A returned image must match the physical client dimensions.
     fn render(
         &mut self,
@@ -229,7 +246,9 @@ impl Surface {
             let image = if let Some(custom) = app.render(&self.kernel, (w, h), scale) {
                 custom?
             } else {
-                let scene = self.kernel.scene().into_scaled(scale);
+                let mut scene = self.kernel.scene();
+                app.overlay(&self.kernel, &mut scene);
+                let scene = scene.into_scaled(scale);
                 let vello =
                     u16::try_from(w)
                         .ok()
@@ -297,6 +316,8 @@ impl Surface {
 struct Host<P> {
     app: P,
     proxy: EventLoopProxy<Wake>,
+    clock: effects::Clock,
+    effects: BTreeMap<WindowKey, effects::State<P>>,
     registry: WindowRegistry,
     surfaces: BTreeMap<WindowKey, Surface>,
     fonts: Rc<RefCell<CosmicTextEngine>>,
@@ -308,7 +329,8 @@ impl<P: DesktopProgram> Host<P> {
             let event = match change {
                 WindowChange::Create(key, d) => {
                     match Surface::create(el, self.proxy.clone(), key, d, self.fonts.clone()) {
-                        Ok(s) => {
+                        Ok(mut s) => {
+                            s.kernel.set_clock(self.clock);
                             let e = WindowEvent::Created(
                                 key,
                                 s.window.inner_size().into(),
@@ -340,6 +362,7 @@ impl<P: DesktopProgram> Host<P> {
                     continue;
                 }
                 WindowChange::Destroy(key) => {
+                    self.effects.remove(&key);
                     self.surfaces.remove(&key);
                     WindowEvent::Destroyed(key)
                 }
@@ -357,6 +380,9 @@ impl<P: DesktopProgram> Host<P> {
             el.exit()
         }
         for s in self.surfaces.values_mut() {
+            if s.kernel.root().is_some() && !s.project && !self.app.needs_update(&s.kernel) {
+                continue;
+            }
             s.project = true;
             // A hidden native surface may never receive an initial expose event.
             if s.kernel.root().is_none() {
@@ -384,7 +410,29 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             return;
         }
         let mut active = false;
-        for s in self.surfaces.values_mut() {
+        let mut deadline = None;
+        let mut reconcile = false;
+        for (&key, s) in &mut self.surfaces {
+            let state = self.effects.entry(key).or_default();
+            self.app.effects(
+                &s.kernel,
+                &mut Effects {
+                    clock: &self.clock,
+                    state,
+                    window: &s.window,
+                    proxy: &self.proxy,
+                    kernel: &s.kernel,
+                },
+            );
+            let (update, due, check_again) = state.poll(&self.clock, &mut self.app, &mut s.kernel);
+            // An idle callback can enqueue more work without requesting a redraw.
+            active |= check_again;
+            deadline = deadline.into_iter().chain(due).min();
+            if update != Refresh::Idle {
+                reconcile |= update == Refresh::Windows;
+                s.project |= update >= Refresh::Project;
+                s.window.request_redraw();
+            }
             if std::mem::take(&mut s.animate) {
                 match s.present(&mut self.app, &self.fonts) {
                     Ok(true) => {
@@ -400,8 +448,13 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 }
             }
         }
+        if reconcile {
+            self.reconcile(el);
+        }
         el.set_control_flow(if active {
             ControlFlow::Poll
+        } else if let Some(due) = deadline {
+            ControlFlow::WaitUntil(due)
         } else {
             ControlFlow::Wait
         });
@@ -411,6 +464,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
     }
     fn user_event(&mut self, el: &ActiveEventLoop, event: Wake) {
         match event {
+            Wake::Effects => return,
             #[cfg(feature = "render")]
             Wake::DeviceLost(generation) => {
                 if self
@@ -449,6 +503,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                     }
                     a11y::WindowEvent::ActionRequested(r) => {
                         if let Some(d) = s.kernel.accessibility_action(&r) {
+                            s.project = true;
                             self.app.accessible(&mut s.kernel, &r, d)
                         }
                     }
@@ -535,6 +590,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
         ) {
             s.window.request_redraw()
         } else {
+            s.project = true;
             self.reconcile(el)
         }
     }
@@ -553,6 +609,8 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
     let mut host = Host {
         app,
         proxy,
+        clock: effects::Clock::new(std::time::Instant::now),
+        effects: BTreeMap::new(),
         registry: WindowRegistry::new(policy),
         surfaces: BTreeMap::new(),
         fonts: Rc::new(RefCell::new(CosmicTextEngine::new())),
