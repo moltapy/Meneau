@@ -219,6 +219,9 @@ fn application_controls_and_typography() {
         assert_eq!(rect.height, 40.);
         assert!(rect.width > 60.);
         assert_eq!(k.props(b).unwrap().fill, theme.accent);
+        assert!(k.scene().iter_commands().any(
+            |c| matches!(c,core::SceneCommand::FillPath{color,..} if *color==theme.on_accent)
+        ));
         let label = k.node(b).unwrap().children[1];
         let l = k.node(label).unwrap().bounds;
         let pt = Point::new(l.x + 2., l.y + 3.);
@@ -365,4 +368,33 @@ fn field_layout_and_height_cache() {
     cache.invalidate_from(2);
     cache.sync(3, 1, |_| 8.);
     assert_eq!(cache.total(), 44.);
+}
+
+#[test]
+fn localized_text_patch_requires_fixed_geometry() {
+    use meneau::widgets::WidgetExt;
+    let mut k = window(4);
+    let mut r = Region::<()>::new(RegionId(2), None);
+    let root = r
+        .project(&mut k, None, |ui| {
+            let a = ui
+                .text("00:00")
+                .key(7)
+                .at(Rect::new(0., 0., 60., 22.))
+                .build();
+            let b = ui.text("value").key(9).build();
+            ui.row([a, b]).build()
+        })
+        .unwrap();
+    committed(&mut k);
+    let id = k.child_by_key(root, 7).unwrap();
+    assert!(!k.set_fixed_text(k.child_by_key(root, 9).unwrap(), "x"));
+    assert!(k.set_fixed_text(id, "00:01"));
+    let d = committed(&mut k).trace.diagnostics;
+    assert_eq!(
+        (d.nodes_reconciled, d.nodes_laid_out, d.paint_slots_patched),
+        (0, 0, 1)
+    );
+    assert!(k.semantic_snapshot().contains("00:01"));
+    assert!(k.scene().texts().iter().any(|v| v.text.as_ref() == "00:01"));
 }

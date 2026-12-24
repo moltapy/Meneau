@@ -6,7 +6,7 @@ use meneau_kernel::{
 };
 use meneau_view::{Node, ViewBuilder};
 
-/// Built-in symbols use text fallback and follow the foreground color.
+/// Built-in vectors and custom glyphs follow the foreground color.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub enum Icon {
@@ -18,12 +18,32 @@ pub enum Icon {
     Glyph(&'static str, &'static str),
 }
 impl Icon {
-    fn glyph(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Play => ("▶", "sans-serif"),
-            Self::Add => ("+", "sans-serif"),
-            Self::Glyph(t, font) => (t, font),
+    fn vector(self) -> Option<meneau_kernel::core::kurbo::BezPath> {
+        let mut path = meneau_kernel::core::kurbo::BezPath::new();
+        let points: &[(f64, f64)] = match self {
+            Self::Play => &[(0.14, 0.02), (0.94, 0.5), (0.14, 0.98)],
+            Self::Add => &[
+                (0.43, 0.05),
+                (0.57, 0.05),
+                (0.57, 0.43),
+                (0.95, 0.43),
+                (0.95, 0.57),
+                (0.57, 0.57),
+                (0.57, 0.95),
+                (0.43, 0.95),
+                (0.43, 0.57),
+                (0.05, 0.57),
+                (0.05, 0.43),
+                (0.43, 0.43),
+            ],
+            Self::Glyph(..) => return None,
+        };
+        path.move_to(points[0]);
+        for &p in &points[1..] {
+            path.line_to(p);
         }
+        path.close_path();
+        Some(path)
     }
 }
 
@@ -395,27 +415,37 @@ impl<A> Button<'_, '_, A> {
         } else {
             self.ink.unwrap_or(fg)
         };
-        let mut child = |label: &str, ty: Typography, flex: bool| {
-            let mut d = NodeDesc::new(WidgetKind::Text);
+        if let Some(icon) = self.icon {
+            let mut d = NodeDesc::new(WidgetKind::Container);
             d.props.ink = color;
-            d.props.text = label.into();
-            d.props.typography = Some(ty.into());
             d.props.decorative = true;
-            if flex {
-                d.style.min_size.width = taffy::LengthPercentageAuto::length(0.);
-                d.props.ellipsis = true
+            d.style.flex_shrink = 0.;
+            if let Icon::Glyph(symbol, font) = icon {
+                d.kind = WidgetKind::Text;
+                let mut ty = self.ty.clone();
+                ty.family = Some(font.to_owned());
+                d.props.text = symbol.into();
+                d.props.typography = Some(ty.into());
             } else {
-                d.style.flex_shrink = 0.
+                let size = Dimension::length(self.ty.size.unwrap_or(14.));
+                d.style.size = taffy::Size {
+                    width: size,
+                    height: size,
+                };
+                let mut decoration = Decoration::default();
+                decoration.path = icon.vector();
+                d.props.decoration = Some(decoration.into());
             }
             children.push(self.ui.node(d, []));
-        };
-        if let Some(icon) = self.icon {
-            let (symbol, font) = icon.glyph();
-            let mut ty = self.ty.clone();
-            ty.family = Some(font.to_owned());
-            child(symbol, ty, false);
         }
-        child(&self.label, self.ty, true);
+        let mut d = NodeDesc::new(WidgetKind::Text);
+        d.props.ink = color;
+        d.props.text = self.label.into();
+        d.props.typography = Some(self.ty.into());
+        d.props.decorative = true;
+        d.style.min_size.width = taffy::LengthPercentageAuto::length(0.);
+        d.props.ellipsis = true;
+        children.push(self.ui.node(d, []));
         self.ui.node(self.d, children)
     }
 }
@@ -438,7 +468,12 @@ impl<A> Slider<'_, '_, A> {
         self.paint.accent = c;
         self
     }
-    /// Inactive color.
+    /// Horizontal distance between the widget edge and each track endpoint.
+    pub fn inset(mut self, v: impl Into<f64>) -> Self {
+        self.paint.inset = (v.into() as f32).max(0.);
+        self
+    }
+    /// Track background.
     pub fn track(mut self, c: Color) -> Self {
         self.paint.track = c;
         self

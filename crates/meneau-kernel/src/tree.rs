@@ -776,6 +776,19 @@ impl Kernel {
                     radius: [p.radius; 2],
                 });
             }
+            if let Some(path) = effects.and_then(|e| e.path.as_ref()) {
+                let transform =
+                    crate::core::kurbo::Affine::translate((n.bounds.x as f64, n.bounds.y as f64))
+                        * crate::core::kurbo::Affine::scale_non_uniform(
+                            n.bounds.width as f64,
+                            n.bounds.height as f64,
+                        );
+                let path = scene.add_path(transform * path);
+                scene.push(SceneCommand::FillPath {
+                    path,
+                    color: props.ink,
+                });
+            }
             if let Some(slider) = props.slider {
                 crate::paint::slider(scene, n.bounds, slider);
             }
@@ -1086,6 +1099,37 @@ impl Kernel {
             self.write_bounds(child, tx, clip, true)
         }
         self.mark(id, D::PAINT_PROP | D::SEMANTICS);
+        true
+    }
+    /// Resolve a direct keyed child. Cache the returned ID for repeated paint updates.
+    pub fn child_by_key(&self, parent: NodeId, key: u64) -> Option<NodeId> {
+        self.node(parent)?
+            .children
+            .iter()
+            .copied()
+            .find(|&id| self.node(id).is_some_and(|n| n.key == Some(key)))
+    }
+    /// Patch a plain, absolutely positioned label with fixed dimensions.
+    /// Returns false for intrinsic layout or rich text, which require re-projection.
+    pub fn set_fixed_text(&mut self, id: NodeId, value: &str) -> bool {
+        let Some(n) = self.node(id) else { return false };
+        let Ok(style) = self.layout.style(n.layout) else {
+            return false;
+        };
+        if n.kind != WidgetKind::Text
+            || !n.children.is_empty()
+            || self.props[id.1].spans.is_some()
+            || style.position != taffy::Position::Absolute
+            || style.size.width.into_option().is_none()
+            || style.size.height.into_option().is_none()
+        {
+            return false;
+        }
+        if self.props[id.1].text.as_ref() != value {
+            self.props[id.1].text = value.into();
+            self.begin();
+            self.mark(id, D::PAINT_PROP | D::SEMANTICS);
+        }
         true
     }
     /// Resolve a horizontal slider in local coordinates, including captured drags.

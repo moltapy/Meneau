@@ -59,6 +59,8 @@ pub struct Typography {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Decoration {
+    /// Foreground silhouette expressed in the unit square.
+    pub path: Option<core::kurbo::BezPath>,
     /// Background when idle.
     pub gradient: Option<core::LinearGradient>,
     /// Outer shadow, including damage outside the border box.
