@@ -25,12 +25,6 @@ pub(crate) fn subpixel_origin(x: f32) -> (f32, u8) {
     }
 }
 
-/// Shared upper bound for in-scene text font size and line height, matching
-/// `meneau_config::MAX_TEXT_SIZE` so HiDPI `Scene::scale` or default `1.4x`
-/// line heights never abort rendering with `TextError::InvalidStyle`.
-#[cfg(any(feature = "gpu", feature = "software"))]
-pub(crate) const MAX_SCENE_TEXT_SIZE: f32 = 1024.0;
-
 /// Returns whether a [`meneau_core::SceneTextRun`] has any visible color
 /// (either its base color or at least one styled span).
 #[cfg(any(feature = "gpu", feature = "software"))]
@@ -158,39 +152,8 @@ pub(crate) fn span_background_rects(
     out
 }
 
-/// Builds a validated [`meneau_text::TextStyle`] for one in-scene text run,
-/// clamping finite positive HiDPI/scaled sizes to [`MAX_SCENE_TEXT_SIZE`].
 #[cfg(any(feature = "gpu", feature = "software"))]
-pub(crate) fn scene_text_style(run: &meneau_core::SceneTextRun) -> meneau_text::TextStyle {
-    let font_size = if run.font_size.is_finite() && run.font_size > 0.0 {
-        run.font_size.min(MAX_SCENE_TEXT_SIZE)
-    } else {
-        14.0
-    };
-    let line_height = if run.line_height.is_finite() && run.line_height > 0.0 {
-        run.line_height.min(MAX_SCENE_TEXT_SIZE)
-    } else {
-        (font_size * 1.4).min(MAX_SCENE_TEXT_SIZE)
-    };
-    meneau_text::TextStyle {
-        family: match run.font_family.as_deref() {
-            Some("monospace") => meneau_text::FontFamily::Monospace,
-            Some("serif") => meneau_text::FontFamily::Serif,
-            Some("sans-serif") | None => meneau_text::FontFamily::SansSerif,
-            Some(name) => meneau_text::FontFamily::Named(name.to_owned()),
-        },
-        font_size,
-        line_height,
-        weight: meneau_text::FontWeight::new(run.weight),
-        italic: run.italic,
-        letter_spacing: if run.letter_spacing.is_finite() {
-            run.letter_spacing
-        } else {
-            0.0
-        },
-        ..meneau_text::TextStyle::default()
-    }
-}
+pub(crate) use meneau_text::scene_text_style;
 
 #[cfg(all(test, any(feature = "gpu", feature = "software")))]
 mod tests {

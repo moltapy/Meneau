@@ -58,3 +58,50 @@ fn virtual_clock_and_receipts() {
     assert!(session.present(true).unwrap().damage.is_full());
     assert!(session.present(true).unwrap().damage.is_none());
 }
+
+#[test]
+fn typography_drives_intrinsic_layout_hit_testing_and_paint() {
+    let mut session = Session::new(WindowKey(1), 400, 100);
+    let mut fonts = meneau_text::CosmicTextEngine::new_empty();
+    fonts.load_font_data(epaint_default_fonts::HACK_REGULAR.to_vec());
+    fonts.set_sans_serif_family("Hack");
+    let mut previous = 0.;
+    for size in [14., 24.] {
+        let mut arena = DescriptionArena::default();
+        let mut label = NodeDesc::new(WidgetKind::Text);
+        label.props.text = "ABCxyz".into();
+        let mut typography = Typography::default();
+        typography.size = Some(size);
+        typography.weight = Some(500);
+        typography.line_height = Some(size * 1.5);
+        label.props.typography = Some(typography.into());
+        let child = arena.push(label, []);
+        let row = arena.push(NodeDesc::new(WidgetKind::Container), [child]);
+        let root = session.kernel.project(&arena, row, true).unwrap();
+        let frame = session.present(true).unwrap();
+        assert!(frame.trace.diagnostics.text_measurements > 0);
+        let k = &mut session.kernel;
+        let id = k.node(root).unwrap().children[0];
+        let scene = k.scene();
+        let run = &scene.texts()[0];
+        assert_eq!(
+            (run.font_size, run.weight, run.line_height),
+            (size, 500, size * 1.5)
+        );
+        let shaped = fonts
+            .shape_line_shared(&run.text, &meneau_text::scene_text_style(run))
+            .unwrap();
+        let bounds = k.node(id).unwrap().bounds;
+        assert!((bounds.width - shaped.width).abs() < 0.01);
+        assert!((bounds.height - shaped.line_height).abs() < 0.01);
+        assert_eq!(run.bounds, bounds);
+        assert!(bounds.width > previous);
+        previous = bounds.width;
+        assert_eq!(k.hit_test(Point::new(bounds.width - 0.1, 1.)), Some(id));
+        assert_ne!(k.hit_test(Point::new(bounds.width + 0.1, 1.)), Some(id));
+        k.set_focus(Some(id));
+        let clean = session.present(true).unwrap();
+        assert_eq!(clean.trace.diagnostics.text_measurements, 0);
+        session.snapshot().unwrap();
+    }
+}

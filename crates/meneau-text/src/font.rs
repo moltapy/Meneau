@@ -102,6 +102,38 @@ pub struct TextStyle {
     pub italic: bool,
 }
 
+/// Resolve the same scene font settings for intrinsic measurement and rendering.
+pub fn scene_text_style(run: &meneau_core::SceneTextRun) -> TextStyle {
+    let font_size = if run.font_size.is_finite() && run.font_size > 0.0 {
+        run.font_size.min(MAX_TEXT_SIZE)
+    } else {
+        14.0
+    };
+    let line_height = if run.line_height.is_finite() && run.line_height > 0.0 {
+        run.line_height.min(MAX_TEXT_SIZE)
+    } else {
+        (font_size * 1.4).min(MAX_TEXT_SIZE)
+    };
+    TextStyle {
+        family: match run.font_family.as_deref() {
+            Some("monospace") => FontFamily::Monospace,
+            Some("serif") => FontFamily::Serif,
+            Some("sans-serif") | None => FontFamily::SansSerif,
+            Some(name) => FontFamily::Named(name.to_owned()),
+        },
+        font_size,
+        line_height,
+        weight: FontWeight::new(run.weight),
+        italic: run.italic,
+        letter_spacing: if run.letter_spacing.is_finite() {
+            run.letter_spacing
+        } else {
+            0.0
+        },
+        ..TextStyle::default()
+    }
+}
+
 impl TextStyle {
     /// Builds a text style from configuration.
     ///

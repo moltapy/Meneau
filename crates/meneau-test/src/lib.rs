@@ -5,8 +5,9 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use kernel::{CommittedFrame, Kernel, KernelClock, Size, WindowKey};
 pub use meneau_kernel as kernel;
-use meneau_render::{Image, ReferenceError, reference_image};
-use std::{io, path::Path, time::Duration};
+use meneau_render::{Image, ReferenceError, retained_image};
+use meneau_text::CosmicTextEngine;
+use std::{cell::RefCell, io, path::Path, rc::Rc, time::Duration};
 
 /// Test-controlled monotonic clock.
 #[derive(Default, Clone)]
@@ -24,6 +25,7 @@ impl KernelClock for VirtualClock {
 }
 /// A headless surface. Input and application updates go directly to the kernel.
 pub struct Session {
+    fonts: Rc<RefCell<CosmicTextEngine>>,
     /// The production execution path.
     pub kernel: Kernel,
     /// Driver time.
@@ -34,11 +36,20 @@ pub struct Session {
 impl Session {
     /// Create a logical window.
     pub fn new(key: WindowKey, width: u16, height: u16) -> Self {
-        let mut kernel = Kernel::new(key, Size::new(width as f32, height as f32));
+        let mut fonts = CosmicTextEngine::new_empty();
+        fonts.load_font_data(epaint_default_fonts::HACK_REGULAR.to_vec());
+        fonts.set_sans_serif_family("Hack");
+        let fonts = Rc::new(RefCell::new(fonts));
+        let layout_fonts = fonts.clone();
+        let mut kernel =
+            Kernel::with_text_measure(key, Size::new(width as f32, height as f32), move |run| {
+                kernel::measure_text(&mut layout_fonts.borrow_mut(), run)
+            });
         let clock = VirtualClock::default();
         kernel.set_clock(clock.clone());
         Self {
             kernel,
+            fonts,
             clock,
             timeline: meneau_devtools::Timeline::new(120),
         }
@@ -59,11 +70,11 @@ impl Session {
         self.kernel.request_accessibility_snapshot();
         let frame = self.kernel.prepare_frame().ok_or(ReferenceError::Scene)?;
         let size = self.kernel.viewport();
-        let pixels = reference_image(
+        let pixels = retained_image(
             &self.kernel.scene(),
             size.width as u16,
             size.height as u16,
-            epaint_default_fonts::HACK_REGULAR,
+            &mut self.fonts.borrow_mut(),
         );
         self.timeline.observe(&frame.trace);
         match pixels {

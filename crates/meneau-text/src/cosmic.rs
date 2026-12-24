@@ -740,6 +740,9 @@ impl CosmicTextEngine {
         }
         self.misses += 1;
 
+        if !self.has_fonts() {
+            return Err(TextError::FontNotFound);
+        }
         let (sanitized, offset_map) = sanitize_line(text);
         let shaped_text = sanitized.as_ref();
 
@@ -804,6 +807,9 @@ impl CosmicTextEngine {
         }
         self.misses += 1;
 
+        if !self.has_fonts() {
+            return Err(TextError::FontNotFound);
+        }
         let (sanitized, offset_map) = sanitize_line(text);
         let shaped_text = sanitized.as_ref();
 
@@ -1543,6 +1549,15 @@ mod tests {
     #[test]
     fn empty_engine_and_strict_line_height_configuration() {
         let mut engine = CosmicTextEngine::new_empty();
+        let style = TextStyle::default();
+        assert!(matches!(
+            engine.shape_line_shared("sample", &style),
+            Err(TextError::FontNotFound)
+        ));
+        assert!(matches!(
+            engine.shape_wrapped_line_shared("sample", &style, 42.),
+            Err(TextError::FontNotFound)
+        ));
         assert!(!engine.strict_line_height());
         engine.set_strict_line_height(true);
         assert!(engine.strict_line_height());

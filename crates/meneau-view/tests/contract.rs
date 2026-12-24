@@ -36,7 +36,8 @@ impl AppProjection for Counter {
 #[test]
 fn explicit_action_and_projection() {
     assert_eq!(std::mem::size_of::<Node>(), 4);
-    let mut k = Kernel::new(WindowKey(1), Size::new(200., 50.));
+    let mut k =
+        Kernel::with_text_measure(WindowKey(1), Size::new(200., 50.), |_| Size::new(24., 20.));
     let mut r = Region::new(RegionId(9), None);
     let mut app = Counter;
     let mut value = 7;

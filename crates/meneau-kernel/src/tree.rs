@@ -1,6 +1,7 @@
 use crate::*;
 use DirtyFlags as D;
 use meneau_core::{Damage, Scene, SceneCommand, SceneTextRun, kurbo::Affine};
+use meneau_text::{CosmicTextEngine, scene_text_style};
 use slotmap::{SecondaryMap, SlotMap};
 use smallvec::SmallVec;
 use std::{
@@ -72,6 +73,23 @@ struct Fragment {
     text: Option<SceneTextRun>,
 }
 
+/// Intrinsic size in logical pixels using the renderer's shaping cache.
+pub fn measure_text(engine: &mut CosmicTextEngine, run: &SceneTextRun) -> Size {
+    let style = scene_text_style(run);
+    let mut size = Size::new(0., 0.);
+    for line in run.text.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        match engine.shape_line_shared(line, &style) {
+            Ok(shaped) => {
+                size.width = size.width.max(shaped.width);
+                size.height += shaped.line_height;
+            }
+            Err(_) => size.height += style.line_height,
+        }
+    }
+    size
+}
+
 /// One persistent window tree, including the presentation state machine.
 pub struct Kernel {
     pub(crate) window: WindowKey,
@@ -80,6 +98,7 @@ pub struct Kernel {
     nodes: SlotMap<Slot, WidgetNode>,
     props: PropsArena,
     layout: taffy::TaffyTree<Slot>,
+    fonts: Box<dyn FnMut(&SceneTextRun) -> Size>,
     mounts: HashMap<MountId, NodeId>,
     pub(crate) semantics: HashMap<SemanticId, NodeId>,
     extensions: HashMap<NodeId, Box<dyn CustomWidgetHost>>,
@@ -100,6 +119,25 @@ pub struct Kernel {
 impl Kernel {
     /// Start an empty logical window.
     pub fn new(window: WindowKey, viewport: Size) -> Self {
+        let mut engine = None;
+        Self::with_text_measure(window, viewport, move |run| {
+            let engine = engine.get_or_insert_with(|| {
+                if cfg!(miri) {
+                    CosmicTextEngine::new_empty()
+                } else {
+                    CosmicTextEngine::new()
+                }
+            });
+            measure_text(engine, run)
+        })
+    }
+    /// Create a window with a host-supplied intrinsic text measurer.
+    /// Use the same font database for measurement and rendering throughout its lifetime.
+    pub fn with_text_measure(
+        window: WindowKey,
+        viewport: Size,
+        fonts: impl FnMut(&SceneTextRun) -> Size + 'static,
+    ) -> Self {
         let mut layout = taffy::TaffyTree::new();
         layout.disable_rounding();
         Self {
@@ -108,6 +146,7 @@ impl Kernel {
             root: None,
             nodes: SlotMap::with_key(),
             props: SecondaryMap::new(),
+            fonts: Box::new(fonts),
             layout,
             mounts: HashMap::new(),
             semantics: HashMap::new(),
@@ -424,7 +463,7 @@ impl Kernel {
             }
             let props = &self.props[id.1];
             if *props != d.props {
-                if props.text != d.props.text {
+                if props.text != d.props.text || props.typography != d.props.typography {
                     self.layout.mark_dirty(layout).expect("live layout");
                     changes |= D::MEASURE | D::SEMANTICS | D::PAINT_STRUCTURE;
                 }
@@ -526,6 +565,7 @@ impl Kernel {
     }
     fn layout(&mut self, root: NodeId) {
         let props = &self.props;
+        let fonts = &mut self.fonts;
         let stats = &mut self.stats;
         stats.layout_passes += 1;
         let space = taffy::Size {
@@ -545,14 +585,15 @@ impl Kernel {
                             let Some(key) = slot else {
                                 return taffy::Size::ZERO;
                             };
-                            let text = &props[*key].text;
-                            if text.is_empty() {
+                            let leaf = &props[*key];
+                            if leaf.text.is_empty() {
                                 return taffy::Size::ZERO;
                             }
                             stats.text_measurements += 1;
+                            let size = fonts(&leaf.text_run(Rect::ZERO));
                             taffy::Size {
-                                width: text.chars().count() as f32 * 8.,
-                                height: 18.,
+                                width: size.width,
+                                height: size.height,
                             }
                         },
                     )
@@ -621,8 +662,7 @@ impl Kernel {
         } else {
             props.fill
         };
-        let text = (!props.text.is_empty())
-            .then(|| SceneTextRun::new(n.bounds, props.text.clone(), props.ink));
+        let text = (!props.text.is_empty()).then(|| props.text_run(n.bounds));
         self.slots.insert(
             id.1,
             Fragment {

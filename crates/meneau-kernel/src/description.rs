@@ -34,11 +34,32 @@ pub struct TextRunMetrics {
     pub positions: Vec<f32>,
 }
 
+/// Single-line typography shared by intrinsic sizing and paint.
+/// Unspecified fields inherit the scene defaults.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Typography {
+    /// Font family name or generic family.
+    pub family: Option<String>,
+    /// Font size in logical pixels.
+    pub size: Option<f32>,
+    /// Requested line height in logical pixels.
+    pub line_height: Option<f32>,
+    /// OpenType weight.
+    pub weight: Option<u16>,
+    /// Request an italic face.
+    pub italic: bool,
+    /// Additional logical pixels between letters.
+    pub letter_spacing: f32,
+}
+
 /// Application-supplied values. Interaction state never lives here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Props {
     /// Foreground or accessible label.
     pub text: Arc<str>,
+    /// Optional shared typography for the text leaf.
+    pub typography: Option<Arc<Typography>>,
     /// Optional accessibility run for editable text.
     pub run: Option<Arc<TextRunMetrics>>,
     /// Window-local GPU viewport and its device generation.
@@ -60,10 +81,25 @@ pub struct Props {
     /// Visual transform relative to the element's origin.
     pub transform: core::kurbo::Affine,
 }
+impl Props {
+    pub(crate) fn text_run(&self, bounds: Rect) -> core::SceneTextRun {
+        let mut run = core::SceneTextRun::new(bounds, self.text.clone(), self.ink);
+        if let Some(t) = &self.typography {
+            run.font_family.clone_from(&t.family);
+            run.font_size = t.size.unwrap_or(run.font_size);
+            run.line_height = t.line_height.unwrap_or(run.line_height);
+            run.weight = t.weight.unwrap_or(run.weight);
+            run.italic = t.italic;
+            run.letter_spacing = t.letter_spacing;
+        }
+        run
+    }
+}
 impl Default for Props {
     fn default() -> Self {
         Self {
             text: "".into(),
+            typography: None,
             run: None,
             viewport: None,
             highlight: None,

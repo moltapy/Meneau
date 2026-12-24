@@ -1807,6 +1807,7 @@ dependencies = [
  "accesskit",
  "bitflags 2.13.2",
  "meneau-core",
+ "meneau-text",
  "serde",
  "slotmap",
  "smallvec",
@@ -1842,6 +1843,7 @@ dependencies = [
  "meneau-editor",
  "meneau-kernel",
  "meneau-render",
+ "meneau-text",
  "png",
 ]
 

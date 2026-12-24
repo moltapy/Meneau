@@ -19,7 +19,7 @@ use crate::{
 };
 #[cfg(feature = "render")]
 pub use graphics::Graphics;
-use std::{collections::BTreeMap, num::NonZeroU32, sync::Arc};
+use std::{cell::RefCell, collections::BTreeMap, num::NonZeroU32, rc::Rc, sync::Arc};
 
 /// A host event that can wake the application with zero windows.
 #[derive(Debug)]
@@ -134,6 +134,7 @@ impl Surface {
         proxy: EventLoopProxy<Wake>,
         key: WindowKey,
         d: WindowDesc,
+        fonts: Rc<RefCell<CosmicTextEngine>>,
     ) -> Result<Self, String> {
         let w = Arc::new(
             el.create_window(
@@ -151,7 +152,10 @@ impl Surface {
         let context = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
         let buffer = softbuffer::Surface::new(&context, w.clone()).map_err(|e| e.to_string())?;
         let size = w.inner_size().to_logical::<f32>(w.scale_factor());
-        let kernel = Kernel::new(key, Size::new(size.width, size.height));
+        let kernel =
+            Kernel::with_text_measure(key, Size::new(size.width, size.height), move |run| {
+                measure_text(&mut fonts.borrow_mut(), run)
+            });
         w.set_ime_allowed(true);
         Ok(Self {
             #[cfg(feature = "render")]
@@ -171,7 +175,7 @@ impl Surface {
     fn present(
         &mut self,
         app: &mut impl DesktopProgram,
-        fonts: &mut CosmicTextEngine,
+        fonts: &RefCell<CosmicTextEngine>,
     ) -> Result<bool, String> {
         let (w, h) = self.window.inner_size().into();
         let (Some(width), Some(height)) = (NonZeroU32::new(w), NonZeroU32::new(h)) else {
@@ -215,7 +219,7 @@ impl Surface {
                     &self.window,
                     &self.kernel,
                     app,
-                    fonts,
+                    &mut fonts.borrow_mut(),
                     (w, h),
                     scale,
                 );
@@ -229,7 +233,12 @@ impl Surface {
                         .ok()
                         .zip(u16::try_from(h).ok())
                         .map(|(width, height)| {
-                            crate::render::retained_image(&scene, width, height, fonts)
+                            crate::render::retained_image(
+                                &scene,
+                                width,
+                                height,
+                                &mut fonts.borrow_mut(),
+                            )
                         });
                 match vello {
                     Some(Ok(image)) => image,
@@ -246,7 +255,9 @@ impl Surface {
                                 Some((w, h, CpuRenderer::new(w, h).map_err(|e| e.to_string())?))
                         }
                         let renderer = &mut self.renderer.as_mut().ok_or("no CPU renderer")?.2;
-                        renderer.render(&scene, fonts).map_err(|e| e.to_string())?
+                        renderer
+                            .render(&scene, &mut *fonts.borrow_mut())
+                            .map_err(|e| e.to_string())?
                     }
                 }
             };
@@ -286,7 +297,7 @@ struct Host<P> {
     proxy: EventLoopProxy<Wake>,
     registry: WindowRegistry,
     surfaces: BTreeMap<WindowKey, Surface>,
-    fonts: CosmicTextEngine,
+    fonts: Rc<RefCell<CosmicTextEngine>>,
     error: Option<String>,
 }
 impl<P: DesktopProgram> Host<P> {
@@ -294,7 +305,7 @@ impl<P: DesktopProgram> Host<P> {
         for change in self.registry.changes(&self.app.windows()) {
             let event = match change {
                 WindowChange::Create(key, d) => {
-                    match Surface::create(el, self.proxy.clone(), key, d) {
+                    match Surface::create(el, self.proxy.clone(), key, d, self.fonts.clone()) {
                         Ok(s) => {
                             let e = WindowEvent::Created(
                                 key,
@@ -347,7 +358,7 @@ impl<P: DesktopProgram> Host<P> {
             s.project = true;
             // A hidden native surface may never receive an initial expose event.
             if s.kernel.root().is_none() {
-                match s.present(&mut self.app, &mut self.fonts) {
+                match s.present(&mut self.app, &self.fonts) {
                     Ok(true) => el.exit(),
                     Ok(false) => {}
                     Err(error) => {
@@ -373,7 +384,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
         let mut active = false;
         for s in self.surfaces.values_mut() {
             if std::mem::take(&mut s.animate) {
-                match s.present(&mut self.app, &mut self.fonts) {
+                match s.present(&mut self.app, &self.fonts) {
                     Ok(true) => {
                         el.exit();
                         return;
@@ -485,7 +496,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
         match &event {
             Native::RedrawRequested if s.animate => return,
             Native::RedrawRequested => {
-                match s.present(&mut self.app, &mut self.fonts) {
+                match s.present(&mut self.app, &self.fonts) {
                     Ok(true) => el.exit(),
                     Ok(false) => {}
                     Err(e) => {
@@ -542,7 +553,7 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
         proxy,
         registry: WindowRegistry::new(policy),
         surfaces: BTreeMap::new(),
-        fonts: CosmicTextEngine::new(),
+        fonts: Rc::new(RefCell::new(CosmicTextEngine::new())),
         error: None,
     };
     event_loop.run_app(&mut host).map_err(|e| e.to_string())?;

@@ -61,7 +61,7 @@ pub use diff::{LineChange, TextChange};
 #[cfg(feature = "editing")]
 pub use edit::{Composition, DEFAULT_UNDO_LIMIT, TextEdit, TextSelection};
 pub use engine::TextEngine;
-pub use font::{FontId, FontWeight, TextError, TextStyle};
+pub use font::{FontId, FontWeight, TextError, TextStyle, scene_text_style};
 pub use measure::LineMeasure;
 pub use meneau_config::FontFamily;
 pub use raster::{GlyphContent, GlyphImage, GlyphRasterizer};
