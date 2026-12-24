@@ -66,6 +66,21 @@ pub trait CustomWidgetHost {
     fn unmount(&mut self, mount: MountId);
 }
 /// Retained paint slot. Ordinary updates replace only this record.
+struct Transition {
+    start: u64,
+    from: Color,
+    to: Color,
+    length: u64,
+}
+impl Transition {
+    fn sample(&self, now: u64) -> Color {
+        let t = (now.saturating_sub(self.start) as f32 / self.length as f32).min(1.);
+        let ease = t * t * (3. - 2. * t);
+        let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * ease).round() as u8;
+        let (a, b) = (self.from, self.to);
+        Color::rgba(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b), mix(a.a, b.a))
+    }
+}
 #[derive(Clone)]
 struct Fragment {
     fill: Color,
@@ -116,6 +131,7 @@ pub struct Kernel {
     presented: u64,
     pending: Option<(FrameToken, Damage)>,
     full_semantics: bool,
+    transitions: HashMap<NodeId, Transition>,
     clock: Option<Box<dyn KernelClock>>,
 }
 impl Kernel {
@@ -165,6 +181,7 @@ impl Kernel {
             presented: 0,
             pending: None,
             full_semantics: true,
+            transitions: HashMap::new(),
             clock: None,
         }
     }
@@ -396,6 +413,7 @@ impl Kernel {
         if let Some(old) = self.slots.remove(id.1) {
             self.invalidate(old.damage);
         }
+        self.transitions.remove(&id);
         self.props.remove(id.1);
         self.dirty.remove(&id);
         self.mounts.remove(&n.mount);
@@ -689,8 +707,47 @@ impl Kernel {
         } else {
             None
         };
-        let fill = n.animated_fill.or(active).unwrap_or(props.fill);
+        let target = n.animated_fill.or(active).unwrap_or(props.fill);
         let effects = props.decoration.as_deref();
+        let length = effects.map_or(0, |fx| u64::from(fx.transition_ms) * 1000);
+        let mut fill = target;
+        if length != 0
+            && self.clock.is_some()
+            && !props.disabled
+            && n.animated_fill.is_none()
+            && effects.is_some_and(|fx| fx.gradient.is_none())
+            && let Some(prev) = self.slots.get(id.1)
+        {
+            let now = self.micros();
+            if let Some(tween) = self.transitions.get(&id)
+                && tween.to == target
+                && tween.length == length
+            {
+                if now.saturating_sub(tween.start) < length {
+                    fill = tween.sample(now);
+                } else {
+                    self.transitions.remove(&id);
+                }
+            } else {
+                fill = self
+                    .transitions
+                    .remove(&id)
+                    .map_or(prev.fill, |old| old.sample(now));
+                if fill != target {
+                    self.transitions.insert(
+                        id,
+                        Transition {
+                            from: fill,
+                            to: target,
+                            start: now,
+                            length,
+                        },
+                    );
+                }
+            }
+        } else if !self.transitions.is_empty() {
+            self.transitions.remove(&id);
+        }
         let radius = if effects.is_some_and(|e| e.pill) {
             n.bounds.width.min(n.bounds.height) * 0.5
         } else {
@@ -776,6 +833,9 @@ impl Kernel {
                     radius: [p.radius; 2],
                 });
             }
+            if let Some((image, fit)) = effects.and_then(|e| e.image.as_ref()) {
+                scene.push_image(n.bounds, [p.radius; 2], image.clone(), *fit);
+            }
             if let Some(path) = effects.and_then(|e| e.path.as_ref()) {
                 let transform =
                     crate::core::kurbo::Affine::translate((n.bounds.x as f64, n.bounds.y as f64))
@@ -856,12 +916,23 @@ impl Kernel {
     pub fn request_accessibility_snapshot(&mut self) {
         self.full_semantics = true
     }
+    /// True until the last animated fill reaches its target or is unmounted.
+    pub fn has_transitions(&self) -> bool {
+        !self.transitions.is_empty()
+    }
     /// Prepare a frame. Only one presentation may be outstanding at a time.
     pub fn prepare_frame(&mut self) -> Option<CommittedFrame> {
         if self.pending.is_some() {
             return None;
         }
         let root = self.root?;
+        if self.has_transitions() {
+            self.begin();
+            for &id in self.transitions.keys() {
+                self.nodes[id.1].dirty |= D::PAINT_PROP;
+                self.dirty.insert(id);
+            }
+        }
         let start = self.micros();
         if self.geometry {
             self.layout(root)

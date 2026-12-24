@@ -224,6 +224,47 @@ impl std::str::FromStr for ThemeToken {
     }
 }
 
+/// Shared component dimensions in logical pixels, independent of color scheme.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Metrics {
+    /// Horizontal and vertical spacing unit.
+    pub gap: u16,
+    /// Horizontal content inset.
+    pub inset: u16,
+    /// Control height.
+    pub height: u16,
+    /// Standard corner radius.
+    pub radius: u16,
+    /// Base text size.
+    pub body: u16,
+    /// Text line box.
+    pub line: u16,
+    /// Duration of opt-in motion in milliseconds. Zero requests reduced motion.
+    pub motion_ms: u16,
+}
+impl Metrics {
+    /// Standard density.
+    pub const REGULAR: Self = Self {
+        gap: 8,
+        inset: 14,
+        height: 36,
+        radius: 8,
+        body: 14,
+        line: 20,
+        motion_ms: 140,
+    };
+    /// Smaller controls for information-dense surfaces.
+    pub const COMPACT: Self = Self {
+        gap: 6,
+        inset: 10,
+        height: 28,
+        radius: 5,
+        body: 13,
+        line: 18,
+        motion_ms: 110,
+    };
+}
+
 /// A semantic color palette.
 ///
 /// All fields are opaque [`Color`] values. The mode and contrast level are
@@ -238,6 +279,8 @@ impl std::str::FromStr for ThemeToken {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use]
 pub struct Theme {
+    /// Geometry, motion and typography preserved across palette changes.
+    pub metrics: Metrics,
     mode: ThemeMode,
     contrast: ThemeContrast,
     /// The canvas behind every panel.
@@ -287,6 +330,7 @@ impl Theme {
     pub const fn dark() -> Self {
         Self {
             mode: ThemeMode::Dark,
+            metrics: Metrics::REGULAR,
             contrast: ThemeContrast::Normal,
             background: Color::rgb(15, 17, 21),
             panel: Color::rgb(22, 25, 31),
@@ -315,6 +359,7 @@ impl Theme {
     pub const fn light() -> Self {
         Self {
             mode: ThemeMode::Light,
+            metrics: Metrics::REGULAR,
             contrast: ThemeContrast::Normal,
             background: Color::rgb(247, 248, 250),
             panel: Color::rgb(255, 255, 255),
@@ -348,6 +393,7 @@ impl Theme {
         match mode {
             ThemeMode::Dark => Self {
                 mode: ThemeMode::Dark,
+                metrics: Metrics::REGULAR,
                 contrast: ThemeContrast::High,
                 background: Color::rgb(0, 0, 0),
                 panel: Color::rgb(8, 8, 8),
@@ -372,6 +418,7 @@ impl Theme {
             },
             ThemeMode::Light => Self {
                 mode: ThemeMode::Light,
+                metrics: Metrics::REGULAR,
                 contrast: ThemeContrast::High,
                 background: Color::WHITE,
                 panel: Color::WHITE,
@@ -505,7 +552,10 @@ impl Theme {
     ///
     /// This discards field-level brand overrides.
     pub fn set_mode(&mut self, mode: ThemeMode) {
-        *self = Self::new_with_contrast(mode, self.contrast);
+        *self = Self {
+            metrics: self.metrics,
+            ..Self::new_with_contrast(mode, self.contrast)
+        };
     }
 
     /// Replaces every token with the palette for `contrast` in the current
@@ -513,7 +563,10 @@ impl Theme {
     ///
     /// This discards field-level brand overrides.
     pub fn set_contrast(&mut self, contrast: ThemeContrast) {
-        *self = Self::new_with_contrast(self.mode, contrast);
+        *self = Self {
+            metrics: self.metrics,
+            ..Self::new_with_contrast(self.mode, contrast)
+        };
     }
 
     /// Replaces the palette with the other mode.

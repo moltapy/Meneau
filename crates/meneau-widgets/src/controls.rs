@@ -14,6 +14,22 @@ pub enum Icon {
     Play,
     /// Add an item.
     Add,
+    /// Pause playback.
+    Pause,
+    /// Move backwards.
+    Previous,
+    /// Move forward.
+    Next,
+    /// Expand an item.
+    ChevronRight,
+    /// Collapse an item.
+    ChevronDown,
+    /// Close or dismiss.
+    Close,
+    /// Selection indicator.
+    Check,
+    /// Remove an item.
+    Minus,
     /// A glyph from a bundled or installed font.
     Glyph(&'static str, &'static str),
 }
@@ -36,6 +52,62 @@ impl Icon {
                 (0.05, 0.43),
                 (0.43, 0.43),
             ],
+            Self::Pause | Self::Previous | Self::Next => {
+                let (left, right) = match self {
+                    Self::Previous => (0.04, 0.17),
+                    Self::Next => (0.83, 0.96),
+                    _ => (0.13, 0.4),
+                };
+                path.move_to((left, 0.));
+                path.line_to((right, 0.));
+                path.line_to((right, 1.));
+                path.line_to((left, 1.));
+                path.close_path();
+                match self {
+                    Self::Pause => &[(0.6, 0.), (0.87, 0.), (0.87, 1.), (0.6, 1.)],
+                    Self::Previous => &[(0.96, 0.), (0.17, 0.5), (0.96, 1.)],
+                    _ => &[(0.04, 0.), (0.83, 0.5), (0.04, 1.)],
+                }
+            }
+            Self::Check => &[
+                (0.02, 0.52),
+                (0.14, 0.4),
+                (0.39, 0.65),
+                (0.86, 0.14),
+                (0.98, 0.26),
+                (0.39, 0.89),
+            ],
+            Self::Minus => &[(0.08, 0.42), (0.92, 0.42), (0.92, 0.58), (0.08, 0.58)],
+            Self::Close => &[
+                (0.05, 0.16),
+                (0.16, 0.05),
+                (0.5, 0.39),
+                (0.84, 0.05),
+                (0.95, 0.16),
+                (0.61, 0.5),
+                (0.95, 0.84),
+                (0.84, 0.95),
+                (0.5, 0.61),
+                (0.16, 0.95),
+                (0.05, 0.84),
+                (0.39, 0.5),
+            ],
+            Self::ChevronRight => &[
+                (0.24, 0.13),
+                (0.36, 0.01),
+                (0.85, 0.5),
+                (0.36, 0.99),
+                (0.24, 0.87),
+                (0.61, 0.5),
+            ],
+            Self::ChevronDown => &[
+                (0.13, 0.24),
+                (0.01, 0.36),
+                (0.5, 0.85),
+                (0.99, 0.36),
+                (0.87, 0.24),
+                (0.5, 0.61),
+            ],
             Self::Glyph(..) => return None,
         };
         path.move_to(points[0]);
@@ -48,28 +120,98 @@ impl Icon {
 }
 
 /// Common controls implemented as ordinary retained primitives.
-pub trait WidgetExt<'v, A> {
+pub trait WidgetExt<'v, A: 'v> {
     /// Start a button with an accessible label.
-    fn button(&mut self, label: &str) -> Button<'_, 'v, A>;
+    fn button(&self, label: &str) -> Button<'_, 'v, A>;
     /// Start a styled single-line label.
-    fn text(&mut self, label: &str) -> Text<'_, 'v, A>;
+    fn text(&self, label: &str) -> Text<'_, 'v, A>;
     /// Start one shaped line with multiple foreground colors.
-    fn rich_text(&mut self) -> Text<'_, 'v, A> {
+    fn rich_text(&self) -> Text<'_, 'v, A> {
         self.text("")
     }
+    /// Use a shared decoded image at its natural size. Overridable with layout methods.
+    fn image(
+        &self,
+        image: &meneau_kernel::core::ImageData,
+        fit: meneau_kernel::core::ImageFit,
+    ) -> Stack<'_, 'v, A> {
+        let mut b = self.panel().width(image.width()).height(image.height());
+        let mut fx = Decoration::default();
+        fx.image = Some((image.clone(), fit));
+        b.d.props.decoration = Some(fx.into());
+        b
+    }
+    /// An empty styled container.
+    fn panel(&self) -> Stack<'_, 'v, A> {
+        self.row([])
+    }
+    /// Flexible gap that consumes leftover space.
+    fn spacer(&self) -> Node {
+        self.panel().grow().build()
+    }
+    /// A one-pixel horizontal rule in the current theme.
+    fn divider(&self) -> Node;
+    /// Grid of equally sized tracks.
+    fn grid(&self, columns: u16, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        let mut grid = self.row(children);
+        grid.d.style.display = taffy::Display::Grid;
+        grid.d.style.grid_template_columns =
+            taffy::style_helpers::evenly_sized_tracks(columns.max(1));
+        grid
+    }
+    /// Place all children in the same grid cell.
+    fn layers(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A>;
+    /// Decorative symbol drawn in the foreground.
+    fn icon(&self, icon: Icon, size: impl Into<f64>, color: Color) -> Stack<'_, 'v, A>;
     /// Horizontal flex container.
-    fn row(&mut self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A>;
+    fn row(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A>;
     /// Vertical flex container.
-    fn column(&mut self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A>;
+    fn column(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A>;
     /// A controlled normalized range. Resolve drags with Kernel::slider_fraction.
-    fn slider(&mut self, fraction: f32) -> Slider<'_, 'v, A>;
+    fn slider(&self, fraction: f32) -> Slider<'_, 'v, A>;
 }
 impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
-    fn button(&mut self, label: &str) -> Button<'_, 'v, A> {
+    fn divider(&self) -> Node {
+        self.panel()
+            .height(1)
+            .background(self.theme().border)
+            .build()
+    }
+    fn layers(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        let cells = children.into_iter().map(|n| {
+            let mut d = NodeDesc::new(WidgetKind::Container);
+            d.style.grid_row.start = taffy::style_helpers::line(1);
+            d.style.grid_column.start = taffy::style_helpers::line(1);
+            self.node(d, [n])
+        });
+        self.grid(1, cells)
+    }
+    fn icon(&self, icon: Icon, size: impl Into<f64>, color: Color) -> Stack<'_, 'v, A> {
+        let size = size.into().max(0.);
+        let mut b = self.panel().width(size).height(size).decorative();
+        b.d.props.ink = color;
+        b.d.style.flex_shrink = 0.;
+        if let Icon::Glyph(symbol, font) = icon {
+            b.d.kind = WidgetKind::Text;
+            let mut ty = Typography::default();
+            ty.family = Some(font.into());
+            ty.size = Some(size as f32);
+            ty.line_height = ty.size;
+            b.d.props.text = symbol.into();
+            b.d.props.typography = Some(ty.into());
+        } else {
+            let mut fx = Decoration::default();
+            fx.path = icon.vector();
+            b.d.props.decoration = Some(fx.into());
+        }
+        b
+    }
+    fn button(&self, label: &str) -> Button<'_, 'v, A> {
         let mut d = NodeDesc::new(WidgetKind::Button);
         d.style.align_items = taffy::AlignItems::CENTER;
         d.style.justify_content = taffy::JustifyContent::CENTER;
-        d.props.radius = 8.;
+        let m = self.theme().metrics;
+        d.props.radius = m.radius.into();
         Button {
             ui: self,
             d,
@@ -83,11 +225,13 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
             ty: Typography::default(),
             fx: Decoration::default(),
         }
-        .height(36)
-        .padding_x(14)
-        .gap(8)
+        .height(m.height)
+        .padding_x(m.inset)
+        .gap(m.gap)
+        .font_size(m.body)
+        .line_height(m.line)
     }
-    fn text(&mut self, label: &str) -> Text<'_, 'v, A> {
+    fn text(&self, label: &str) -> Text<'_, 'v, A> {
         let mut d = NodeDesc::new(WidgetKind::Text);
         d.props.ink = self.theme().text;
         Text {
@@ -97,20 +241,22 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
             ty: Typography::default(),
             spans: vec![],
         }
+        .font_size(self.theme().metrics.body)
+        .line_height(self.theme().metrics.line)
     }
-    fn row(&mut self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+    fn row(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
         Stack {
             ui: self,
             d: NodeDesc::new(WidgetKind::Container),
             children: children.into_iter().collect(),
         }
     }
-    fn column(&mut self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+    fn column(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
         let mut s = self.row(children);
         s.d.style.flex_direction = taffy::FlexDirection::Column;
         s
     }
-    fn slider(&mut self, fraction: f32) -> Slider<'_, 'v, A> {
+    fn slider(&self, fraction: f32) -> Slider<'_, 'v, A> {
         let mut d = NodeDesc::new(WidgetKind::Slider);
         let t = self.theme();
         d.props.ink = t.focus;
@@ -129,6 +275,22 @@ impl<'v, A> WidgetExt<'v, A> for ViewBuilder<'v, A> {
 }
 macro_rules! layout {
     () => {
+        /// Consume available main-axis space.
+        pub fn grow(mut self) -> Self {
+            self.d.style.flex_grow = 1.;
+            self.d.style.min_size.width = taffy::LengthPercentageAuto::length(0.);
+            self
+        }
+        /// Stretch to the available width.
+        pub fn full_width(mut self) -> Self {
+            self.d.style.size.width = Dimension::percent(1.);
+            self
+        }
+        /// Stretch to the available height.
+        pub fn full_height(mut self) -> Self {
+            self.d.style.size.height = Dimension::percent(1.);
+            self
+        }
         /// Stable sibling identity.
         pub fn key(mut self, k: u64) -> Self {
             self.d.key = Some(k);
@@ -153,6 +315,11 @@ macro_rules! layout {
 }
 macro_rules! spacing {
     () => {
+        /// Uniform content padding.
+        pub fn padding(self, v: impl Into<f64>) -> Self {
+            let v = v.into();
+            self.padding_x(v).padding_y(v)
+        }
         /// Symmetric horizontal content inset.
         pub fn padding_x(mut self, v: impl Into<f64>) -> Self {
             let p = Space::length(v.into().max(0.) as f32);
@@ -195,6 +362,10 @@ macro_rules! typography {
             self.ty.weight = Some(v);
             self
         }
+        /// Request weight 700.
+        pub fn bold(self) -> Self {
+            self.weight(700)
+        }
         /// Request weight 600.
         pub fn semibold(self) -> Self {
             self.weight(600)
@@ -210,7 +381,7 @@ macro_rules! typography {
 /// Configurable flex layout.
 #[must_use]
 pub struct Stack<'u, 'v, A> {
-    ui: &'u mut ViewBuilder<'v, A>,
+    ui: &'u ViewBuilder<'v, A>,
     d: NodeDesc,
     children: Vec<Node>,
 }
@@ -222,6 +393,89 @@ impl<A> Stack<'_, '_, A> {
         self.d.style.align_items = taffy::AlignItems::CENTER;
         self
     }
+    /// Align children to the cross-axis center.
+    pub fn align_center(self) -> Self {
+        self.center()
+    }
+    /// Center children along the main axis.
+    pub fn justify_center(mut self) -> Self {
+        self.d.style.justify_content = taffy::JustifyContent::CENTER;
+        self
+    }
+    /// Distribute unused space between children.
+    pub fn space_between(mut self) -> Self {
+        self.d.style.justify_content = taffy::JustifyContent::SPACE_BETWEEN;
+        self
+    }
+    /// Wrap children when space runs out.
+    pub fn wrap(mut self) -> Self {
+        self.d.style.flex_wrap = taffy::FlexWrap::Wrap;
+        self
+    }
+    /// Smooth changes to solid backgrounds with the theme motion duration.
+    pub fn transition(mut self) -> Self {
+        let fx = self.d.props.decoration.get_or_insert_with(Default::default);
+        std::sync::Arc::make_mut(fx).transition_ms = self.ui.theme().metrics.motion_ms;
+        self
+    }
+    /// Surface fill.
+    pub fn background(mut self, c: Color) -> Self {
+        self.d.props.fill = c;
+        self
+    }
+    /// Fixed radius.
+    pub fn rounded(mut self, r: impl Into<f64>) -> Self {
+        self.d.props.radius = r.into().max(0.) as f32;
+        self
+    }
+    /// Foreground and focus indicator.
+    pub fn ink(mut self, c: Color) -> Self {
+        self.d.props.ink = c;
+        self
+    }
+    /// Accessible label.
+    pub fn name(mut self, t: &str) -> Self {
+        self.d.props.name = Some(t.into());
+        self
+    }
+    /// Exclude a visual child from input and accessibility.
+    pub fn decorative(mut self) -> Self {
+        self.d.props.decorative = true;
+        self
+    }
+    /// Clip overflowing children.
+    pub fn clip(mut self) -> Self {
+        self.d.kind = WidgetKind::Scroll;
+        self
+    }
+    /// Editable viewport managed by application input state.
+    pub fn editor(mut self) -> Self {
+        self.d.kind = WidgetKind::Editor;
+        self
+    }
+    /// Background on hover.
+    pub fn hover_bg(mut self, c: Color) -> Self {
+        self.d.props.hover = Some(c);
+        self
+    }
+    /// Background during capture.
+    pub fn pressed_bg(mut self, c: Color) -> Self {
+        self.d.props.pressed = Some(c);
+        self
+    }
+    /// Controlled state communicated to assistive technology.
+    pub fn selected(mut self, v: bool) -> Self {
+        self.d.props.selected = Some(v);
+        self
+    }
+    /// Bind this composite as a single activation target.
+    pub fn on_click(mut self, a: A) -> Node {
+        if self.d.kind == WidgetKind::Container {
+            self.d.kind = WidgetKind::Button;
+        }
+        self.d.props.action = Some(self.ui.bind(a));
+        self.build()
+    }
     /// Append the configured parent.
     pub fn build(self) -> Node {
         self.ui.node(self.d, self.children)
@@ -230,7 +484,7 @@ impl<A> Stack<'_, '_, A> {
 /// One semantic label with optional syntax or search highlighting.
 #[must_use]
 pub struct Text<'u, 'v, A> {
-    ui: &'u mut ViewBuilder<'v, A>,
+    ui: &'u ViewBuilder<'v, A>,
     d: NodeDesc,
     ty: Typography,
     value: String,
@@ -239,6 +493,11 @@ pub struct Text<'u, 'v, A> {
 impl<A> Text<'_, '_, A> {
     layout!();
     typography!();
+    /// Highlight a local selection rectangle.
+    pub fn highlight(mut self, r: Option<Rect>, c: Color) -> Self {
+        self.d.props.highlight = r.map(|b| (b, c));
+        self
+    }
     /// Default foreground.
     pub fn color(mut self, c: Color) -> Self {
         self.d.props.ink = c;
@@ -285,7 +544,7 @@ enum Variant {
 /// Theme-aware button with a single activation and optional decorative icon.
 #[must_use]
 pub struct Button<'u, 'v, A> {
-    ui: &'u mut ViewBuilder<'v, A>,
+    ui: &'u ViewBuilder<'v, A>,
     d: NodeDesc,
     label: String,
     icon: Option<Icon>,
@@ -312,6 +571,11 @@ impl<A> Button<'_, '_, A> {
     /// Leading decorative symbol.
     pub fn icon(mut self, i: Icon) -> Self {
         self.icon = Some(i);
+        self
+    }
+    /// Smooth solid fill changes using the implicit host clock.
+    pub fn transition(mut self) -> Self {
+        self.fx.transition_ms = self.ui.theme().metrics.motion_ms;
         self
     }
     /// Use the theme accent and its contrast color.
@@ -452,7 +716,7 @@ impl<A> Button<'_, '_, A> {
 /// Horizontal range with an application-owned value.
 #[must_use]
 pub struct Slider<'u, 'v, A> {
-    ui: &'u mut ViewBuilder<'v, A>,
+    ui: &'u ViewBuilder<'v, A>,
     d: NodeDesc,
     paint: SliderPaint,
 }

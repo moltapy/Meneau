@@ -10,7 +10,7 @@ use meneau_core::{DesktopDialogRequest, DesktopDialogResponse, DialogRequestId};
 pub use meneau_kernel::{
     self as kernel, DescriptionArena, Node, NodeDesc, ProjectionError, Props, WidgetKind, taffy,
 };
-use std::{collections::VecDeque, future::Future, pin::Pin, time::Duration};
+use std::{cell::RefCell, collections::VecDeque, future::Future, pin::Pin, time::Duration};
 
 /// Work is dispatched by the host after applying an action.
 #[non_exhaustive]
@@ -55,26 +55,40 @@ pub trait AppProjection {
 /// Typed input builder backed by a reusable flat description arena.
 pub struct ViewBuilder<'a, A> {
     theme: meneau_theme::Theme,
-    arena: &'a mut DescriptionArena,
-    actions: &'a mut Vec<A>,
+    arena: &'a RefCell<DescriptionArena>,
+    actions: &'a RefCell<Vec<A>>,
 }
 impl<'a, A> ViewBuilder<'a, A> {
     /// Resolve semantic colors from the current region.
     pub fn theme(&self) -> meneau_theme::Theme {
         self.theme
     }
+    /// Apply a local component palette for the duration of a subtree.
+    pub fn themed<R>(
+        &self,
+        theme: meneau_theme::Theme,
+        build: impl FnOnce(&ViewBuilder<'_, A>) -> R,
+    ) -> R {
+        build(&ViewBuilder {
+            theme,
+            arena: self.arena,
+            actions: self.actions,
+        })
+    }
     /// Append a customized primitive.
-    pub fn node(&mut self, desc: NodeDesc, children: impl IntoIterator<Item = Node>) -> Node {
-        self.arena.push(desc, children)
+    pub fn node(&self, desc: NodeDesc, children: impl IntoIterator<Item = Node>) -> Node {
+        // Exhaust lazy children before borrowing storage. They can emit more nodes.
+        let children = children.into_iter().collect::<Vec<_>>();
+        self.arena.borrow_mut().push(desc, children)
     }
     /// A read-only text primitive.
-    pub fn label(&mut self, text: &str) -> Node {
+    pub fn label(&self, text: &str) -> Node {
         let mut d = NodeDesc::new(WidgetKind::Text);
         d.props.text = text.into();
         self.node(d, [])
     }
     /// A button with a typed activation binding.
-    pub fn keyed_button(&mut self, key: u64, text: &str, action: A) -> Node {
+    pub fn keyed_button(&self, key: u64, text: &str, action: A) -> Node {
         let mut d = NodeDesc::new(WidgetKind::Button);
         d.key = Some(key);
         d.props.text = text.into();
@@ -82,17 +96,17 @@ impl<'a, A> ViewBuilder<'a, A> {
         self.node(d, [])
     }
     /// Bind a local action without allocating per-node callbacks.
-    pub fn bind(&mut self, action: A) -> u64 {
-        let i = self.actions.len();
-        self.actions.push(action);
+    pub fn bind(&self, action: A) -> u64 {
+        let i = self.actions.borrow().len();
+        self.actions.borrow_mut().push(action);
         i as u64
     }
     /// Lift an action from a nested component.
-    pub fn map_action<B>(&mut self, action: B, map: impl FnOnce(B) -> A) -> u64 {
+    pub fn map_action<B>(&self, action: B, map: impl FnOnce(B) -> A) -> u64 {
         self.bind(map(action))
     }
     /// Horizontal or vertical flex container.
-    pub fn stack(&mut self, vertical: bool, children: impl IntoIterator<Item = Node>) -> Node {
+    pub fn stack(&self, vertical: bool, children: impl IntoIterator<Item = Node>) -> Node {
         let mut d = NodeDesc::new(WidgetKind::Container);
         if vertical {
             d.style.flex_direction = taffy::FlexDirection::Column;
@@ -146,15 +160,18 @@ impl<A> Region<A> {
         version: Option<DataVersion>,
         build: impl FnOnce(&mut ViewBuilder<'_, A>) -> Node,
     ) -> Result<NodeId, ProjectionError> {
-        let mut bindings = Vec::new();
+        let bindings = RefCell::new(Vec::new());
         let mut ran = false;
         let render = |a: &mut DescriptionArena| {
             ran = true;
-            build(&mut ViewBuilder {
+            let arena = RefCell::new(std::mem::take(a));
+            let root = build(&mut ViewBuilder {
                 theme: self.theme,
-                arena: a,
-                actions: &mut bindings,
-            })
+                arena: &arena,
+                actions: &bindings,
+            });
+            *a = arena.into_inner();
+            root
         };
         let id = if let Some(old) = self.root {
             k.project_region(old, self.key, version, self.invalid, render)?
@@ -167,7 +184,7 @@ impl<A> Region<A> {
         };
         if ran {
             self.projected_at = k.node(id).map(|n| n.projected_at);
-            self.actions = bindings
+            self.actions = bindings.into_inner()
         }
         self.root = Some(id);
         self.invalid = false;

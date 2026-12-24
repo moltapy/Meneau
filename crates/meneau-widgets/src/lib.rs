@@ -1,6 +1,8 @@
 //! Bounded row projection shared by large list and tree surfaces.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+mod cache;
+pub use cache::ImageCache;
 mod controls;
 mod field;
 mod heights;

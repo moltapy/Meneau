@@ -50,7 +50,7 @@ pub use contrast::{
     ContrastRequirement, ContrastViolation, NON_TEXT_CONTRAST, TEXT_CONTRAST_AA, TEXT_CONTRAST_AAA,
     contrast_requirements,
 };
-pub use palette::{Theme, ThemeContrast, ThemeMode, ThemeToken, ThemeTokenParseError};
+pub use palette::{Metrics, Theme, ThemeContrast, ThemeMode, ThemeToken, ThemeTokenParseError};
 pub use preference::ThemePreference;
 pub use vision::ColorVision;
 

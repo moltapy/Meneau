@@ -15,6 +15,7 @@ pub struct SingleWindow<P: AppProjection> {
     window: Option<WindowDesc>,
     region: Region<P::Action>,
     queue: CommandQueue<P::Action>,
+    resolve_theme: Option<fn(&P::State) -> crate::theme::Theme>,
     subscriptions: Subscriptions<P>,
 }
 impl<P: AppProjection + 'static> SingleWindow<P>
@@ -29,6 +30,7 @@ where
             window: Some(WindowDesc::new(title, size)),
             region: Region::new(RegionId(1), None),
             queue: CommandQueue::new(),
+            resolve_theme: None,
             subscriptions: |_| vec![],
         }
     }
@@ -39,7 +41,13 @@ where
     }
     /// Resolve control defaults against this theme.
     pub fn theme(mut self, theme: crate::theme::Theme) -> Self {
+        self.resolve_theme = None;
         self.region.set_theme(theme);
+        self
+    }
+    /// Resolve the palette and density when application state changes.
+    pub fn dynamic_theme(mut self, resolve: fn(&P::State) -> crate::theme::Theme) -> Self {
+        self.resolve_theme = Some(resolve);
         self
     }
     /// Run until the native window closes.
@@ -75,6 +83,9 @@ where
         }
     }
     fn project(&mut self, k: &mut Kernel) -> Result<(), ProjectionError> {
+        if let Some(resolve) = self.resolve_theme {
+            self.region.set_theme(resolve(&self.state));
+        }
         self.region.refresh(k, &self.app, &self.state).map(|_| ())
     }
     fn input(&mut self, k: &mut Kernel, event: &Native, delivery: Option<Delivery>) {

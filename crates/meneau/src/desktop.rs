@@ -153,6 +153,7 @@ struct Surface {
     pointer: window::pointer::PointerAdapter,
     renderer: Option<(u32, u32, CpuRenderer)>,
     project: bool,
+    next_transition: Option<std::time::Duration>,
     animate: bool,
     shift: bool,
 }
@@ -196,6 +197,7 @@ impl Surface {
             pointer: Default::default(),
             renderer: None,
             project: true,
+            next_transition: None,
             animate: false,
             shift: false,
         })
@@ -422,6 +424,20 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
         let mut deadline = None;
         let mut reconcile = false;
         for (&key, s) in &mut self.surfaces {
+            if s.kernel.has_transitions() && !s.animate {
+                let now = self.clock.elapsed();
+                let tick = s
+                    .next_transition
+                    .get_or_insert(now + std::time::Duration::from_millis(8));
+                if now >= *tick {
+                    s.window.request_redraw();
+                    s.next_transition = None;
+                } else {
+                    deadline = deadline.into_iter().chain(self.clock.deadline(*tick)).min();
+                }
+            } else {
+                s.next_transition = None;
+            }
             let state = self.effects.entry(key).or_default();
             self.app.effects(
                 &s.kernel,

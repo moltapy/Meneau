@@ -435,3 +435,119 @@ fn external_timeline_presents_production_sample() {
     let _ = child.wait();
     panic!("inspector did not present a sample");
 }
+
+#[test]
+fn nested_layout_local_theme_and_interruptible_motion() {
+    use meneau::{
+        theme::{Metrics, Theme},
+        widgets::{Icon, WidgetExt},
+    };
+    use std::{cell::Cell, rc::Rc, time::Duration};
+    struct Clock(Rc<Cell<u64>>);
+    impl KernelClock for Clock {
+        fn elapsed(&self) -> Duration {
+            Duration::from_millis(self.0.get())
+        }
+    }
+    let time = Rc::new(Cell::new(0));
+    let mut k = window(1);
+    k.set_clock(Clock(time.clone()));
+    let mut region = Region::<u64>::new(RegionId(2), None);
+    let mut theme = Theme::light();
+    theme.metrics = Metrics::COMPACT;
+    theme.metrics.motion_ms = 100;
+    theme.toggle();
+    assert_eq!(theme.metrics.height, 28);
+    region.set_theme(theme);
+    let root = region
+        .project(&mut k, None, |ui| {
+            ui.column([
+                ui.row([
+                    ui.icon(Icon::Check, 14, Color::WHITE).build(),
+                    ui.text("Title").bold().build(),
+                    ui.spacer(),
+                    ui.button("Go")
+                        .key(3)
+                        .fill(Color::BLACK)
+                        .hover_bg(Color::WHITE)
+                        .transition()
+                        .on_click(3),
+                ])
+                .key(1)
+                .align_center()
+                .full_width()
+                .build(),
+                ui.themed(Theme::light(), |local| {
+                    local
+                        .grid(2, [local.text("A").build(), local.text("B").build()])
+                        .key(2)
+                        .build()
+                }),
+            ])
+            .width(340)
+            .padding(10)
+            .gap(8)
+            .background(ui.theme().background)
+            .build()
+        })
+        .unwrap();
+    committed(&mut k);
+    let row = k.child_by_key(root, 1).unwrap();
+    let id = k.child_by_key(row, 3).unwrap();
+    let b = k.node(id).unwrap().bounds;
+    assert_eq!(b.height, 28.);
+    assert!(b.x > 190.);
+    let grid = k.child_by_key(root, 2).unwrap();
+    let cols = &k.node(grid).unwrap().children;
+    assert_eq!(k.props(cols[0]).unwrap().ink, Theme::light().text);
+    assert!(k.node(cols[1]).unwrap().bounds.x > 150.);
+    k.hover(Some(id));
+    committed(&mut k);
+    assert!(k.has_transitions());
+    time.set(50);
+    let d = committed(&mut k).trace.diagnostics;
+    assert_eq!(
+        (
+            d.paint_slots_patched,
+            d.layout_passes,
+            d.regions_reprojected
+        ),
+        (1, 0, 0)
+    );
+    assert!(k.scene().iter_commands().any(
+        |c| matches!(c,core::SceneCommand::FillRect{color,rect,..} if *rect==b && color.r==128)
+    ));
+    k.hover(None);
+    committed(&mut k);
+    time.set(150);
+    committed(&mut k);
+    assert!(!k.has_transitions());
+    assert!(k.scene().iter_commands().any(|c|matches!(c,core::SceneCommand::FillRect{color,rect,..} if *rect==b && *color==Color::BLACK)));
+}
+
+#[test]
+fn bounded_shared_images_keep_live_scenes_valid() {
+    use meneau::widgets::{ImageCache, WidgetExt};
+    let mut cache = ImageCache::new(8);
+    let image = |c| core::ImageData::from_rgba8(1, 1, vec![c, 0, 0, 255]).unwrap();
+    assert!(cache.insert(1, image(12)));
+    assert!(cache.insert(2, image(33)));
+    let handle = cache.get(&1).unwrap();
+    assert!(cache.insert(3, image(75)));
+    assert!(cache.get(&2).is_none());
+    assert_eq!(cache.bytes(), 8);
+    let mut k = window(1);
+    let mut region = Region::<()>::new(RegionId(1), None);
+    region
+        .project(&mut k, None, |ui| {
+            ui.image(&handle, core::ImageFit::Cover)
+                .width(18)
+                .height(18)
+                .rounded(9)
+                .build()
+        })
+        .unwrap();
+    committed(&mut k);
+    cache.remove(&1);
+    assert_eq!(k.scene().images()[0].pixel(0, 0), Some([12, 0, 0, 255]));
+}

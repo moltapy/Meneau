@@ -59,8 +59,12 @@ pub struct Typography {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Decoration {
+    /// Opt-in smooth background interpolation. Zero snaps to the target.
+    pub transition_ms: u16,
     /// Foreground silhouette expressed in the unit square.
     pub path: Option<core::kurbo::BezPath>,
+    /// Shared immutable image drawn above the background.
+    pub image: Option<(core::ImageData, core::ImageFit)>,
     /// Background when idle.
     pub gradient: Option<core::LinearGradient>,
     /// Outer shadow, including damage outside the border box.
