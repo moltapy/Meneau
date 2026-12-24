@@ -7,7 +7,7 @@ In the native version, `view` reads state and describes the controls. A click se
 @slice checklist 36 43
 ## Choose your path
 For your first desktop app, start with [installation](install) and [your first window](first). Then build the [checklist](checklist) to separate rendering, input and state updates.
-Try the [button lab](catalog#s2) to style a control. For a larger tool, jump to [tables and trees](tables), [text editing](editing) or [multiple windows](windows). If you have a 0.3.1 app, read the [migration guide](migration) first.
+Try the [button lab](controls-guide#s2) to style a control. For a larger tool, jump to [tables and trees](tables), [text editing](editing) or [multiple windows](windows). If you have a 0.3.1 app, read the [migration guide](migration) first.
 ## Use this site
 Press `Ctrl K` or `/` to search headings, types and methods. Try `on_value_change`. Switching language keeps the current page and section. Blocks with line ranges are excerpts. Find the complete programs in [Examples](examples).
 > This site covers the 0.4.0 development version. Check [platform status](status) before committing to a target. See the [stable site](stable) for the released version.
@@ -103,8 +103,9 @@ If a component has its own action enum, map it to the parent action at the bound
 Call the builder once for each occurrence. Attaching the same `Node` twice is invalid. Duplicate keys among siblings produce `DuplicateKey` and leave the last successful projection’s action table intact.
 @api widgets-WidgetExt view-ViewBuilder kernel-ProjectionError
 
-# catalog Control finder
+# controls-guide Control finder
 Choose a builder by task. Follow any method to its arguments, return value and trait.
+Browse the [control gallery](catalog) to choose a control by appearance.
 ## Buttons and commands
 Create a primary button in one chain in `view`. State drives both text and icon. Change the height and horizontal padding in the timer and check that the label still fits when paused.
 @slice controls 24 31

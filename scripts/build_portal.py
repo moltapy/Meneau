@@ -59,6 +59,7 @@ def starter(test):
     folder = ROOT / "target/portal-consumer"
     files = {"Cargo.toml": MANIFEST, "README.md": read(SRC / "programs/README.md")}
     files.update({f"src/bin/{name}.rs": read(src) for name, src in PROGRAMS.items()})
+    files["examples/cards.rs"] = CARDS
     if test:
         for name, code in files.items():
             if name == "Cargo.toml":
@@ -67,6 +68,18 @@ def starter(test):
         shutil.copyfile(ROOT / "Cargo.lock", folder / "Cargo.lock")
         cargo(
             "test", "--offline", "--manifest-path", str(folder / "Cargo.toml"), "--bins"
+        )
+        cargo(
+            "run",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            str(folder / "Cargo.toml"),
+            "--example",
+            "cards",
+            "--",
+            str(OUT),
+            *LABELS,
         )
     files["Cargo.lock"] = read(folder / "Cargo.lock")
     with zipfile.ZipFile(OUT / "meneau-lab.zip", "w", zipfile.ZIP_DEFLATED) as archive:
@@ -110,7 +123,7 @@ GROUPS = [
     (
         "构建界面",
         "Build a UI",
-        "composition catalog layout style locale actions forms menus keyboard",
+        "composition controls-guide layout style locale actions forms menus keyboard",
     ),
     ("应用数据", "Manage data", "state effects lists tables editing"),
     ("进阶指南", "Go deeper", "regions workspace windows graphics performance"),
@@ -293,7 +306,7 @@ def load_pages(lang):
         pages[slug] = title, desc, body
     if list(pages) != NAMES:
         raise ValueError(f"{lang}: expected {NAMES}, found {list(pages)}")
-    controls = re.findall(r"(?m)^@controls (.+)$", pages["catalog"][2])
+    controls = re.findall(r"(?m)^@controls (.+)$", pages["controls-guide"][2])
     if sorted(" ".join(controls).split()) != sorted(CONTROL_NOTES["WidgetExt"]):
         raise ValueError("The control finder must cover every builder exactly once")
     return pages
@@ -667,6 +680,137 @@ USAGE = {
 }
 
 
+CARDS = read(SRC / "cards.rs")
+LABELS = CONTROL_NOTES.pop("Labels")
+CATALOG_GROUPS = [
+    ("commands", "按钮与命令", "Actions"),
+    ("forms", "表单与导航", "Forms & navigation"),
+    ("layout", "布局与间距", "Layout"),
+    ("content", "内容与反馈", "Content & feedback"),
+    ("collections", "数据展示", "Data display"),
+    ("overlays", "菜单与浮层", "Menus & overlays"),
+]
+
+
+def card_snippets():
+    # Keep snippets tied to the compiled branches in the preview executable.
+    result = {}
+    for name, raw in re.findall(
+        r'^        "(\w+)" => (.*?)(?=^        (?:"\w+"|_) =>)',
+        CARDS,
+        re.MULTILINE | re.DOTALL,
+    ):
+        snippet = dedent("        " + raw.rstrip().removesuffix(",")).replace(
+            "ui\n    .", "ui.", 1
+        )
+        if not re.search(r"\." + name + r"\(", snippet):
+            raise ValueError("Incorrect card example for " + name)
+        if re.search(r"\bt\.", snippet):
+            snippet = "let t = ui.theme();\n" + snippet
+        result[name] = snippet
+    if (
+        result.keys() != LABELS.keys()
+        or LABELS.keys() != CONTROL_NOTES["WidgetExt"].keys()
+    ):
+        raise ValueError(
+            "Each WidgetExt method needs a bilingual label and native preview"
+        )
+    return result
+
+
+def card_image(name):
+    return "".join(
+        f'<img class="preview-{mode}" src="control-{name}-{mode}.png" width="288" height="154" alt="">'
+        for mode in ("light", "dark")
+    )
+
+
+def control_detail(name, title, group, label, snippet, siblings):
+    key = "control-" + name
+    signature, english = API["ref-widgets-WidgetExt"][4][name]
+    desc = tr(CONTROL_NOTES["WidgetExt"][name], english)
+    add_search(
+        key, title, tr("控件", "Controls"), " ".join([name, *LABELS[name], label, desc])
+    )
+    back = link("catalog#" + group, "← " + label, "more")
+    links = link(
+        "ref-widgets-WidgetExt#method-" + name, "WidgetExt::" + name + " →", "more"
+    )
+    if name == "button":
+        links += link(
+            "controls-guide#s2", tr("按钮实验室", "Button lab") + " →", "more"
+        )
+    helpers = ""
+    if name == "image":
+        helpers = code(
+            CARDS[CARDS.index("fn landscape") : CARDS.index("// Each match")].strip()
+        )
+    if name == "virtual_list":
+        helpers = code(
+            CARDS[CARDS.index("struct Entries") : CARDS.index("fn landscape")].strip()
+        )
+    related = "".join(
+        link("control-" + m, tr(*LABELS[m])) for m in siblings if m != name
+    )
+    note = tr(
+        "在入门工程中运行以下命令，在当前目录生成两张主题预览图。示例以 () 作为动作类型，接入应用时请绑定自己的动作。",
+        "Run this command in the starter to generate both theme previews in the current directory. Replace the unit actions with application actions when integrating the control.",
+    )
+    body = f"""<main id="main" class="doc control-detail">
+<nav>{back}{link("catalog", tr("全部控件", "All controls"), "more")}</nav>
+<h1>{esc(title)}</h1><p class="lede">{esc(desc)}</p>
+<div class="card-art">{card_image(name)}</div>
+<h2>{tr("用法", "Usage")}</h2>{code(snippet, "rust", "ui." + name)}{helpers}
+<nav>{links}</nav>
+<h2>{tr("方法签名", "Signature")}</h2>{code(signature)}
+<h2>{tr("生成预览图", "Render the preview")}</h2>
+<p>{note}</p>{code("cargo run --example cards -- . " + name, "shell")}
+<p>{inline(tr("[下载入门工程](starter) · [配置依赖](install)", "[Download starter](starter) · [Configure dependencies](install)"))}</p>
+<h2>{tr("同类控件", "Related controls")}</h2>
+<div class="chips">{related}</div></main>"""
+    shell(key, title, desc, body, "catalog")
+
+
+def control_gallery():
+    title = tr("控件图鉴", "Control gallery")
+    desc = tr(
+        "浏览原生控件，点击卡片查看用法和 Rust 代码。",
+        "Browse native controls. Choose a card for usage and Rust code.",
+    )
+    add_search("catalog", title, tr("控件", "Controls"), desc)
+    snippets = card_snippets()
+    groups = re.findall(r"(?m)^@controls (.+)$", PAGES["controls-guide"][2])
+    filters = [
+        f'<button data-group="all" aria-pressed="true">{tr("全部", "All")} <span>{len(snippets)}</span></button>'
+    ]
+    sections = []
+    for (group, zh, en), methods in zip(CATALOG_GROUPS, groups, strict=True):
+        label = tr(zh, en)
+        filters.append(
+            f'<button data-group="{group}" aria-pressed="false">{label}</button>'
+        )
+        cards = []
+        for name in methods.split():
+            caption = tr(*LABELS[name])
+            control_detail(name, caption, group, label, snippets[name], methods.split())
+            terms = esc(" ".join([*LABELS[name], name, zh, en]))
+            cards.append(f"""<a class="control-card" data-terms="{terms}" href="{url("control-" + name)}">
+<div class="card-art">{card_image(name)}</div>
+<div class="card-info"><h3>{caption}</h3><code>ui.{name}</code><span aria-hidden="true">↗</span></div></a>""")
+        sections.append(f"""<section id="{group}" class="control-group"><h2>{label}<small>{len(cards)}</small></h2>
+<div class="control-grid">{"".join(cards)}</div></section>""")
+    placeholder = tr("搜索控件名称或方法", "Find a control or method")
+    body = f"""<main class="control-gallery" id="main">
+<div class="gallery-intro"><div><h1>{title}</h1><p>{desc}</p></div>
+<label class="control-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input type="search" id="control-query" autocomplete="off" aria-label="{placeholder}" placeholder="{placeholder}"></label></div>
+<nav class="control-filters" aria-label="{tr("按类别筛选", "Filter by category")}">{"".join(filters)}</nav>
+<div class="control-empty" hidden role="status">{tr("没有找到匹配的控件。", "No matching controls.")}<button>{tr("清除筛选", "Clear filters")}</button></div>
+{"".join(sections)}
+<footer>{link("controls-guide", tr("控件速查表", "Control reference"), "more")}{link("controls-guide#s2", tr("按钮实验室", "Button lab"), "more")}{link("api-widgets", "meneau::widgets →", "more")}</footer></main>"""
+    shell("catalog", title, desc, body, "catalog")
+
+
 def api_pages():
     title = tr("API 参考", "API reference")
     desc = tr(
@@ -688,7 +832,7 @@ def api_pages():
         heading("common", tr("常用入口", "Common entry points"))
         + f'<div class="chips">{freq}</div>'
     )
-    intro += link("catalog", PAGES["catalog"][0] + " →", "more")
+    intro += link("catalog", tr("控件图鉴", "Control gallery") + " →", "more")
     intro += heading("modules", tr("全部模块", "Modules")) + '<div class="cards two">'
     backlinks = {}
     for slug, (page_title, _, raw) in PAGES.items():
@@ -720,8 +864,8 @@ def api_pages():
                 guides = backlinks.get(k, {related: PAGES[related][0]}).copy()
                 if k in ("ref-widgets-WidgetExt", "ref-widgets-Button"):
                     guides = {
-                        "catalog": PAGES["catalog"][0],
-                        "catalog#s2": tr("按钮实验室", "Button lab"),
+                        "catalog": tr("控件图鉴", "Control gallery"),
+                        "controls-guide#s2": tr("按钮实验室", "Button lab"),
                         **guides,
                     }
                 detail = (
@@ -761,7 +905,16 @@ def api_pages():
                             path + " " + doc,
                         )
                         toc.append((aid, name))
-                        detail += f'<section class="method"><h3 id="{aid}"><a href="#{aid}">{esc(name)}</a></h3><p>{esc(doc)}</p>{code(sig)}</section>'
+                        preview = (
+                            link(
+                                "control-" + name,
+                                tr("查看控件示例 →", "View control →"),
+                                "more",
+                            )
+                            if path == "widgets::WidgetExt"
+                            else ""
+                        )
+                        detail += f'<section class="method"><h3 id="{aid}"><a href="#{aid}">{esc(name)}</a></h3><p>{esc(doc)}</p>{code(sig)}{preview}</section>'
                 article(k, label, about or title2, detail, toc, "api")
             body += "</div>"
         article(group, "meneau::" + module, title2, body, sections, "api")
@@ -792,7 +945,7 @@ def example_pages():
         + " ↓</a>"
     )
     top = (
-        link("catalog#s2", tr("按钮实验室 →", "Button lab →"), "btn secondary")
+        link("controls-guide#s2", tr("按钮实验室 →", "Button lab →"), "btn secondary")
         + " "
         + starter_link
         + link("install", tr("配置本地依赖 →", "Set up the path dependency →"), "more")
@@ -1096,6 +1249,7 @@ def main():
                 raise ValueError("Locale examples or headings differ in " + slug)
             chapter(slug, page)
         home()
+        control_gallery()
         example_pages()
         api_pages()
         write(
@@ -1108,12 +1262,21 @@ def main():
                 "home",
                 "api",
                 "examples",
+                "catalog",
+                *("control-" + m for m in LABELS),
                 *NAMES,
                 *API,
                 *("api-" + m for m in MODULES),
                 *("example-" + m for m in DEMOS),
             ]
         )
+    previews = [f"control-{m}-{mode}.png" for m in LABELS for mode in ("light", "dark")]
+    images = [(OUT / file).read_bytes() for file in previews]
+    if len(set(images)) != len(images) or any(
+        data[16:24] != bytes.fromhex("000001200000009a") for data in images
+    ):
+        raise ValueError("Missing, duplicate or incorrectly sized widget previews")
+    names.update(previews)
     paths = sorted(
         OUT / n
         for n in names

@@ -205,3 +205,55 @@
   };
   render();
 })();
+
+(() => {
+  const query = document.getElementById("control-query");
+  if (!query) return;
+  const buttons = [...document.querySelectorAll("[data-group]")];
+  const sections = [...document.querySelectorAll(".control-group")];
+  const empty = document.querySelector(".control-empty");
+  const normalize = value => value.toLowerCase().replace(/^ui\./,"").replace(/[\s_-]/g,"");
+  let category = "all";
+  function update() {
+    const term = normalize(query.value.trim());
+    let total = 0;
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed",button.dataset.group === category);
+    }
+    for (const section of sections) {
+      const visible = category === "all" || category === section.id;
+      let count = 0;
+      for (const card of section.querySelectorAll(".control-card")) {
+        card.hidden = !visible || !normalize(card.dataset.terms).includes(term);
+        if (!card.hidden) count++;
+      }
+      section.hidden = count === 0;
+      section.querySelector("small").textContent = count;
+      total += count;
+    }
+    empty.hidden = total > 0;
+  }
+  for (const b of buttons) b.onclick = () => {
+    category = b.dataset.group;
+    update();
+  };
+  query.oninput = update;
+  query.onkeydown = event => {
+    if (event.key === "Enter") {
+      document.querySelector(".control-card:not([hidden])")?.click();
+    }
+  };
+  empty.querySelector("button").onclick = () => {
+    query.value = "";
+    category = "all";
+    update();
+    query.focus();
+  };
+  // Keep deep links from the previous guide-based control finder working.
+  if (/^#s[1-7]$/.test(location.hash)) {
+    const guide = document.querySelector(".control-gallery footer a");
+    location.replace(guide.href+location.hash);
+    return;
+  }
+  update();
+})();

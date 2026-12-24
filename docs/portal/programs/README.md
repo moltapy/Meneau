@@ -22,3 +22,5 @@ cargo run --locked --bin hello
 | snapshot | 键盘与焦点 | Keyboard and focus |
 
 前四个程序打开原生窗口，后五个程序在终端运行。The first four applications open windows. The last five run in a terminal.
+
+在工程根目录运行 `cargo run --example cards -- . button slider` 生成按钮与滑杆的明暗主题预览图。Run the same command to render light and dark previews of both controls in the current directory.

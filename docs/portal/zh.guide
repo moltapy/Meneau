@@ -7,7 +7,7 @@
 @slice checklist 36 43
 ## 选择一条学习路径
 第一次做桌面应用，从[安装](install)和[第一个窗口](first)开始。学完[任务清单](checklist)后，你就能把显示、输入和数据修改分开。
-想先做一个漂亮的按钮，可以打开[按钮实验室](catalog#s2)。正在做工具类应用，直接查看[表格与树](tables)、[代码编辑](editing)和[多窗口](windows)。已有 0.3.1 项目，请先读[迁移指南](migration)。
+想先做一个漂亮的按钮，可以打开[按钮实验室](controls-guide#s2)。正在做工具类应用，直接查看[表格与树](tables)、[代码编辑](editing)和[多窗口](windows)。已有 0.3.1 项目，请先读[迁移指南](migration)。
 ## 使用这份文档
 按 `Ctrl K` 或 `/` 搜索标题、类型和方法。输入 `on_value_change` 可直达方法签名。右上角切换语言会保留当前位置。代码块顶部带行号的是摘录，完整程序在[示例库](examples)。
 > 本站对应 0.4.0 开发版。正式项目请核对[平台状态](status)。已发布版本的文档在[稳定版官网](stable)。
@@ -103,8 +103,9 @@ cargo test --bin checklist identity_survives_reordering
 复用一个构建函数时，每次都重新调用它。不要把同一个 `Node` 同时挂到两个父节点。相邻项目的键重复会产生 `DuplicateKey`，上一次成功投影的动作表仍然有效。
 @api widgets-WidgetExt view-ViewBuilder kernel-ProjectionError
 
-# catalog 控件速查
-从界面任务出发，选择合适的构建方法。每个方法都链接到参数、返回值和所属接口。
+# controls-guide 控件速查
+按任务查阅构建方法、参数与返回值。
+打开[控件图鉴](catalog)，按外观选择控件。
 ## 按钮与命令
 在 `view` 中用一条调用链创建主按钮。状态同时决定文字和图标。将下方片段放回计时器，修改高度和水平内边距，检查暂停时是否仍能容纳文字。
 @slice controls 24 31

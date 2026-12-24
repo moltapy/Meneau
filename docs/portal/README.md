@@ -1,6 +1,6 @@
 # Meneau 0.4 开发文档站 · Developer portal
 
-0.4 开发版文档与 `site/` 中的稳定站点独立构建。本地预览包含首页、循序渐进的指南、按钮实验室、示例、控件速查、API 参考和迁移检查表。英文入口为 `en-index.html`。公开版本继续由 [版本清单](../../scripts/public_release.json) 管理。
+0.4 开发版文档与 `site/` 中的稳定站点独立构建。本地预览包含首页、循序渐进的指南、按钮实验室、示例、控件图鉴、控件速查、API 参考和迁移检查表。英文入口为 `en-index.html`。公开版本继续由 [版本清单](../../scripts/public_release.json) 管理。
 
 ## 本地构建
 
@@ -14,7 +14,7 @@ python scripts/build_portal.py
 - 打开 `target/portal-0.4/index.html`。复制整个目录或解压 `target/portal-0.4.zip`，无需启动服务器。
 - 入门包 `meneau-lab.zip` 依赖本地开发分支。参见[入门工程说明](programs/README.md)。
 - 仅改文字时可用 `python scripts/build_portal.py --reuse` 复用上次生成的 Rustdoc、锁文件与原生截图。修改示例、依赖或公开接口后请执行完整构建。
-- 网页演示使用 JavaScript 模拟交互。原生截图来自工作区示例的 `--preview` 路径。API 以当前构建平台为准。控件入口和按钮方法有中文注释，其余签名与摘要保留 Rustdoc 原文。
+- 网页演示使用 JavaScript 模拟交互。工作区示例的原生截图来自 `--preview` 路径。图鉴的明暗主题预览由 [cards.rs](cards.rs) 生成，图片控件使用桌面 CPU 渲染，其余使用无头快照。API 以当前构建平台为准。控件入口和按钮方法有中文注释，其余签名与摘要保留 Rustdoc 原文。
 
 ## 维护内容
 
@@ -26,7 +26,7 @@ python scripts/build_portal.py
 | `@slice controls 24 31` | 从实际示例取行，首尾都包含 |
 | `@example gallery` | 链接源码和运行命令 |
 | `@api widgets-Button` | 关联接口和指南，支持反向导航 |
-| `@controls button link` | 生成带签名链接的控件表格 |
+| `@controls button link` | 定义图鉴分组顺序并生成控件速查表 |
 | `@image dock Workbench` | 使用渲染输出 |
 | `@demo checklist` | 插入网页模拟 |
 | `@playground` | 生成可复制完整计数器程序的按钮实验室 |
@@ -38,6 +38,8 @@ python scripts/build_portal.py
 ## Build and verify
 
 Run the two build commands above from the workspace root with Python 3.11+ and Rust 1.92+. Open `target/portal-0.4/en-index.html` directly, or unpack the portable ZIP. The starter requires this checkout. No server or external assets are needed to read the portal, search it or try the browser simulations.
+
+Open `en-catalog.html` for the standalone visual gallery. Each control needs labels in `controls.toml`, one group in each guide and an example branch in `cards.rs`. The same Rust source produces the per-control snippets and both preview images.
 
 The full build tests the standalone starter, reads all-feature Rustdoc for the host platform, renders native examples and validates both locales. Keep chapter IDs, headings and example directives aligned. Use `--reuse` only after a full build, for prose and frontend edits. The preview is isolated from published documentation and carries no release approval.
 
