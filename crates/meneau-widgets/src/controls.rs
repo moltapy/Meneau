@@ -122,6 +122,91 @@ impl Icon {
 
 /// Common controls implemented as ordinary retained primitives.
 pub trait WidgetExt<'v, A: 'v> {
+    /// Project a borrowed slice without retaining its data or creating offscreen rows.
+    fn list<T>(
+        &self,
+        items: &[T],
+        visible: std::ops::Range<usize>,
+        mut item: impl FnMut(usize, &T) -> Node,
+    ) -> Stack<'_, 'v, A> {
+        self.column(
+            visible
+                .take_while(|i| *i < items.len())
+                .map(|i| item(i, &items[i])),
+        )
+        .role(Role::List)
+    }
+    /// Flat, already expanded rows. The application owns order, expansion and selection.
+    fn tree_view(
+        &self,
+        visible: std::ops::Range<usize>,
+        row: impl FnMut(usize) -> Node,
+    ) -> Stack<'_, 'v, A> {
+        self.column(visible.map(row)).role(Role::Tree)
+    }
+    /// Indented tree row. Use None for a leaf.
+    fn tree_item(
+        &self,
+        label: &str,
+        depth: u16,
+        open: Option<bool>,
+        selected: bool,
+    ) -> Stack<'_, 'v, A> {
+        let t = self.panel().ui.theme();
+        let fg = if selected { t.on_selected } else { t.text };
+        let icon = match open {
+            Some(expanded) => self.icon(
+                if expanded {
+                    Icon::ChevronDown
+                } else {
+                    Icon::ChevronRight
+                },
+                14,
+                fg,
+            ),
+            None => self.panel().width(14).decorative(),
+        };
+        let mut row = self
+            .row([
+                icon.build(),
+                self.text(label).color(fg).ellipsis().decorative().build(),
+            ])
+            .role(Role::TreeItem)
+            .name(label)
+            .height(t.metrics.height)
+            .align_center()
+            .gap(6)
+            .padding_x(6)
+            .selected(selected)
+            .ink(t.focus)
+            .hover_bg(t.hover);
+        row.d.style.padding.left = Space::length(6. + depth as f32 * 16.);
+        row.d.props.expanded = open;
+        if selected {
+            row = row.background(t.selected);
+        }
+        row
+    }
+    /// Read and project only the requested data rows. Keys follow stable application identity.
+    fn data_grid(
+        &self,
+        columns: u16,
+        visible: std::ops::Range<usize>,
+        mut key: impl FnMut(usize) -> u64,
+        mut cell: impl FnMut(usize, u16) -> Node,
+    ) -> Stack<'_, 'v, A> {
+        let columns = columns.max(1);
+        self.column(visible.map(|r| {
+            self.grid(
+                columns,
+                (0..columns).map(|c| self.row([cell(r, c)]).role(Role::Cell).build()),
+            )
+            .role(Role::Row)
+            .key(key(r))
+            .build()
+        }))
+        .role(Role::Grid)
+    }
     /// Controlled square check mark.
     fn checkbox(&self, label: &str, checked: bool) -> Stack<'_, 'v, A> {
         self.choice(label, Role::CheckBox, checked)

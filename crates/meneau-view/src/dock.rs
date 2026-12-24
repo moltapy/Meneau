@@ -89,6 +89,49 @@ impl PaneGraph {
         }
         Ok(())
     }
+    /// Visit visible tab groups in screen order, rounding the last edge to its parent.
+    /// Coordinates are transient and never serialized into the graph.
+    pub fn layout(
+        &self,
+        bounds: meneau_kernel::Rect,
+        mut visit: impl FnMut(PaneId, meneau_kernel::Rect, &[TabId], TabId),
+    ) -> Result<(), InvalidDock> {
+        use meneau_kernel::Rect;
+        self.validate()?;
+        let mut stack: Vec<_> = self.root.map(|p| (p, bounds)).into_iter().collect();
+        while let Some((id, b)) = stack.pop() {
+            match &self.panes[&id] {
+                PaneNode::Tabs(tabs, active) => visit(id, b, tabs, *active),
+                PaneNode::Split(axis, children, ratios) => {
+                    let mut end = 1f32;
+                    for (i, &child) in children.iter().enumerate().rev() {
+                        let start = if i == 0 {
+                            0.
+                        } else {
+                            (end - ratios[i]).max(0.)
+                        };
+                        let r = match axis {
+                            Axis::Horizontal => Rect::new(
+                                b.x + start * b.width,
+                                b.y,
+                                (end - start) * b.width,
+                                b.height,
+                            ),
+                            Axis::Vertical => Rect::new(
+                                b.x,
+                                b.y + start * b.height,
+                                b.width,
+                                (end - start) * b.height,
+                            ),
+                        };
+                        stack.push((child, r));
+                        end = start;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
     fn replace(&mut self, old: PaneId, new: PaneId) {
         if self.root == Some(old) {
             self.root = Some(new);

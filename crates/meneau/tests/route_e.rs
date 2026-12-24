@@ -622,3 +622,81 @@ fn controlled_forms_keyboard_modal_and_accesskit_agree() {
     project(&mut k, false);
     assert_eq!(k.focus(), Some(opener));
 }
+
+#[test]
+fn workspace_only_requests_visible_rows_and_active_documents() {
+    use meneau::core::identity::PaneId;
+    use meneau::{
+        editor::{DocumentId, TextBuffer},
+        view::{Axis, DockOp, PaneGraph, TabId},
+        widgets::{CodeEditor, WidgetExt, dock},
+    };
+    let mut graph = PaneGraph::single(PaneId(1), TabId(1));
+    graph
+        .apply(DockOp::SplitPane(
+            PaneId(1),
+            Axis::Horizontal,
+            PaneId(2),
+            PaneId(3),
+            TabId(2),
+        ))
+        .unwrap();
+    let mut k = window(1);
+    let doc = TextBuffer::new(DocumentId(1), "abc\r\n猫🐈\r\nx".into());
+    let mut projected = vec![];
+    let mut cells = vec![];
+    let mut region = Region::<DockOp>::new(RegionId(1), None);
+    let vp = k.viewport();
+    region
+        .project(&mut k, None, |ui| {
+            dock(
+                ui,
+                &graph,
+                vp,
+                |tab| format!("Tab {}", tab.0),
+                |op| op,
+                |_, tab| {
+                    if tab == TabId(1) {
+                        let tree = ui
+                            .tree_view(99..101, |i| {
+                                ui.tree_item("Folder", 1, Some(i == 99), false)
+                                    .key(i as u64)
+                                    .on_click(DockOp::ActivateTab(PaneId(1), tab))
+                            })
+                            .build();
+                        let grid = ui
+                            .data_grid(
+                                2,
+                                90000..90003,
+                                |i| i as u64,
+                                |i, c| {
+                                    cells.push((i, c));
+                                    ui.text("cell").build()
+                                },
+                            )
+                            .build();
+                        ui.column([tree, grid]).build()
+                    } else {
+                        CodeEditor::new(&doc, 1..4)
+                            .metrics(20., 5)
+                            .build(ui, |i, start, line| {
+                                projected.push((i, start.0, line.to_owned()));
+                                ui.text(line).build()
+                            })
+                    }
+                },
+            )
+            .unwrap()
+        })
+        .unwrap();
+    committed(&mut k);
+    assert_eq!(cells.len(), 6);
+    assert_eq!(cells[0], (90000, 0));
+    assert_eq!(
+        projected,
+        [(1, 5, "猫".to_owned()), (2, 14, "x".to_owned())]
+    );
+    assert!(k.node_count() < 50);
+    let root = k.node(k.root().unwrap()).unwrap();
+    assert_eq!(k.node(root.children[1]).unwrap().bounds.x, 180.);
+}

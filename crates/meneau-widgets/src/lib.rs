@@ -5,6 +5,8 @@ mod cache;
 pub use cache::ImageCache;
 mod controls;
 mod field;
+mod workspace;
+pub use workspace::*;
 mod heights;
 pub use controls::*;
 pub use field::*;
