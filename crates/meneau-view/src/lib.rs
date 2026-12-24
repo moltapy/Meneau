@@ -126,6 +126,35 @@ pub struct Region<A> {
     invalid: bool,
 }
 impl<A> Region<A> {
+    /// Mount independently versioned clipped panels under a shared window root.
+    /// Each panel's key is its zero-based position. Rebuild after geometry changes.
+    pub fn panels(
+        k: &mut Kernel,
+        bounds: impl IntoIterator<Item = kernel::Rect>,
+    ) -> Result<Vec<Self>, ProjectionError> {
+        let mut arena = DescriptionArena::default();
+        let panels = bounds
+            .into_iter()
+            .enumerate()
+            .map(|(i, rect)| {
+                let mut d = NodeDesc::new(WidgetKind::Scroll).at(rect);
+                d.key = Some(i as u64);
+                arena.push(d, [])
+            })
+            .collect::<Vec<_>>();
+        let root = arena.push(
+            NodeDesc::new(WidgetKind::Container).at(k.viewport()),
+            panels,
+        );
+        let root = k.project(&arena, root, true)?;
+        Ok(k.node(root)
+            .ok_or(ProjectionError::Unmounted)?
+            .children
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| Self::new(RegionId(i as u64 + 1), Some(id)))
+            .collect())
+    }
     /// Initialize a new root or bind an existing placeholder.
     pub fn new(key: RegionId, root: Option<NodeId>) -> Self {
         Self {
