@@ -1,0 +1,102 @@
+{
+  "runs": [
+    {
+      "started_utc": "2026-12-24T16:47:05.459882+00:00",
+      "revision": "2b0c0255c18ab46944f03116a294cd0235563a76",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 16559,
+            "p95_us": 17192,
+            "p99_us": 30475,
+            "max_us": 41680,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 16526,
+            "p95_us": 17303,
+            "p99_us": 30889,
+            "max_us": 41677,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T16:48:48.461978+00:00",
+      "revision": "17f254ed44fe3825dd70448dff3e424b1e840a9b",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 16622,
+            "p95_us": 17069,
+            "p99_us": 32316,
+            "max_us": 49507,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 16647,
+            "p95_us": 17001,
+            "p99_us": 32341,
+            "max_us": 49285,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 60000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    }
+  ]
+}

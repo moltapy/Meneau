@@ -112,3 +112,25 @@ attribute the tail of the cadence distribution. Reconnecting an independent
 tree inspector succeeded on both an idle Workbench and an animating GPU
 Studio after startup. Run the [inspector checks](../../implementation/0.4.0-authoring.en.md)
 on an interactive desktop.
+
+## Popup and tab interaction checks
+
+[Two development runs](phase-4-interactions.json) passed checks 1–11.
+Each window supplied 240 intervals, with zero steady-state view calls.
+Both displays reported 60 Hz. The strict result remains NO-GO.
+
+| Code revision | Window 1 P50 / P99 (ms) | Window 2 P50 / P99 (ms) |
+| --- | ---: | ---: |
+| `2b0c025` | 16.559 / 30.475 | 16.526 / 30.889 |
+| `17f254e` | 16.622 / 32.316 | 16.647 / 32.341 |
+
+The last code change only affected Workbench keyboard dispatch. GPU Studio
+showed long presentation intervals on both runs. These samples do not isolate
+the cause or qualify the requested 120 Hz machine.
+
+Run `cargo test --locked -p meneau --all-features --example gallery --example workbench`
+for the separate interaction checks. Five Gallery tests include secondary
+pointer input at 2× scale, dismissal, focus restoration and AccessKit routing.
+Ten Workbench tests include moving tabs between panels, restoring a collapsed
+split, native detach decisions and overlay isolation. The fixed-font preview
+uses the same overlay callback as the interactive window.
