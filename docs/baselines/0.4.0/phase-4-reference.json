@@ -1,0 +1,162 @@
+{
+  "platform": "Windows 11 x64 build 26200",
+  "cpu": "AMD Ryzen 7 9800X3D",
+  "driver": "32.0.16.1088",
+  "displays": [
+    "2560x1440 200 Hz primary",
+    "2560x1440 144 Hz left"
+  ],
+  "budget_us": 8330,
+  "runs": [
+    {
+      "started_utc": "2026-12-24T17:25:05.925988+00:00",
+      "revision": "4e4d25c22eef2867f09efabc989efac2e5af8e7f",
+      "status": "PASS",
+      "phase4_entry": "PASS",
+      "requested_positions": "120,100;1280,140",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": true
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 743,
+            "p95_us": 3237,
+            "p99_us": 3651,
+            "max_us": 4277,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 756,
+            "p95_us": 3041,
+            "p99_us": 3603,
+            "max_us": 4401,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          }
+        },
+        "reference_matched": true,
+        "qualified_display_run": true,
+        "within_budget": true,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T17:25:33.327018+00:00",
+      "revision": "4e4d25c22eef2867f09efabc989efac2e5af8e7f",
+      "status": "PASS",
+      "phase4_entry": "PASS",
+      "requested_positions": "120,100;-1720,140",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": true
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 744,
+            "p95_us": 3066,
+            "p99_us": 3866,
+            "max_us": 4084,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 752,
+            "p95_us": 3030,
+            "p99_us": 3680,
+            "max_us": 4033,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 144000
+          }
+        },
+        "reference_matched": true,
+        "qualified_display_run": true,
+        "within_budget": true,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T17:26:00.751200+00:00",
+      "revision": "4e4d25c22eef2867f09efabc989efac2e5af8e7f",
+      "status": "PASS",
+      "phase4_entry": "PASS",
+      "requested_positions": "-2400,100;-1240,140",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": true
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 795,
+            "p95_us": 3256,
+            "p99_us": 3694,
+            "max_us": 4230,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 144000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 796,
+            "p95_us": 3275,
+            "p99_us": 3793,
+            "max_us": 4384,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 144000
+          }
+        },
+        "reference_matched": true,
+        "qualified_display_run": true,
+        "within_budget": true,
+        "zero_projection": true
+      }
+    }
+  ]
+}

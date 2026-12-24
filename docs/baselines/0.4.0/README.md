@@ -25,7 +25,7 @@ Release authority stays with the separate verification register.
 
 The [prototype report](phase-3.md) records the twelve development probes,
 the two-window cadence result and a comparison against the initial shells.
-The strict cadence check remains open. The [development exception](../../rfc/0.4.0/README.md) permits work on Phase 4 when checks 1–11 pass with complete cadence samples.
+The subsequent [reference measurements](#designated-dual-window-reference) passed all twelve checks on `4e4d25c`. The [development exception](../../rfc/0.4.0/README.md) was used for earlier work.
 
 ## Phase 4 development measurements
 
@@ -139,7 +139,7 @@ uses the same overlay callback as the interactive window.
 
 [Two runs on `b4bac5c`](phase-4-editor.json) passed checks 1–11 with 240
 intervals per window and zero steady-state view calls. Both windows reported
-60 Hz on both runs. Check 12 remains open and the release result is NO-GO.
+60 Hz on both runs. Check 12 was open for these historical runs.
 
 | Run | Window 1 P50 / P99 (ms) | Window 2 P50 / P99 (ms) |
 | --- | ---: | ---: |
@@ -157,3 +157,47 @@ focused checks. They cover directional block selections, save points, budget
 rejection, repeated front edits, wrapping in both directions, composition,
 pointer mapping and revision-checked syntax spans. A 1 MiB single-line test
 limits lexer input to the last 64-byte window when viewing the tail.
+
+## Designated dual-window reference
+
+[Three strict runs](phase-4-reference.json) passed checks 1–12 on `4e4d25c`.
+The machine was designated before these runs. The renderer was an RTX 5080
+using DX12 on Windows 11 with a Ryzen 7 9800X3D. The two 2560 × 1440 displays
+reported 200 Hz and 144 Hz. Both exceed the 120 Hz qualification threshold.
+Each window provided 240 intervals after a 30-frame warm-up. Each plugin
+prepared once, with zero steady-state view calls. The budget stayed at 8.33 ms.
+
+| Window placement | Refresh rates (Hz) | Window 1 P99 (ms) | Window 2 P99 (ms) |
+| --- | --- | ---: | ---: |
+| Both on primary | 200 / 200 | 3.651 | 3.603 |
+| One per display | 200 / 144 | 3.866 | 3.680 |
+| Both on secondary | 144 / 144 | 3.694 | 3.793 |
+
+[Development runs before designation](phase-4-display-preflight.json) include
+a split run at 25.345 and 24.935 ms P99. The maxima exceeded 53 ms in both
+windows. The measurements cannot isolate the cause. To check repeatability,
+[five additional cycles](phase-4-stability.json) alternated the three placements
+in table order using the same release GPU Studio binary. 15 of 15 additional
+pairs met the budget. The largest individual P99 across those runs was
+7.733 ms. The last split pair included individual intervals of 8.542 and
+8.455 ms, above the P99 target. The budget applies to the percentile.
+Those repeats cover cadence only. All samples measure host
+acknowledgements after presentation, without measuring physical scanout.
+
+The optional `--positions` argument sets two outer window positions in
+desktop pixels. The host rechecks the monitor on moves, resizes and scale
+changes. When the reported rate changes, GPU Studio restarts warm-up for
+both windows. Verify the observed rates in the JSON because a window manager
+may ignore a position request. To reproduce on this designated machine, run
+the following commands individually with no other benchmarks running.
+
+```powershell
+$gpu = 'NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu'
+python scripts/route_e_acceptance.py --reference-adapter $gpu '--positions=120,100;1280,140' --output target/primary.json
+python scripts/route_e_acceptance.py --reference-adapter $gpu '--positions=120,100;-1720,140' --output target/split.json
+python scripts/route_e_acceptance.py --reference-adapter $gpu '--positions=-2400,100;-1240,140' --output target/secondary.json
+```
+
+The [platform matrix](../../verification/0.4.0-matrix.md) and
+[release signoff](../../verification/0.4.0-gate-signoff.md) are independent.
+Release remains NO-GO.

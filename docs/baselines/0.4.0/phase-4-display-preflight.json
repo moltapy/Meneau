@@ -1,0 +1,203 @@
+{
+  "runs": [
+    {
+      "started_utc": "2026-12-24T17:19:18.116598+00:00",
+      "revision": "b4bac5c06e6bbf7ab6be03d052508eec29480046",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 752,
+            "p95_us": 3362,
+            "p99_us": 3793,
+            "max_us": 4072,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 766,
+            "p95_us": 3162,
+            "p99_us": 3844,
+            "max_us": 4048,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": true,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T17:22:16.933615+00:00",
+      "revision": "4e4d25c22eef2867f09efabc989efac2e5af8e7f",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "requested_positions": "120,100;1280,140",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 767,
+            "p95_us": 3292,
+            "p99_us": 3581,
+            "max_us": 3861,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 761,
+            "p95_us": 3271,
+            "p99_us": 3634,
+            "max_us": 3850,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": true,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T17:22:50.131838+00:00",
+      "revision": "4e4d25c22eef2867f09efabc989efac2e5af8e7f",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "requested_positions": "120,100;-1720,140",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 871,
+            "p95_us": 6242,
+            "p99_us": 25345,
+            "max_us": 53272,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 200000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 880,
+            "p95_us": 7230,
+            "p99_us": 24935,
+            "max_us": 53124,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 144000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": false,
+        "zero_projection": true
+      }
+    },
+    {
+      "started_utc": "2026-12-24T17:23:18.520360+00:00",
+      "revision": "4e4d25c22eef2867f09efabc989efac2e5af8e7f",
+      "status": "NO-GO",
+      "phase4_entry": "CONDITIONAL",
+      "requested_positions": "-2400,100;-1240,140",
+      "checks": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": true,
+        "7": true,
+        "8": true,
+        "9": true,
+        "10": true,
+        "11": true,
+        "12": false
+      },
+      "cadence": {
+        "adapter": "NVIDIA GeForce RTX 5080 Dx12 DiscreteGpu",
+        "windows": {
+          "1": {
+            "samples": 240,
+            "p50_us": 861,
+            "p95_us": 3082,
+            "p99_us": 3906,
+            "max_us": 5066,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 144000
+          },
+          "2": {
+            "samples": 240,
+            "p50_us": 864,
+            "p95_us": 2957,
+            "p99_us": 3887,
+            "max_us": 4516,
+            "steady_view_calls": 0,
+            "prepares": 1,
+            "refresh_millihertz": 144000
+          }
+        },
+        "reference_matched": false,
+        "qualified_display_run": false,
+        "within_budget": true,
+        "zero_projection": true
+      }
+    }
+  ]
+}

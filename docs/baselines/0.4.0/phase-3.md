@@ -1,6 +1,9 @@
 # Phase 3 development measurements
 
-**NO-GO.** The local run of revision `492892a` on 2026-12-24 passed the first
+For the later 12/12 result, see the [designated reference measurements](README.md#designated-dual-window-reference).
+The original development measurements below are preserved for comparison.
+
+**Historical NO-GO.** The local run of revision `492892a` on 2026-12-24 passed the first
 eleven automated probes. Both windows missed the 8.33 ms P99 budget and ran on
 60 Hz displays. The 120 Hz reference run remains open. The [development exception](../../rfc/0.4.0/README.md) allows Phase 4 work
 while item 12 remains outstanding. All twelve checks and separate release
