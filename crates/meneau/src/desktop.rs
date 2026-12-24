@@ -141,9 +141,24 @@ impl Surface {
                 .map_err(|e| format!("{e:?}"))?;
             self.project = false;
         }
+        if self.kernel.take_ime_reset() {
+            self.window.set_ime_allowed(false);
+            self.window.set_ime_allowed(true);
+        }
         let Some(frame) = self.kernel.prepare_frame() else {
             return Ok(false);
         };
+        if let Some(c) = self
+            .kernel
+            .focus()
+            .and_then(|id| self.kernel.caret_rect(id))
+        {
+            use crate::window::winit::dpi::{LogicalPosition, LogicalSize};
+            self.window.set_ime_cursor_area(
+                LogicalPosition::new(c.x, c.y),
+                LogicalSize::new(c.width, c.height),
+            );
+        }
         self.adapter.update_if_active(|| frame.accessibility);
         let result = (|| {
             let image = if let Some(custom) = app.render(&self.kernel, (w, h), scale) {

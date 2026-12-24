@@ -9,6 +9,7 @@ pub(crate) struct Interaction {
     pub focus: Option<NodeId>,
     pub capture: Option<NodeId>,
     pub ime: Option<MountId>,
+    reset_ime: bool,
 }
 
 /// A validated delivery to the owning component.
@@ -205,6 +206,16 @@ impl Kernel {
             false
         }
     }
+    /// Cancel a live composition and ask the host to clear native preedit.
+    pub fn cancel_ime(&mut self, m: MountId) {
+        if self.finish_ime(m) {
+            self.interaction.reset_ime = true;
+        }
+    }
+    /// Consume a pending native reset after application synchronization.
+    pub fn take_ime_reset(&mut self) -> bool {
+        std::mem::take(&mut self.interaction.reset_ime)
+    }
     /// Coalesce repeated viewport requests into one paint slot.
     pub fn mark_viewport_dirty(&mut self, id: NodeId) -> bool {
         let Some(n) = self.node(id) else { return false };
@@ -222,6 +233,7 @@ impl Kernel {
         let p = self.props(id).expect("live properties");
         let mut out = accesskit::Node::new(match n.kind {
             WidgetKind::Button => Role::Button,
+            WidgetKind::Text if p.run.is_some() => Role::TextRun,
             WidgetKind::Text => Role::Label,
             WidgetKind::Editor => Role::MultilineTextInput,
             WidgetKind::Scroll => Role::ScrollView,
@@ -241,7 +253,15 @@ impl Kernel {
                 .map(|c| accesskit::NodeId::from(c.semantic.0.get()))
                 .collect::<Vec<_>>(),
         );
-        if !p.text.is_empty() {
+        if let Some(s) = n.selection {
+            out.set_text_selection(s)
+        }
+        if let Some(m) = &p.run {
+            out.set_value(p.text.to_string());
+            out.set_character_lengths(m.lengths.clone());
+            out.set_character_positions(m.positions.clone());
+            out.set_character_widths(m.widths.clone());
+        } else if !p.text.is_empty() {
             out.set_label(p.text.to_string())
         }
         if p.disabled {
@@ -262,6 +282,8 @@ impl Kernel {
                     Action::SetValue,
                     Action::ReplaceSelectedText,
                     Action::SetTextSelection,
+                    Action::ScrollUp,
+                    Action::ScrollDown,
                 ] {
                     out.add_action(a)
                 }

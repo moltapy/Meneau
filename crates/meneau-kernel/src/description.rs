@@ -23,11 +23,24 @@ pub enum WidgetKind {
     Editor,
 }
 
+/// Character geometry in the coordinate space of a shaped text run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextRunMetrics {
+    /// UTF-8 length of each character.
+    pub lengths: Vec<u8>,
+    /// Character advances.
+    pub widths: Vec<f32>,
+    /// Leading positions in logical pixels.
+    pub positions: Vec<f32>,
+}
+
 /// Application-supplied values. Interaction state never lives here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Props {
     /// Foreground or accessible label.
     pub text: Arc<str>,
+    /// Optional accessibility run for editable text.
+    pub run: Option<Arc<TextRunMetrics>>,
     /// Base fill.
     pub fill: Color,
     /// Pointer-over fill.
@@ -47,6 +60,7 @@ impl Default for Props {
     fn default() -> Self {
         Self {
             text: "".into(),
+            run: None,
             fill: Color::TRANSPARENT,
             hover: None,
             ink: Color::BLACK,

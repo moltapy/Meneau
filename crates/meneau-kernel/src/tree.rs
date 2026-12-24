@@ -49,6 +49,7 @@ pub struct WidgetNode {
     pub region: Option<(RegionId, Option<DataVersion>)>,
     pub(crate) transform: Affine,
     pub(crate) scroll: f64,
+    pub(crate) selection: Option<accesskit::TextSelection>,
     caret: Option<Rect>,
     caret_visible: bool,
     animated_fill: Option<Color>,
@@ -320,6 +321,7 @@ impl Kernel {
             clip: Rect::ZERO,
             transform: Affine::IDENTITY,
             scroll: 0.,
+            selection: None,
             caret: None,
             caret_visible: false,
             animated_fill: None,
@@ -422,7 +424,10 @@ impl Kernel {
                     self.layout.mark_dirty(layout).expect("live layout");
                     changes |= D::MEASURE | D::SEMANTICS | D::PAINT_STRUCTURE;
                 }
-                if props.disabled != d.props.disabled || props.action != d.props.action {
+                if props.run != d.props.run
+                    || props.disabled != d.props.disabled
+                    || props.action != d.props.action
+                {
                     changes |= D::SEMANTICS;
                 }
                 if props.transform != d.props.transform {
@@ -638,15 +643,6 @@ impl Kernel {
             if let Some(text) = &p.text {
                 scene.push_text(text.clone());
             }
-            if n.caret_visible
-                && let Some(caret) = self.caret_rect(id)
-            {
-                scene.push(SceneCommand::FillRect {
-                    rect: caret,
-                    color: self.props[id.1].ink,
-                    radius: [0.; 2],
-                });
-            }
             if self.interaction.focus == Some(id) {
                 scene.push(SceneCommand::StrokeRect {
                     rect: n.bounds,
@@ -661,6 +657,15 @@ impl Kernel {
         }
         for &child in &n.children {
             self.paint(child, scene)
+        }
+        if n.caret_visible
+            && let Some(caret) = self.caret_rect(id)
+        {
+            scene.push(SceneCommand::FillRect {
+                rect: caret,
+                color: self.props[id.1].ink,
+                radius: [0.; 2],
+            });
         }
         if n.kind == WidgetKind::Scroll {
             scene.pop_clip()
@@ -805,7 +810,38 @@ impl Kernel {
                 Rect::new(0., 0., n.local.width, n.local.height).contains(pt.x, pt.y)
             })
     }
-    fn caret_rect(&self, id: NodeId) -> Option<Rect> {
+    /// Project an editor selection relative to the current set of live text runs.
+    pub fn set_text_selection(
+        &mut self,
+        id: NodeId,
+        selection: Option<accesskit::TextSelection>,
+    ) -> bool {
+        let Some(n) = self.node(id) else { return false };
+        if n.kind != WidgetKind::Editor {
+            return false;
+        }
+        if let Some(s) = selection {
+            for pos in [s.anchor, s.focus] {
+                if !n.children.iter().any(|&c| {
+                    self.nodes[c.1].semantic.0.get() == pos.node.0
+                        && self.props[c.1]
+                            .run
+                            .as_ref()
+                            .is_some_and(|m| pos.character_index <= m.lengths.len())
+                }) {
+                    return false;
+                }
+            }
+        }
+        if n.selection != selection {
+            self.begin();
+            self.nodes[id.1].selection = selection;
+            self.mark(id, D::SEMANTICS);
+        }
+        true
+    }
+    /// Visible logical rectangle for native candidate positioning.
+    pub fn caret_rect(&self, id: NodeId) -> Option<Rect> {
         let n = self.node(id)?;
         let r = n.caret?;
         Some(

@@ -54,3 +54,8 @@ required-features = ["window", "software"]
 
 [package.metadata.docs.rs]
 all-features = true
+
+[[example]]
+name = "editor"
+path = "examples/editor/main.rs"
+required-features = ["window", "software"]
