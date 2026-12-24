@@ -1,7 +1,7 @@
 """Cadence qualification must fail closed on partial or ineligible runs."""
 import unittest
 
-from route_e_acceptance import cadence
+from route_e_acceptance import cadence, phase4_entry
 
 
 class Cadence(unittest.TestCase):
@@ -28,3 +28,13 @@ class Cadence(unittest.TestCase):
         self.assertTrue(cadence(self.sample(), self.adapter)["within_budget"])
         self.assertFalse(cadence(self.sample(p99=8331), self.adapter)["within_budget"])
         self.assertFalse(cadence(self.sample(calls=1), self.adapter)["zero_projection"])
+
+    def test_development_exception_only_defers_check_twelve(self):
+        checks = {str(i): True for i in range(1, 13)}
+        self.assertEqual(phase4_entry(checks), "PASS")
+        for i in range(1, 13):
+            failed = dict(checks, **{str(i): False})
+            self.assertEqual(phase4_entry(failed), "CONDITIONAL" if i == 12 else "BLOCKED")
+            del failed[str(i)]
+            self.assertEqual(phase4_entry(failed), "BLOCKED")
+        self.assertEqual(phase4_entry(dict(checks, **{"12": None})), "BLOCKED")

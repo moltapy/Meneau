@@ -2,7 +2,9 @@
 
 **NO-GO.** The local run of revision `492892a` on 2026-12-24 passed the first
 eleven automated probes. Both windows missed the 8.33 ms P99 budget and ran on
-60 Hz displays. The 120 Hz reference run remains open. Phase 4 is blocked.
+60 Hz displays. The 120 Hz reference run remains open. The [development exception](../../rfc/0.4.0/README.md) allows Phase 4 work
+while item 12 remains outstanding. All twelve checks and separate release
+signoff are still required for publication.
 
 The [test record](phase-3-run.json) and [build measurements](phase-3-budget.json)
 cover the [RFC-0406 criteria](../../rfc/0.4.0/06-devtools-testing-and-verification.md).

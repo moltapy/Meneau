@@ -55,15 +55,27 @@ def cadence(log, reference):
             "zero_projection": valid and all(f["steady_view_calls"] == 0 for f in frames.values())}
 
 
+def phase4_entry(checks):
+    """The development exception never changes a measurement or the release result."""
+    if set(checks) != {str(i) for i in range(1, 13)} or any(
+            checks[str(i)] is not True for i in range(1, 12)):
+        return "BLOCKED"
+    if checks["12"] is True:
+        return "PASS"
+    return "CONDITIONAL" if checks["12"] is False else "BLOCKED"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference-adapter", help="Exact predesignated adapter, backend and device type")
     parser.add_argument("--output", type=Path, default=ROOT / "target/route-e-acceptance.json")
+    parser.add_argument("--development", action="store_true",
+                        help="Exit by Phase 4 entry status only. The full report stays strict.")
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     report = {"started_utc": datetime.now(timezone.utc).isoformat(),
               "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-              "status": "INCOMPLETE"}
+              "status": "INCOMPLETE", "phase4_entry": "BLOCKED"}
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     base = ("test", "--locked", "--color", "never")
     log = run(*base, "-p", "meneau-kernel", "-p", "meneau-window", "-p", "meneau-editor", "--lib", "--tests")
@@ -88,10 +100,13 @@ def main():
     perf = cadence(native("gpu_studio", "--measure"), args.reference_adapter)
     checks["3"] &= perf["zero_projection"]
     checks["12"] = perf["qualified_display_run"] and perf["within_budget"]
-    report.update(checks=checks, cadence=perf, status="PASS" if all(checks.values()) else "NO-GO")
+    report.update(checks=checks, cadence=perf, phase4_entry=phase4_entry(checks),
+                  status="PASS" if all(checks.values()) else "NO-GO")
     summary = json.dumps(report, indent=2)
     args.output.write_text(summary + "\n", encoding="utf-8")
     print(summary)
+    if args.development:
+        return 0 if report["phase4_entry"] in ("PASS", "CONDITIONAL") else 1
     return 0 if all(checks.values()) else 1
 
 
