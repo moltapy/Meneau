@@ -4,8 +4,12 @@ use meneau_editor::{
 };
 use meneau_kernel::{Point, Rect};
 use std::borrow::Cow;
+mod wrap;
+pub use wrap::WrappedViewport;
+mod syntax;
+pub use syntax::*;
 
-/// Geometry of an unwrapped code surface. Bounds exclude the line-number gutter.
+/// Geometry of a code surface. Bounds exclude the line-number gutter.
 #[derive(Clone, Copy, Debug)]
 pub struct CodeArea {
     bounds: Rect,
@@ -45,6 +49,10 @@ pub struct CodeViewport {
 pub struct CodeRow<'a> {
     /// Zero-based source line for stable identity.
     pub index: usize,
+    /// Logical byte column in the displayed line, also distinguishing continuations.
+    pub column: meneau_editor::LineByteOffset,
+    /// Source byte origin. A transient composition has no exact source mapping.
+    pub origin: Option<RawByteOffset>,
     /// Text within the horizontal byte window, including transient composition.
     pub text: Cow<'a, str>,
     /// Bounds in editor coordinates.
@@ -222,6 +230,8 @@ impl CodeViewport {
                 });
             rows.push(CodeRow {
                 index: i,
+                column: meneau_editor::LineByteOffset(start),
+                origin: (!(composing && i == active)).then_some(RawByteOffset(origin)),
                 text,
                 rect,
                 selection,
