@@ -19,3 +19,9 @@ Only explicitly registered facade tests and desktop examples build on this branc
 The renderer tests construct scenes directly. Public guide programs compile
 against the archived source at the commit pinned in `scripts/public_release.json`.
 Release authority stays with the separate verification register.
+
+## Phase 3
+
+The [prototype report](phase-3.md) records the twelve development probes,
+the two-window cadence result and a comparison against the initial shells.
+The development gate remains closed.
