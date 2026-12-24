@@ -222,6 +222,16 @@ fn application_controls_and_typography() {
         assert!(k.scene().iter_commands().any(
             |c| matches!(c,core::SceneCommand::FillPath{color,..} if *color==theme.on_accent)
         ));
+        let icon = k.node(b).unwrap().children[0];
+        let artwork = k.node(icon).unwrap().bounds;
+        let point = Point::new(
+            artwork.x + artwork.width * 0.5,
+            artwork.y + artwork.height * 0.5,
+        );
+        assert_eq!(k.hit_test(point), Some(icon));
+        assert_eq!(k.press(point), Some(b));
+        let click = k.release(point).unwrap();
+        assert_eq!(region.take_action(&k, &click), Some(7));
         let label = k.node(b).unwrap().children[1];
         let l = k.node(label).unwrap().bounds;
         let pt = Point::new(l.x + 2., l.y + 3.);

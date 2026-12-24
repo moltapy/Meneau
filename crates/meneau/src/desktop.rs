@@ -85,6 +85,11 @@ pub trait DesktopProgram {
         Self: Sized,
     {
     }
+    /// Request projection for a drag that changed application state.
+    /// Hover and direct paint patches need no projection.
+    fn project_after_motion(&self, _k: &Kernel) -> bool {
+        false
+    }
     /// Whether a change originating elsewhere affects this window.
     fn needs_update(&self, _k: &Kernel) -> bool {
         true
@@ -581,6 +586,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             | Native::MouseInput { .. }
             | Native::MouseWheel { .. }
             | Native::KeyboardInput { .. }
+            | Native::DroppedFile(_)
             | Native::Ime(_)
             | Native::ModifiersChanged(_) => {}
             _ => return,
@@ -590,6 +596,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             event,
             Native::CursorMoved { .. } | Native::CursorLeft { .. }
         ) {
+            s.project |= self.app.project_after_motion(&s.kernel);
             s.window.request_redraw()
         } else {
             s.project = true;

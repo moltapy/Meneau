@@ -64,7 +64,7 @@ impl Kernel {
         }
         true
     }
-    // A label without an action is part of the enclosing control. Keep hit_test
+    // Labels and decorative descendants inherit their control. Keep hit_test
     // geometric so text selection and diagnostics can still resolve the leaf.
     fn pointer_owner(&self, mut id: NodeId) -> Option<NodeId> {
         loop {
@@ -73,7 +73,7 @@ impl Kernel {
             if props.disabled {
                 return None;
             }
-            if node.kind != WidgetKind::Text || props.action.is_some() {
+            if (!props.decorative && node.kind != WidgetKind::Text) || props.action.is_some() {
                 return Some(id);
             }
             id = node.parent?;
