@@ -134,3 +134,26 @@ pointer input at 2× scale, dismissal, focus restoration and AccessKit routing.
 Ten Workbench tests include moving tabs between panels, restoring a collapsed
 split, native detach decisions and overlay isolation. The fixed-font preview
 uses the same overlay callback as the interactive window.
+
+## Editor views and line commands
+
+[Two runs on `b4bac5c`](phase-4-editor.json) passed checks 1–11 with 240
+intervals per window and zero steady-state view calls. Both windows reported
+60 Hz on both runs. Check 12 remains open and the release result is NO-GO.
+
+| Run | Window 1 P50 / P99 (ms) | Window 2 P50 / P99 (ms) |
+| --- | ---: | ---: |
+| 1 | 0.880 / 6.135 | 0.883 / 5.898 |
+| 2 | 0.738 / 7.804 | 0.740 / 7.749 |
+
+GPU Studio times successive `presented` callbacks after 30 warm-up frames.
+These medians are well below a 60 Hz refresh period. Multiple callbacks can
+fit inside one refresh period. Neither run establishes physical scanout timing
+or qualifies the requested reference machine. The editor changes do not
+explain the difference from the preceding measurements.
+
+Run `cargo test --locked -p meneau-editor -p meneau-widgets --lib` for the
+focused checks. They cover directional block selections, save points, budget
+rejection, repeated front edits, wrapping in both directions, composition,
+pointer mapping and revision-checked syntax spans. A 1 MiB single-line test
+limits lexer input to the last 64-byte window when viewing the tail.
