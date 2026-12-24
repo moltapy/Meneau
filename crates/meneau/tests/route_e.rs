@@ -551,3 +551,74 @@ fn bounded_shared_images_keep_live_scenes_valid() {
     cache.remove(&1);
     assert_eq!(k.scene().images()[0].pixel(0, 0), Some([12, 0, 0, 255]));
 }
+
+#[test]
+fn controlled_forms_keyboard_modal_and_accesskit_agree() {
+    use accesskit::Role;
+    use meneau::{core::InputKey, widgets::WidgetExt};
+    let mut k = window(1);
+    let mut region = Region::<u8>::new(RegionId(1), None);
+    let mut project = |k: &mut Kernel, open: bool| {
+        region
+            .project(k, None, |ui| {
+                let mut children = vec![
+                    ui.tabs([
+                        ui.tab("One", true).on_click(1),
+                        ui.tab("Two", false).disabled(true).on_click(2),
+                        ui.tab("Three", false).on_click(3),
+                    ])
+                    .build(),
+                    ui.checkbox("Save", true).on_click(4),
+                    ui.progress(1.2).name("Copy").build(),
+                    ui.row([ui.switch("Blocked", true).on_click(5)])
+                        .disabled(true)
+                        .build(),
+                ];
+                if open {
+                    children.push(
+                        ui.dialog("Options", [ui.button("Dismiss").on_click(6)])
+                            .at(Rect::new(140., 60., 160., 100.))
+                            .build(),
+                    );
+                }
+                ui.column(children).width(360).height(240).build()
+            })
+            .unwrap();
+        committed(k)
+    };
+    let frame = project(&mut k, false);
+    let nodes = &frame.accessibility.nodes;
+    assert!(
+        nodes
+            .iter()
+            .any(|(_, n)| n.role() == Role::CheckBox
+                && n.toggled() == Some(accesskit::Toggled::True))
+    );
+    assert!(
+        nodes
+            .iter()
+            .any(|(_, n)| n.role() == Role::Tab && n.is_selected() == Some(true))
+    );
+    assert!(
+        nodes
+            .iter()
+            .any(|(_, n)| n.role() == Role::ProgressIndicator && n.numeric_value() == Some(1.))
+    );
+    k.key(&InputKey::Tab, false);
+    let one = k.focus().unwrap();
+    let third = k.key(&InputKey::ArrowRight, false).unwrap().target;
+    assert_ne!(one, third);
+    assert_eq!(k.key(&InputKey::ArrowRight, false).unwrap().target, one);
+    k.key(&InputKey::Tab, false);
+    let opener = k.focus().unwrap();
+    let disabled = k.node(k.root().unwrap()).unwrap().children[3];
+    assert!(!k.set_focus(Some(k.node(disabled).unwrap().children[0])));
+    project(&mut k, true);
+    assert!(!k.set_focus(Some(opener)));
+    assert_eq!(k.press(Point::new(12., 12.)), None);
+    let inside = k.focus().unwrap();
+    k.key(&InputKey::Tab, false);
+    assert_eq!(k.key(&InputKey::Enter, false).unwrap().target, inside);
+    project(&mut k, false);
+    assert_eq!(k.focus(), Some(opener));
+}

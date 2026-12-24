@@ -565,6 +565,12 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             use crate::core::InputKey;
             use window::winit::keyboard::{Key, NamedKey};
             let mapped = match key.logical_key {
+                Key::Named(NamedKey::ArrowUp) => Some(InputKey::ArrowUp),
+                Key::Named(NamedKey::ArrowDown) => Some(InputKey::ArrowDown),
+                Key::Named(NamedKey::ArrowLeft) => Some(InputKey::ArrowLeft),
+                Key::Named(NamedKey::ArrowRight) => Some(InputKey::ArrowRight),
+                Key::Named(NamedKey::Home) => Some(InputKey::Home),
+                Key::Named(NamedKey::End) => Some(InputKey::End),
                 Key::Named(NamedKey::Tab) => Some(InputKey::Tab),
                 Key::Named(NamedKey::Enter) => Some(InputKey::Enter),
                 Key::Named(NamedKey::Space) => Some(InputKey::Space),

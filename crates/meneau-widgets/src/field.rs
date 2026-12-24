@@ -5,6 +5,7 @@ use meneau_view::{Node, ViewBuilder};
 
 /// A controlled single-line input or wrapped text area. The document stays with the caller.
 pub struct TextArea<'a> {
+    name: Option<&'a str>,
     buffer: &'a TextBuffer,
     bounds: Rect,
     line: f32,
@@ -53,6 +54,7 @@ impl<'a> TextArea<'a> {
     /// Create a wrapping field with an explicit viewport and logical line height.
     pub fn new(buffer: &'a TextBuffer, bounds: Rect, line: f32) -> Self {
         Self {
+            name: None,
             buffer,
             bounds,
             line: line.max(1.),
@@ -61,6 +63,11 @@ impl<'a> TextArea<'a> {
             ink: Color::BLACK,
             selection: Color::rgba(60, 130, 230, 70),
         }
+    }
+    /// Persistent accessible name independent of the editable contents.
+    pub fn named(mut self, name: &'a str) -> Self {
+        self.name = Some(name);
+        self
     }
     /// Disable wrapping and follow the caret horizontally.
     pub fn single_line(mut self) -> Self {
@@ -166,9 +173,13 @@ impl<'a> TextArea<'a> {
     }
     /// Build a focusable clipped editor from this field's measured rows.
     /// Pass the layout caret to the mounted editor when it becomes active.
-    pub fn build<A>(&self, ui: &mut ViewBuilder<'_, A>, layout: &FieldLayout, key: u64) -> Node {
+    pub fn build<A>(&self, ui: &ViewBuilder<'_, A>, layout: &FieldLayout, key: u64) -> Node {
         let mut d = NodeDesc::new(WidgetKind::Editor).at(self.bounds);
         d.key = Some(key);
+        d.props.name = self.name.map(Into::into);
+        if !self.wrap {
+            d.props.role = Some(meneau_kernel::accesskit::Role::TextInput);
+        }
         d.props.ink = self.ink;
         let mut children = vec![];
         for row in &layout.rows {

@@ -107,6 +107,14 @@ pub struct Props {
     pub pressed: Option<Color>,
     /// Controlled toggle state, if applicable.
     pub selected: Option<bool>,
+    /// Optional semantic specialization of a primitive.
+    pub role: Option<accesskit::Role>,
+    /// Whether a disclosure currently exposes its children.
+    pub expanded: Option<bool>,
+    /// Read-only normalized progress.
+    pub progress: Option<f32>,
+    /// Restrict interaction to this subtree until it is removed.
+    pub modal: bool,
     /// Controlled range.
     pub slider: Option<SliderPaint>,
     /// Optional accessibility run for editable text.
@@ -156,6 +164,10 @@ impl Default for Props {
             decoration: None,
             pressed: None,
             selected: None,
+            role: None,
+            expanded: None,
+            progress: None,
+            modal: false,
             slider: None,
             run: None,
             viewport: None,

@@ -10,6 +10,8 @@ pub(crate) struct Interaction {
     pub capture: Option<NodeId>,
     pub ime: Option<MountId>,
     reset_ime: bool,
+    pub modal_dirty: bool,
+    modals: Vec<(NodeId, Option<NodeId>)>,
 }
 
 /// A validated delivery to the owning component.
@@ -25,6 +27,144 @@ pub struct Delivery {
     pub action: Option<u64>,
 }
 impl Kernel {
+    fn within(&self, mut id: NodeId, root: NodeId) -> bool {
+        loop {
+            if id == root {
+                return true;
+            }
+            let Some(parent) = self.node(id).and_then(|n| n.parent) else {
+                return false;
+            };
+            id = parent;
+        }
+    }
+    fn modal(&self) -> Option<NodeId> {
+        self.interaction.modals.last().map(|m| m.0)
+    }
+    fn interactive(&self, mut id: NodeId) -> bool {
+        let mut in_scope = self.modal().is_none();
+        loop {
+            if self.props(id).is_none_or(|p| p.disabled) {
+                return false;
+            }
+            in_scope |= self.modal() == Some(id);
+            let Some(parent) = self.node(id).and_then(|n| n.parent) else {
+                return in_scope;
+            };
+            id = parent;
+        }
+    }
+    pub(crate) fn sync_scope(&mut self) {
+        if self.interaction.modals.is_empty() && !self.interaction.modal_dirty {
+            return;
+        }
+        self.interaction.modal_dirty = false;
+        let old = self.modal();
+        let mut next = vec![];
+        let mut stack: Vec<_> = self.root.into_iter().collect();
+        while let Some(id) = stack.pop() {
+            if self.props(id).expect("live child").modal {
+                next.push(id);
+            }
+            stack.extend(
+                self.node(id)
+                    .expect("live child")
+                    .children
+                    .iter()
+                    .rev()
+                    .copied(),
+            );
+        }
+        let mut restore = self.focus();
+        let common = self
+            .interaction
+            .modals
+            .iter()
+            .zip(&next)
+            .take_while(|(m, id)| m.0 == **id)
+            .count();
+        for (_, previous) in self.interaction.modals.drain(common..).rev() {
+            restore = previous;
+        }
+        for id in next.into_iter().skip(common) {
+            self.interaction.modals.push((id, restore));
+            restore = Some(id);
+        }
+        if old != self.modal() {
+            self.full_semantics = true;
+            self.release_capture();
+            self.hover(None);
+            if self.interaction.ime.take().is_some() {
+                self.interaction.reset_ime = true;
+            }
+            let target = restore
+                .filter(|&id| self.interactive(id) && Some(id) != self.modal())
+                .or_else(|| {
+                    self.modal()
+                        .and_then(|m| self.tab_order(m).first().copied().or(Some(m)))
+                });
+            self.set_focus(target);
+        }
+    }
+    fn group(&self, id: NodeId) -> bool {
+        matches!(
+            self.props(id).and_then(|p| p.role),
+            Some(
+                Role::TabList
+                    | Role::RadioGroup
+                    | Role::Menu
+                    | Role::ListBox
+                    | Role::Tree
+                    | Role::Toolbar
+            )
+        )
+    }
+    fn group_items(&self, id: NodeId) -> Vec<NodeId> {
+        self.node(id)
+            .expect("live child")
+            .children
+            .iter()
+            .copied()
+            .filter(|c| {
+                self.node(*c).expect("live child").kind == WidgetKind::Button
+                    && !self.props(*c).expect("live child").disabled
+            })
+            .collect()
+    }
+    fn tab_order(&self, root: NodeId) -> Vec<NodeId> {
+        let mut order = vec![];
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            let n = self.node(id).expect("live child");
+            if self.props(id).expect("live child").disabled {
+                continue;
+            }
+            if self.group(id) {
+                let items = self.group_items(id);
+                if let Some(item) =
+                    self.focus()
+                        .filter(|i| items.contains(i))
+                        .or_else(|| {
+                            items.iter().copied().find(|i| {
+                                self.props(*i).expect("live child").selected == Some(true)
+                            })
+                        })
+                        .or_else(|| items.first().copied())
+                {
+                    order.push(item);
+                    continue;
+                }
+            }
+            if matches!(
+                n.kind,
+                WidgetKind::Button | WidgetKind::Slider | WidgetKind::Editor | WidgetKind::Viewport
+            ) {
+                order.push(id);
+            }
+            stack.extend(n.children.iter().rev().copied());
+        }
+        order
+    }
     fn hit(&self, id: NodeId, p: Point) -> Option<NodeId> {
         let node = self.node(id)?;
         if !node.clip.contains(p.x, p.y) {
@@ -38,7 +178,7 @@ impl Kernel {
     }
     /// Topmost logical hit, clipped and inverse transformed.
     pub fn hit_test(&self, p: Point) -> Option<NodeId> {
-        self.hit(self.root?, p)
+        self.hit(self.modal().or(self.root)?, p)
     }
     /// Active keyboard target.
     pub fn focus(&self) -> Option<NodeId> {
@@ -50,7 +190,7 @@ impl Kernel {
     }
     /// Focus changes update paint and accessibility focus independently.
     pub fn set_focus(&mut self, target: Option<NodeId>) -> bool {
-        if target.is_some_and(|id| self.props(id).is_none_or(|p| p.disabled)) {
+        if target.is_some_and(|id| !self.interactive(id)) {
             return false;
         }
         self.begin();
@@ -74,7 +214,7 @@ impl Kernel {
                 return None;
             }
             if (!props.decorative && node.kind != WidgetKind::Text) || props.action.is_some() {
-                return Some(id);
+                return self.interactive(id).then_some(id);
             }
             id = node.parent?;
         }
@@ -120,7 +260,7 @@ impl Kernel {
     fn delivery(&self, id: NodeId) -> Option<Delivery> {
         let n = self.node(id)?;
         let props = self.props(id)?;
-        (!props.disabled).then_some(Delivery {
+        self.interactive(id).then_some(Delivery {
             target: id,
             mount: n.mount,
             projected_at: n.projected_at,
@@ -172,23 +312,10 @@ impl Kernel {
         use meneau_core::InputKey;
         match key {
             InputKey::Tab => {
-                let mut order = vec![];
-                let mut stack = vec![self.root?];
-                while let Some(id) = stack.pop() {
-                    let n = self.node(id)?;
-                    if self.props(id)?.disabled {
-                        continue;
-                    }
-                    if matches!(
-                        n.kind,
-                        WidgetKind::Button
-                            | WidgetKind::Slider
-                            | WidgetKind::Editor
-                            | WidgetKind::Viewport
-                    ) {
-                        order.push(id)
-                    }
-                    stack.extend(n.children.iter().rev().copied());
+                let mut order = self.tab_order(self.modal().or(self.root)?);
+                if order.is_empty() {
+                    self.set_focus(self.modal());
+                    return None;
                 }
                 if shift {
                     order.reverse()
@@ -198,6 +325,36 @@ impl Kernel {
                     .position(|&id| Some(id) == self.focus())
                     .map_or(0, |i| i + 1);
                 self.set_focus(order.get(i).or(order.first()).copied());
+            }
+            InputKey::ArrowUp
+            | InputKey::ArrowDown
+            | InputKey::ArrowLeft
+            | InputKey::ArrowRight
+            | InputKey::Home
+            | InputKey::End => {
+                let id = self.focus()?;
+                let parent = self.node(id)?.parent?;
+                if !self.group(parent) {
+                    return None;
+                }
+                let items = self.group_items(parent);
+                let i = items.iter().position(|x| *x == id)?;
+                let next = match key {
+                    InputKey::Home => 0,
+                    InputKey::End => items.len() - 1,
+                    InputKey::ArrowLeft | InputKey::ArrowUp => (i + items.len() - 1) % items.len(),
+                    _ => (i + 1) % items.len(),
+                };
+                let target = items[next];
+                if self.set_focus(Some(target))
+                    && target != id
+                    && matches!(
+                        self.props(parent)?.role,
+                        Some(Role::TabList | Role::RadioGroup)
+                    )
+                {
+                    return self.delivery(target);
+                }
             }
             InputKey::Escape => {
                 self.begin();
@@ -268,7 +425,7 @@ impl Kernel {
     pub(crate) fn accessible(&self, id: NodeId) -> (accesskit::NodeId, accesskit::Node) {
         let n = self.node(id).expect("live node");
         let p = self.props(id).expect("live properties");
-        let mut out = accesskit::Node::new(match n.kind {
+        let role = p.role.unwrap_or(match n.kind {
             WidgetKind::Button => Role::Button,
             WidgetKind::Slider => Role::Slider,
             WidgetKind::Text if p.run.is_some() => Role::TextRun,
@@ -277,6 +434,18 @@ impl Kernel {
             WidgetKind::Scroll => Role::ScrollView,
             _ => Role::GenericContainer,
         });
+        let mut out = accesskit::Node::new(role);
+        if p.modal {
+            out.set_modal();
+        }
+        if let Some(expanded) = p.expanded {
+            out.set_expanded(expanded);
+        }
+        if let Some(f) = p.progress {
+            out.set_min_numeric_value(0.);
+            out.set_max_numeric_value(1.);
+            out.set_numeric_value(f.into());
+        }
         let r = n.bounds.intersect(n.clip);
         out.set_bounds(accesskit::Rect::new(
             r.x as f64,
@@ -302,18 +471,29 @@ impl Kernel {
         } else if !p.text.is_empty() {
             out.set_label(p.text.to_string())
         }
-        if p.decorative {
+        if p.decorative
+            || self
+                .modal()
+                .is_some_and(|m| !self.within(id, m) && !self.within(m, id))
+        {
             out.set_hidden();
         }
         if let Some(name) = &p.name {
             out.set_label(name.to_string());
         }
         if let Some(selected) = p.selected {
-            out.set_toggled(if selected {
-                accesskit::Toggled::True
+            if matches!(
+                role,
+                Role::Tab | Role::ListBoxOption | Role::TreeItem | Role::Row
+            ) {
+                out.set_selected(selected);
             } else {
-                accesskit::Toggled::False
-            });
+                out.set_toggled(if selected {
+                    accesskit::Toggled::True
+                } else {
+                    accesskit::Toggled::False
+                });
+            }
         }
         if let Some(slider) = p.slider {
             out.set_numeric_value(slider.fraction as f64);

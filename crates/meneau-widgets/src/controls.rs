@@ -1,4 +1,5 @@
 //! Builders only borrow the projection until a node is emitted.
+use meneau_kernel::accesskit::Role;
 use meneau_kernel::{
     Color, Decoration, NodeDesc, Rect, SliderPaint, Typography, WidgetKind,
     core::{BoxShadow, LinearGradient, TextStyleSpan},
@@ -121,6 +122,157 @@ impl Icon {
 
 /// Common controls implemented as ordinary retained primitives.
 pub trait WidgetExt<'v, A: 'v> {
+    /// Controlled square check mark.
+    fn checkbox(&self, label: &str, checked: bool) -> Stack<'_, 'v, A> {
+        self.choice(label, Role::CheckBox, checked)
+    }
+    /// Controlled radio option. Group siblings with radio_group.
+    fn radio(&self, label: &str, checked: bool) -> Stack<'_, 'v, A> {
+        self.choice(label, Role::RadioButton, checked)
+    }
+    /// Controlled switch with a moving thumb.
+    fn switch(&self, label: &str, checked: bool) -> Stack<'_, 'v, A> {
+        self.choice(label, Role::Switch, checked)
+    }
+    #[doc(hidden)]
+    fn choice(&self, label: &str, role: Role, checked: bool) -> Stack<'_, 'v, A> {
+        let t = self.panel().ui.theme();
+        let m = t.metrics;
+        let (bg, ink) = if checked {
+            (t.accent, t.on_accent)
+        } else {
+            (t.border, t.muted)
+        };
+        let dot = |size: i32| {
+            self.panel()
+                .width(size)
+                .height(size)
+                .rounded(size)
+                .background(ink)
+                .decorative()
+                .build()
+        };
+        let mark = match role {
+            Role::Switch => {
+                let knob = dot(14);
+                let space = self.panel().grow().decorative().build();
+                self.row(if checked {
+                    [space, knob]
+                } else {
+                    [knob, space]
+                })
+                .padding(3)
+                .width(36)
+                .rounded(10)
+            }
+            Role::RadioButton => self
+                .row(checked.then(|| dot(10)))
+                .align_center()
+                .justify_center()
+                .width(20)
+                .rounded(10),
+            _ => self
+                .row(checked.then(|| self.icon(Icon::Check, 14, ink).build()))
+                .align_center()
+                .justify_center()
+                .width(20)
+                .rounded(5),
+        }
+        .height(20)
+        .background(bg)
+        .decorative()
+        .build();
+        self.row([mark, self.text(label).decorative().build()])
+            .align_center()
+            .gap(m.gap)
+            .height(m.height)
+            .padding_x(m.gap)
+            .rounded(m.radius)
+            .ink(t.focus)
+            .hover_bg(t.hover)
+            .pressed_bg(t.panel_active)
+            .name(label)
+            .role(role)
+            .selected(checked)
+    }
+    /// Mutually exclusive radio options.
+    fn radio_group(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        self.row(children).role(Role::RadioGroup)
+    }
+    /// A single tab. Bind its activation to a page change.
+    fn tab(&self, label: &str, current: bool) -> Button<'_, 'v, A> {
+        self.button(label).ghost().role(Role::Tab).selected(current)
+    }
+    /// Horizontal page navigation.
+    fn tabs(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        self.row(children).role(Role::TabList).gap(4)
+    }
+    /// Menu command.
+    fn menu_item(&self, label: &str) -> Button<'_, 'v, A> {
+        self.button(label).ghost().role(Role::MenuItem).full_width()
+    }
+    /// A surface for a controlled popup, positioned by its parent.
+    fn popover(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        let s = self.column(children);
+        let t = s.ui.theme();
+        s.background(t.panel)
+            .rounded(t.metrics.radius)
+            .padding(t.metrics.inset)
+            .gap(t.metrics.gap)
+    }
+    /// Menu popup with arrow-key navigation.
+    fn menu(&self, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        self.popover(children).role(Role::Menu)
+    }
+    /// Modal surface. Unmount it to return focus to the opener.
+    fn dialog(&self, name: &str, children: impl IntoIterator<Item = Node>) -> Stack<'_, 'v, A> {
+        let mut s = self.popover(children).role(Role::Dialog).name(name);
+        s.d.props.modal = true;
+        s
+    }
+    /// Compact status label.
+    fn badge(&self, label: &str) -> Stack<'_, 'v, A> {
+        let t = self.panel().ui.theme();
+        self.row([self.text(label).color(t.on_selected).font_size(12).build()])
+            .height(24)
+            .padding_x(10)
+            .align_center()
+            .rounded(12)
+            .background(t.selected)
+    }
+    /// Transient explanatory text.
+    fn tooltip(&self, label: &str) -> Stack<'_, 'v, A> {
+        self.popover([self.text(label).build()]).role(Role::Tooltip)
+    }
+    /// Status message for an application-controlled lifetime.
+    fn toast(&self, label: &str) -> Stack<'_, 'v, A> {
+        self.popover([self.text(label).build()]).role(Role::Status)
+    }
+    /// Non-interactive progress bar. Fractions outside the unit interval saturate.
+    fn progress(&self, fraction: f32) -> Stack<'_, 'v, A> {
+        let t = self.panel().ui.theme();
+        let f = if fraction.is_nan() {
+            0.
+        } else {
+            fraction.clamp(0., 1.)
+        };
+        let mut bar = self
+            .panel()
+            .full_height()
+            .background(t.accent)
+            .rounded(4)
+            .decorative();
+        bar.d.style.size.width = Dimension::percent(f);
+        let mut s = self
+            .row([bar.build()])
+            .full_width()
+            .height(8)
+            .background(t.border)
+            .rounded(4)
+            .role(Role::ProgressIndicator);
+        s.d.props.progress = Some(f);
+        s
+    }
     /// Start a button with an accessible label.
     fn button(&self, label: &str) -> Button<'_, 'v, A>;
     /// Start a styled single-line label.
@@ -386,6 +538,17 @@ pub struct Stack<'u, 'v, A> {
     children: Vec<Node>,
 }
 impl<A> Stack<'_, '_, A> {
+    /// Override the default accessible role.
+    pub fn role(mut self, role: Role) -> Self {
+        self.d.props.role = Some(role);
+        self
+    }
+    /// Report the expanded state of a disclosure.
+    pub fn expanded(mut self, value: bool) -> Self {
+        self.d.props.expanded = Some(value);
+        self
+    }
+
     layout!();
     spacing!();
     /// Center items across the direction of flow.
@@ -468,6 +631,11 @@ impl<A> Stack<'_, '_, A> {
         self.d.props.selected = Some(v);
         self
     }
+    /// Prevent activation of the entire subtree.
+    pub fn disabled(mut self, value: bool) -> Self {
+        self.d.props.disabled = value;
+        self
+    }
     /// Bind this composite as a single activation target.
     pub fn on_click(mut self, a: A) -> Node {
         if self.d.kind == WidgetKind::Container {
@@ -491,6 +659,12 @@ pub struct Text<'u, 'v, A> {
     spans: Vec<TextStyleSpan>,
 }
 impl<A> Text<'_, '_, A> {
+    /// Hide duplicate text when the parent already supplies a label.
+    pub fn decorative(mut self) -> Self {
+        self.d.props.decorative = true;
+        self
+    }
+
     layout!();
     typography!();
     /// Highlight a local selection rectangle.
@@ -565,6 +739,17 @@ fn shade(c: Color, f: f32) -> Color {
     )
 }
 impl<A> Button<'_, '_, A> {
+    /// Override the default accessible role.
+    pub fn role(mut self, role: Role) -> Self {
+        self.d.props.role = Some(role);
+        self
+    }
+    /// Report the expanded state of a disclosure.
+    pub fn expanded(mut self, value: bool) -> Self {
+        self.d.props.expanded = Some(value);
+        self
+    }
+
     layout!();
     spacing!();
     typography!();

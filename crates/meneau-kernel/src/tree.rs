@@ -130,7 +130,7 @@ pub struct Kernel {
     seq: u64,
     presented: u64,
     pending: Option<(FrameToken, Damage)>,
-    full_semantics: bool,
+    pub(crate) full_semantics: bool,
     transitions: HashMap<NodeId, Transition>,
     clock: Option<Box<dyn KernelClock>>,
 }
@@ -285,6 +285,7 @@ impl Kernel {
         if current != self.root {
             self.full_semantics = true
         }
+        self.sync_scope();
         Ok(id)
     }
     /// Set the version accepted by an initial projection.
@@ -357,6 +358,7 @@ impl Kernel {
                 self.full_semantics = true;
             }
         }
+        self.sync_scope();
         Ok(next)
     }
     fn mount(&mut self, d: &NodeDesc, parent: Option<NodeId>, tx: TransactionId) -> NodeId {
@@ -494,6 +496,10 @@ impl Kernel {
                     || props.action.is_some() != d.props.action.is_some()
                     || props.name != d.props.name
                     || props.selected != d.props.selected
+                    || props.role != d.props.role
+                    || props.expanded != d.props.expanded
+                    || props.modal != d.props.modal
+                    || props.progress != d.props.progress
                     || props.slider != d.props.slider
                     || props.decorative != d.props.decorative
                 {
@@ -531,6 +537,7 @@ impl Kernel {
             }
             self.mount(d, parent, tx)
         };
+        self.interaction.modal_dirty |= d.props.modal;
         self.stats.nodes_reconciled += 1;
         let prev = std::mem::take(&mut self.nodes[id.1].children);
         let new = a.children(d);
