@@ -597,6 +597,14 @@ impl CosmicTextEngine {
         self.clear_shape_cache();
     }
 
+    /// Register embedded font bytes without copying the file into each engine.
+    pub fn load_static_font(&mut self, data: &'static [u8]) {
+        self.font_system
+            .db_mut()
+            .load_font_source(fontdb::Source::Binary(Arc::new(data)));
+        self.clear_shape_cache();
+    }
+
     /// Loads a font file from `path` into the font database and clears shape
     /// caches.
     pub fn load_font_file(&mut self, path: impl AsRef<std::path::Path>) -> std::io::Result<()> {

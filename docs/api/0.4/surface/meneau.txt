@@ -71,6 +71,7 @@ pub fn meneau::desktop::DesktopProgram::project(&mut self, &mut meneau_kernel::t
 pub fn meneau::desktop::DesktopProgram::project_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
 pub fn meneau::desktop::DesktopProgram::recover(&mut self) -> core::result::Result<(), alloc::string::String>
 pub fn meneau::desktop::DesktopProgram::render(&mut self, &meneau_kernel::tree::Kernel, (u32, u32), f32) -> core::option::Option<core::result::Result<meneau_render::types::Image, alloc::string::String>>
+pub fn meneau::desktop::DesktopProgram::shared_fonts(&self) -> core::option::Option<alloc::rcs::rc::Rc<core::cell::RefCell<meneau_text::cosmic::CosmicTextEngine>>>
 pub fn meneau::desktop::DesktopProgram::start(&mut self, winit::event_loop::EventLoopProxy<meneau::desktop::Wake>)
 pub fn meneau::desktop::DesktopProgram::surface_accessibility(&self, meneau_core::identity::WindowKey) -> core::option::Option<(&meneau_core::accessibility::A11yTree, f64)>
 pub fn meneau::desktop::DesktopProgram::surface_action(&mut self, meneau_core::identity::WindowKey, meneau_core::accessibility::A11yAction)
@@ -118,6 +119,7 @@ pub fn meneau::desktop::SingleWindow<P>::project_after_motion(&self, &meneau_ker
 pub fn meneau::desktop::SingleWindow<P>::recover(&mut self) -> core::result::Result<(), alloc::string::String>
 pub fn meneau::desktop::SingleWindow<P>::render(&mut self, &meneau_kernel::tree::Kernel, (u32, u32), f32) -> core::option::Option<core::result::Result<meneau_render::types::Image, alloc::string::String>>
 pub fn meneau::desktop::SingleWindow<P>::run(self) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::SingleWindow<P>::shared_fonts(&self) -> core::option::Option<alloc::rcs::rc::Rc<core::cell::RefCell<meneau_text::cosmic::CosmicTextEngine>>>
 pub fn meneau::desktop::SingleWindow<P>::start(&mut self, winit::event_loop::EventLoopProxy<meneau::desktop::Wake>)
 pub fn meneau::desktop::SingleWindow<P>::subscriptions(self, fn(&<P as meneau_view::AppProjection>::State) -> alloc::vec::Vec<meneau_view::time::Subscription<<P as meneau_view::AppProjection>::Action>>) -> Self
 pub fn meneau::desktop::SingleWindow<P>::surface_accessibility(&self, meneau_core::identity::WindowKey) -> core::option::Option<(&meneau_core::accessibility::A11yTree, f64)>

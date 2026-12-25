@@ -71,12 +71,17 @@ pub struct CodeLayout<'a> {
     /// Relative scrollbar offset and extent in the unit interval.
     pub scrollbar: Option<(f32, f32)>,
 }
-// Keep a complete suffix of the composition if one IME update exceeds the row budget.
-fn composition(prefix: &str, preedit: &str, limit: usize) -> String {
-    let start = ceil_boundary(preedit, preedit.len().saturating_sub(limit));
-    let mut s = prefix[..floor_boundary(prefix, limit - (preedit.len() - start))].to_owned();
-    s.push_str(&preedit[start..].replace(['\r', '\n'], " "));
-    s
+// Retain a grapheme-aligned window around the IME caret, including when the
+// user moves back into a long composition to select a different candidate.
+fn composition(prefix: &str, b: &TextBuffer, limit: usize) -> (String, usize) {
+    let text = b.preedit();
+    let cursor = b.preedit_cursor();
+    let start = ceil_boundary(text, cursor.saturating_sub(limit));
+    let end = floor_boundary(text, start.saturating_add(limit).min(text.len()));
+    let mut s = prefix[..floor_boundary(prefix, limit - (end - start))].to_owned();
+    let caret = s.len() + cursor - start;
+    s.push_str(&text[start..end].replace(['\r', '\n'], " "));
+    (s, caret)
 }
 impl CodeViewport {
     /// Move vertically, keeping the last page filled.
@@ -117,7 +122,8 @@ impl CodeViewport {
         let x = if b.preedit().is_empty() {
             measure(prefix)
         } else {
-            measure(&composition(prefix, b.preedit(), area.budget))
+            let (display, caret) = composition(prefix, b, area.budget);
+            measure(&display[..caret])
         };
         self.left = self
             .left
@@ -196,9 +202,9 @@ impl CodeViewport {
                 let before = sel.start.0 - offset;
                 let end_line = b.line(last).unwrap_or_default();
                 let after = sel.end.0 - b.line_start(last).unwrap_or_default().0;
-                let mut display =
-                    composition(&line[start.min(before)..before], b.preedit(), area.budget);
-                head = Some(display.len());
+                let (mut display, caret) =
+                    composition(&line[start.min(before)..before], b, area.budget);
+                head = Some(caret);
                 let suffix = &end_line[after..];
                 display.push_str(
                     &suffix[..floor_boundary(suffix, area.budget.saturating_sub(display.len()))],

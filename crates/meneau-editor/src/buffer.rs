@@ -49,6 +49,7 @@ pub struct TextBuffer {
     text: String,
     selection: RawSelection,
     preedit: String,
+    preedit_cursor: usize,
     starts: Lines,
     state: Revision,
     saved: Revision,
@@ -115,6 +116,7 @@ impl TextBuffer {
             limit: usize::MAX,
             selection: RawSelection::default(),
             preedit: String::new(),
+            preedit_cursor: 0,
             undo: VecDeque::new(),
             redo: vec![],
             bytes: 0,
@@ -177,8 +179,18 @@ impl TextBuffer {
     }
     /// Update the overlay without modifying the document revision.
     pub fn set_preedit(&mut self, t: &str) {
+        self.set_preedit_at(t, t.len());
+    }
+    /// Replace the IME overlay, keeping its active UTF-8 byte offset separate
+    /// from the document selection. Clamp invalid offsets to the previous cluster.
+    pub fn set_preedit_at(&mut self, t: &str, offset: usize) {
         self.preedit.clear();
-        self.preedit.push_str(t)
+        self.preedit.push_str(t);
+        self.preedit_cursor = crate::floor_boundary(t, offset.min(t.len()));
+    }
+    /// Active caret byte offset in the current composition, zero when inactive.
+    pub fn preedit_cursor(&self) -> usize {
+        self.preedit_cursor.min(self.preedit.len())
     }
     /// Preview the replacement at the current selection.
     pub fn displayed(&self) -> String {

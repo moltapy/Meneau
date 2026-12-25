@@ -44,8 +44,9 @@ impl<'a, F: Fn(&str) -> f32> Flow<'a, F> {
             let mut text = prefix
                 [ceil_boundary(prefix, prefix.len().saturating_sub(area.budget))..]
                 .to_owned();
-            text.push_str(&composition("", b.preedit(), area.budget));
-            byte = text.len();
+            let (preedit, caret) = composition("", b, area.budget);
+            byte = text.len() + caret;
+            text.push_str(&preedit);
             text.push_str(&suffix[..floor_boundary(suffix, area.budget)]);
             byte = ceil_boundary(&text, byte);
             text
@@ -439,6 +440,26 @@ mod tests {
         assert_eq!(b.selection().focus, RawByteOffset(10));
         v.scroll(&b, area(), -50, width);
         assert_eq!(v.layout(&b, area(), width).rows[0].text, "abcd");
+    }
+    #[test]
+    fn ime_cursor_follows_intermediate_clusters_without_editing() {
+        let mut b = TextBuffer::new(DocumentId(2), "abc".into());
+        b.select_to(RawByteOffset(1), false);
+        let mut v = WrappedViewport::default();
+        b.set_preedit_at("你好世界", 4);
+        assert_eq!(b.preedit_cursor(), 3);
+        let first = v.layout(&b, area(), width).caret.unwrap();
+        b.set_preedit("你好世界");
+        let last = v.layout(&b, area(), width).caret.unwrap();
+        assert!(first.y < last.y);
+        b.set_preedit_at("你好世界", 0);
+        v.reveal(&b, area(), width);
+        let head = v.layout(&b, area(), width).caret.unwrap();
+        assert!(head.x < first.x);
+        let code = CodeViewport::default();
+        let rect = code.layout(&b, area(), width).caret.unwrap();
+        assert_eq!(head.x, rect.x);
+        assert_eq!(b.text(), "abc");
     }
     #[test]
     fn unicode_breaks_and_ime_never_split_source_clusters() {

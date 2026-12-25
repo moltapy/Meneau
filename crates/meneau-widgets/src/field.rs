@@ -93,7 +93,7 @@ impl<'a> TextArea<'a> {
         let focus = if b.preedit().is_empty() {
             b.selection().focus.0
         } else {
-            sel.start.0 + b.preedit().len()
+            sel.start.0 + b.preedit_cursor()
         };
         let w = self.bounds.width.max(1.);
         let h = self.bounds.height.max(1.);

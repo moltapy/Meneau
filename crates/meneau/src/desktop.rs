@@ -61,6 +61,12 @@ impl From<a11y::Event> for Wake {
 
 /// Application interface. Only the host consumes platform events and presents frames.
 pub trait DesktopProgram {
+    /// Optionally share a text engine with application-side layout. The host
+    /// installs fonts once and borrows the engine for measurement and paint.
+    /// Release application borrows before committing a frame or invoking layout.
+    fn shared_fonts(&self) -> Option<Rc<RefCell<CosmicTextEngine>>> {
+        None
+    }
     /// Install application fonts once, before measuring or painting any window.
     fn install_fonts(&self, _fonts: &mut CosmicTextEngine) {}
     /// Configure a new hidden native window. Keep a weak reference if needed.
@@ -762,8 +768,10 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
     if let Some(g) = app.graphics() {
         g.listen(proxy.clone())
     }
-    let mut fonts = CosmicTextEngine::new();
-    app.install_fonts(&mut fonts);
+    let fonts = app
+        .shared_fonts()
+        .unwrap_or_else(|| Rc::new(RefCell::new(CosmicTextEngine::new())));
+    app.install_fonts(&mut fonts.borrow_mut());
     let mut host = Host {
         quitting: false,
         tray: lifecycle::ManagedTray::start(&mut app, proxy.clone()),
@@ -773,7 +781,7 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
         effects: BTreeMap::new(),
         registry: WindowRegistry::new(policy),
         surfaces: BTreeMap::new(),
-        fonts: Rc::new(RefCell::new(fonts)),
+        fonts,
         error: None,
     };
     event_loop.run_app(&mut host).map_err(|e| e.to_string())?;

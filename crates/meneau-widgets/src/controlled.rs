@@ -43,7 +43,10 @@ impl ControlledTextArea {
         if let Some(ime) = view.composition() {
             focused = contains(s.range().start);
             if focused {
-                buffer.set_preedit(&ime.preedit);
+                buffer.set_preedit_at(
+                    &ime.preedit,
+                    ime.cursor.as_ref().map_or(ime.preedit.len(), |r| r.end),
+                );
             }
         }
         Ok(Self {

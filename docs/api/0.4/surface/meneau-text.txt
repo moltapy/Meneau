@@ -231,6 +231,7 @@ pub fn meneau_text::CosmicTextEngine::has_fonts(&self) -> bool
 pub fn meneau_text::CosmicTextEngine::layout_handle(&mut self, alloc::rcs::arc::Arc<str>, u64, &meneau_text::TextStyle, core::option::Option<f32>, meneau_core::appearance::TextDirection, f32) -> core::result::Result<meneau_core::text::LayoutHandle, meneau_text::TextError>
 pub fn meneau_text::CosmicTextEngine::load_font_data(&mut self, alloc::vec::Vec<u8>)
 pub fn meneau_text::CosmicTextEngine::load_font_file(&mut self, impl core::convert::AsRef<std::path::Path>) -> core::io::error::Result<()>
+pub fn meneau_text::CosmicTextEngine::load_static_font(&mut self, &'static [u8])
 pub fn meneau_text::CosmicTextEngine::measure(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<meneau_core::geometry::Size, meneau_text::TextError>
 pub fn meneau_text::CosmicTextEngine::new() -> Self
 pub fn meneau_text::CosmicTextEngine::new_empty() -> Self

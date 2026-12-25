@@ -258,6 +258,7 @@ pub fn meneau_editor::TextBuffer::navigate(&mut self, meneau_editor::Motion, boo
 pub fn meneau_editor::TextBuffer::new(meneau_core::identity::DocumentId, alloc::string::String) -> Self
 pub fn meneau_editor::TextBuffer::offset_to_line(&self, meneau_editor::RawByteOffset) -> core::option::Option<usize>
 pub fn meneau_editor::TextBuffer::preedit(&self) -> &str
+pub fn meneau_editor::TextBuffer::preedit_cursor(&self) -> usize
 pub fn meneau_editor::TextBuffer::read(&self, core::ops::range::Range<meneau_editor::RawByteOffset>) -> core::option::Option<meneau_editor::TextSlice<'_>>
 pub fn meneau_editor::TextBuffer::read_line_window(&self, usize, core::ops::range::Range<meneau_editor::LineByteOffset>) -> core::option::Option<meneau_editor::TextSlice<'_>>
 pub fn meneau_editor::TextBuffer::read_lines(&self, core::ops::range::Range<usize>) -> core::option::Option<meneau_editor::TextSlice<'_>>
@@ -272,6 +273,7 @@ pub fn meneau_editor::TextBuffer::selection(&self) -> meneau_editor::RawSelectio
 pub fn meneau_editor::TextBuffer::set_byte_limit(&mut self, usize)
 pub fn meneau_editor::TextBuffer::set_history_budget(&mut self, usize)
 pub fn meneau_editor::TextBuffer::set_preedit(&mut self, &str)
+pub fn meneau_editor::TextBuffer::set_preedit_at(&mut self, &str, usize)
 pub fn meneau_editor::TextBuffer::text(&self) -> &str
 pub fn meneau_editor::TextBuffer::undo(&mut self) -> bool
 pub fn meneau_editor::TextDelta::clone(&self) -> Self
