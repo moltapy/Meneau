@@ -1084,10 +1084,14 @@ impl<A> Button<'_, '_, A> {
         self.variant = Variant::Ghost;
         self
     }
-    /// Override idle background.
-    pub fn fill(mut self, c: Color) -> Self {
+    /// Override the idle background, matching [`Stack::background`].
+    pub fn background(mut self, c: Color) -> Self {
         self.fill = Some(c);
         self
+    }
+    /// Alias for [`Self::background`]. The most recent call wins.
+    pub fn fill(self, c: Color) -> Self {
+        self.background(c)
     }
     /// Override foreground.
     pub fn color(mut self, c: Color) -> Self {

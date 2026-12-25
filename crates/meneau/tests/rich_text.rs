@@ -301,3 +301,18 @@ fn borrowed_labels_accept_mutable_input_without_retaining_it() {
     assert!(actual == expected);
     assert!(title.is_empty() && bytes.is_empty());
 }
+
+#[test]
+fn button_background_matches_fill_and_preserves_last_call_wins() {
+    for t in [Theme::light(), Theme::dark()] {
+        let legacy = render(t, |ui| ui.button("Play").fill(t.accent).build());
+        let current = render(t, |ui| {
+            ui.button("Play").fill(t.panel).background(t.accent).build()
+        });
+        let reverse = render(t, |ui| {
+            ui.button("Play").background(t.panel).fill(t.accent).build()
+        });
+        assert!(legacy == current && legacy == reverse);
+        assert!(legacy != render(t, |ui| ui.button("Play").background(t.panel).build()));
+    }
+}
