@@ -105,6 +105,31 @@ fn keyed_reorder_and_remount() {
     assert!(!other.is_mount_alive(saved.0));
 }
 #[test]
+fn unchanged_hover_does_not_request_frames_or_accumulate_transactions() {
+    let mut k = window();
+    let root = install(&mut k, &[1], WidgetKind::Button);
+    let id = k.node(root).unwrap().children[0];
+    commit(&mut k);
+    assert!(!k.has_pending_changes());
+    k.hover(Some(id));
+    assert!(k.has_pending_changes());
+    commit(&mut k);
+    for _ in 0..10_000 {
+        k.hover(Some(id));
+    }
+    assert!(!k.has_pending_changes());
+    assert!(commit(&mut k).trace.diagnostics.transactions.is_empty());
+    k.hover(None);
+    assert!(k.has_pending_changes());
+    let frame = k.prepare_frame().unwrap();
+    assert!(k.retry_frame(frame.token));
+    assert!(k.has_pending_changes());
+    commit(&mut k);
+    assert!(!k.has_pending_changes());
+    k.request_accessibility_snapshot();
+    assert!(k.has_pending_changes());
+}
+#[test]
 fn hover_focus_and_intervening_damage() {
     let mut k = window();
     let root = install(&mut k, &[1, 2, 3, 4], WidgetKind::Button);

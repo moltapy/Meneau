@@ -75,6 +75,7 @@ pub fn meneau::desktop::DesktopProgram::presented(&mut self, &meneau_kernel::fra
 pub fn meneau::desktop::DesktopProgram::project(&mut self, &mut meneau_kernel::tree::Kernel) -> core::result::Result<(), meneau_kernel::description::ProjectionError>
 pub fn meneau::desktop::DesktopProgram::project_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
 pub fn meneau::desktop::DesktopProgram::recover(&mut self) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::DesktopProgram::redraw_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
 pub fn meneau::desktop::DesktopProgram::render(&mut self, &meneau_kernel::tree::Kernel, (u32, u32), f32) -> core::option::Option<core::result::Result<meneau_render::types::Image, alloc::string::String>>
 pub fn meneau::desktop::DesktopProgram::shared_fonts(&self) -> core::option::Option<alloc::rcs::rc::Rc<core::cell::RefCell<meneau_text::cosmic::CosmicTextEngine>>>
 pub fn meneau::desktop::DesktopProgram::start(&mut self, winit::event_loop::EventLoopProxy<meneau::desktop::Wake>)
@@ -88,6 +89,7 @@ pub fn meneau::desktop::EditorResponse::fmt(&self, &mut core::fmt::Formatter<'_>
 pub fn meneau::desktop::Effects<'_, P>::drain<A: core::marker::Send + 'static>(&mut self, &mut meneau_view::CommandQueue<A>, fn(&mut P, &mut meneau_kernel::tree::Kernel, A) -> meneau::desktop::Refresh) -> usize
 pub fn meneau::desktop::Effects<'_, P>::spawn<A: core::marker::Send + 'static>(&mut self, meneau_core::identity::MountId, impl core::ops::function::FnOnce() -> A + core::marker::Send + 'static, fn(&mut P, &mut meneau_kernel::tree::Kernel, A) -> meneau::desktop::Refresh) -> core::io::error::Result<()>
 pub fn meneau::desktop::Effects<'_, P>::subscribe<A: core::clone::Clone + 'static>(&mut self, meneau_core::identity::MountId, meneau_view::time::Subscription<A>, fn(&mut P, &mut meneau_kernel::tree::Kernel, A) -> meneau::desktop::Refresh)
+pub fn meneau::desktop::Graphics::compact(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
 pub fn meneau::desktop::Graphics::info(&self) -> wgpu_types::adapter::AdapterInfo
 pub fn meneau::desktop::Graphics::new(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
 pub fn meneau::desktop::Graphics::present_timings(&self, &meneau_kernel::frame::FrameTraceRecord) -> core::option::Option<meneau::desktop::PresentTimings>
@@ -127,6 +129,7 @@ pub fn meneau::desktop::SingleWindow<P>::presented(&mut self, &meneau_kernel::fr
 pub fn meneau::desktop::SingleWindow<P>::project(&mut self, &mut meneau_kernel::tree::Kernel) -> core::result::Result<(), meneau_kernel::description::ProjectionError>
 pub fn meneau::desktop::SingleWindow<P>::project_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
 pub fn meneau::desktop::SingleWindow<P>::recover(&mut self) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::SingleWindow<P>::redraw_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
 pub fn meneau::desktop::SingleWindow<P>::render(&mut self, &meneau_kernel::tree::Kernel, (u32, u32), f32) -> core::option::Option<core::result::Result<meneau_render::types::Image, alloc::string::String>>
 pub fn meneau::desktop::SingleWindow<P>::run(self) -> core::result::Result<(), alloc::string::String>
 pub fn meneau::desktop::SingleWindow<P>::shared_fonts(&self) -> core::option::Option<alloc::rcs::rc::Rc<core::cell::RefCell<meneau_text::cosmic::CosmicTextEngine>>>
@@ -177,6 +180,7 @@ pub meneau::desktop::Graphics::device: wgpu::api::device::Device
 pub meneau::desktop::Graphics::generation: meneau_render::gpu::viewport::DeviceGeneration
 pub meneau::desktop::Graphics::queue: wgpu::api::queue::Queue
 pub meneau::desktop::PresentTimings::acquire: core::time::Duration
+pub meneau::desktop::PresentTimings::background_acquire: core::option::Option<core::time::Duration>
 pub meneau::desktop::PresentTimings::blit: core::time::Duration
 pub meneau::desktop::PresentTimings::compose: core::time::Duration
 pub meneau::desktop::PresentTimings::damage: core::time::Duration

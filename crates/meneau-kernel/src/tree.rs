@@ -992,6 +992,15 @@ impl Kernel {
     pub fn request_accessibility_snapshot(&mut self) {
         self.full_semantics = true
     }
+    /// Uncommitted kernel work, independent of exposure events and application overlays.
+    pub fn has_pending_changes(&self) -> bool {
+        self.geometry
+            || !self.dirty.is_empty()
+            || !self.damage.is_none()
+            || self.full_semantics
+            || !self.removed.is_empty()
+            || self.has_transitions()
+    }
     /// True until the last animated fill reaches its target or is unmounted.
     pub fn has_transitions(&self) -> bool {
         !self.transitions.is_empty()

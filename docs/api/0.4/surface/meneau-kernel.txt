@@ -244,6 +244,7 @@ pub fn meneau_kernel::Kernel::drag_fraction(&self, meneau_core::geometry::Point)
 pub fn meneau_kernel::Kernel::drop(&mut self)
 pub fn meneau_kernel::Kernel::finish_ime(&mut self, meneau_core::identity::MountId) -> bool
 pub fn meneau_kernel::Kernel::focus(&self) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::has_pending_changes(&self) -> bool
 pub fn meneau_kernel::Kernel::has_transitions(&self) -> bool
 pub fn meneau_kernel::Kernel::hit_test(&self, meneau_core::geometry::Point) -> core::option::Option<meneau_kernel::NodeId>
 pub fn meneau_kernel::Kernel::hover(&mut self, core::option::Option<meneau_kernel::NodeId>)

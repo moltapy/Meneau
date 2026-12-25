@@ -404,10 +404,10 @@ impl Kernel {
     }
     /// Resolve hover from the geometric hit using the same owner as a press.
     pub fn hover(&mut self, target: Option<NodeId>) {
-        self.begin();
         let target = target.and_then(|id| self.pointer_owner(id));
         let old = self.interaction.hover;
         if old != target {
+            self.begin();
             self.interaction.hover = target;
             for id in [old, target].into_iter().flatten() {
                 self.mark(id, DirtyFlags::PAINT_PROP)

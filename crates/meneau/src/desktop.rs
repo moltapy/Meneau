@@ -129,6 +129,11 @@ pub trait DesktopProgram {
     fn project_after_motion(&self, _k: &Kernel) -> bool {
         false
     }
+    /// Paint custom overlays on pointer motion even when neither the kernel
+    /// nor the application requested an update. Defaults to true for custom canvases.
+    fn redraw_after_motion(&self, _k: &Kernel) -> bool {
+        true
+    }
     /// Whether a change originating elsewhere affects this window.
     fn needs_update(&self, _k: &Kernel) -> bool {
         true
@@ -191,6 +196,8 @@ struct Surface {
     gpu: Option<graphics::Target>,
     #[cfg(feature = "render")]
     present_start: Option<std::time::Instant>,
+    #[cfg(feature = "render")]
+    retry_at: Option<std::time::Instant>,
     adapter: a11y::Adapter,
     hidden: bool,
     pending_close: lifecycle::PendingClose,
@@ -251,6 +258,8 @@ impl Surface {
             gpu: None,
             #[cfg(feature = "render")]
             present_start: None,
+            #[cfg(feature = "render")]
+            retry_at: None,
             window: w,
             adapter,
             hidden: false,
@@ -275,12 +284,28 @@ impl Surface {
     ) -> Result<bool, String> {
         #[cfg(feature = "render")]
         {
+            if self
+                .retry_at
+                .is_some_and(|due| std::time::Instant::now() < due)
+            {
+                return Ok(false);
+            }
+            self.retry_at = None;
             self.present_start = app.graphics().and_then(Graphics::timing_start);
         }
         let (w, h) = self.window.inner_size().into();
         let (Some(width), Some(height)) = (NonZeroU32::new(w), NonZeroU32::new(h)) else {
             return Ok(false);
         };
+        #[cfg(all(windows, feature = "render"))]
+        if let Some(t) = &mut self.gpu {
+            // More input while waiting only updates the model. Keep project
+            // set until the latest state can be displayed.
+            if !t.ready() {
+                return Ok(false);
+            }
+            t.begin_acquire(&self.window, (w, h));
+        }
         let scale = self.window.scale_factor() as f32;
         self.kernel
             .resize(Size::new(w as f32 / scale, h as f32 / scale));
@@ -291,6 +316,12 @@ impl Surface {
         }
         if self.kernel.take_ime_reset() {
             window::cancel_ime(&self.window);
+        }
+        // Yield before a frame token or an accessibility delta is consumed.
+        // The worker requests a redraw when DXGI releases the back buffer.
+        #[cfg(all(windows, feature = "render"))]
+        if self.gpu.as_ref().is_some_and(|t| !t.ready()) {
+            return Ok(false);
         }
         let Some(frame) = self.kernel.prepare_frame() else {
             return Ok(false);
@@ -384,6 +415,10 @@ impl Surface {
         })();
         if matches!(result, Ok(false)) {
             self.kernel.retry_frame(frame.token);
+            #[cfg(feature = "render")]
+            if self.retry_at.is_some() {
+                return Ok(false);
+            }
             self.window.request_redraw();
             return Ok(false);
         }
@@ -549,6 +584,15 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                     }
                 }
             }
+            #[cfg(feature = "render")]
+            if let Some(due) = s.retry_at {
+                if std::time::Instant::now() >= due {
+                    s.retry_at = None;
+                    s.window.request_redraw();
+                } else {
+                    deadline = deadline.into_iter().chain(Some(due)).min();
+                }
+            }
         }
         if reconcile {
             self.reconcile(el);
@@ -592,6 +636,7 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 }
                 for s in self.surfaces.values_mut() {
                     s.gpu = None;
+                    s.retry_at = None;
                 }
                 if let Err(error) = self.app.recover() {
                     self.error = Some(error);
@@ -757,7 +802,12 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             Native::CursorMoved { .. } | Native::CursorLeft { .. }
         ) {
             s.project |= range_change || self.app.project_after_motion(&s.kernel);
-            s.window.request_redraw()
+            if s.project
+                || s.kernel.has_pending_changes()
+                || self.app.redraw_after_motion(&s.kernel)
+            {
+                s.window.request_redraw()
+            }
         } else {
             s.project = true;
             self.reconcile(el)

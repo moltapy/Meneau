@@ -1,9 +1,12 @@
 //! Windows own swapchains, while the application shares one logical device.
+#[cfg(windows)]
+mod acquire;
 use super::*;
 use crate::render::{DeviceGeneration, GpuRenderer};
 use std::time::{Duration, Instant};
 
-/// Non-overlapping host times for one successful GPU presentation.
+/// Host times for one successful GPU presentation. The background
+/// acquisition interval can overlap application work and event dispatch.
 /// No GPU synchronization or timestamp queries are required.
 #[derive(Clone, Copy, Debug, Default)]
 #[non_exhaustive]
@@ -14,7 +17,10 @@ pub struct PresentTimings {
     pub prepare: Duration,
     /// Time spent finishing the command encoder.
     pub finish: Duration,
-    /// Swapchain acquisition, including any wait for a free texture.
+    /// Wall time in a worker's swapchain call, if used. Do not add this to
+    /// the foreground timings. It may overlap projection and event handling.
+    pub background_acquire: Option<Duration>,
+    /// Foreground swapchain acquisition or retrieval of a completed result.
     pub acquire: Duration,
     /// View setup, application composition, overlays and physical scaling.
     pub compose: Duration,
@@ -47,14 +53,20 @@ pub struct Graphics {
 impl Graphics {
     /// Open a high-performance hardware adapter.
     pub fn new(generation: DeviceGeneration) -> Result<Self, String> {
-        Self::open(generation, false)
+        Self::open(generation, false, false)
+    }
+    /// Open a device for desktop UIs without large plugin resource tables.
+    /// On DX12, use growing memory blocks and 65,536 non-sampler bindings
+    /// across all windows. Use [Self::new] for larger binding budgets.
+    pub fn compact(generation: DeviceGeneration) -> Result<Self, String> {
+        Self::open(generation, false, true)
     }
     /// Enable nonblocking viewport timestamp queries if the adapter supports them.
     /// Otherwise report host encode intervals only.
     pub fn profiled(generation: DeviceGeneration) -> Result<Self, String> {
-        Self::open(generation, true)
+        Self::open(generation, true, false)
     }
-    fn open(generation: DeviceGeneration, profile: bool) -> Result<Self, String> {
+    fn open(generation: DeviceGeneration, profile: bool, compact: bool) -> Result<Self, String> {
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
         #[cfg(windows)]
         {
@@ -70,8 +82,18 @@ impl Graphics {
             ..Default::default()
         }))
         .map_err(|e| e.to_string())?;
+        let compact = compact && cfg!(windows);
+        let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
+        if compact {
+            limits.max_non_sampler_bindings = 65_536;
+        }
         let (device, queue) = pollster::block_on(
             adapter.request_device(&wgpu::DeviceDescriptor {
+                memory_hints: if compact {
+                    wgpu::MemoryHints::MemoryUsage
+                } else {
+                    wgpu::MemoryHints::Performance
+                },
                 required_features: if profile
                     && adapter
                         .features()
@@ -81,8 +103,7 @@ impl Graphics {
                 } else {
                     wgpu::Features::empty()
                 },
-                required_limits: wgpu::Limits::downlevel_defaults()
-                    .using_resolution(adapter.limits()),
+                required_limits: limits,
                 ..Default::default()
             }),
         )
@@ -134,7 +155,9 @@ impl Graphics {
     }
 }
 pub(super) struct Target {
-    surface: wgpu::Surface<'static>,
+    #[cfg(windows)]
+    acquisition: acquire::Acquisition,
+    surface: Arc<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
     renderer: GpuRenderer,
     retained: Option<wgpu::TextureView>,
@@ -185,13 +208,25 @@ impl Target {
         .map_err(|e| e.to_string())?;
         surface.configure(&gfx.device, &config);
         Ok(Self {
-            surface,
+            #[cfg(windows)]
+            acquisition: Default::default(),
+            surface: Arc::new(surface),
             retained: Self::color_target(gfx, &config),
             previous: None,
             config,
             renderer,
             generation: gfx.generation,
         })
+    }
+    #[cfg(windows)]
+    pub(super) fn begin_acquire(&mut self, window: &Arc<Window>, size: (u32, u32)) {
+        if size == (self.config.width, self.config.height) {
+            self.acquisition.begin(&self.surface, window);
+        }
+    }
+    #[cfg(windows)]
+    pub(super) fn ready(&self) -> bool {
+        self.acquisition.ready()
     }
     pub(super) fn present(
         surface: &mut Surface,
@@ -212,7 +247,14 @@ impl Target {
             *slot = Some(Self::new(gfx, window.clone(), size)?);
         }
         let t = slot.as_mut().ok_or("missing surface")?;
+        #[cfg(windows)]
+        let mut acquired = t.acquisition.take();
+        #[cfg(not(windows))]
+        let acquired: Option<(Acquired, Duration)> = None;
         if (t.config.width, t.config.height) != size {
+            // A live SurfaceTexture prevents reconfiguration.
+            #[cfg(windows)]
+            drop(acquired.take());
             t.renderer
                 .resize(size.0, size.1)
                 .map_err(|e| e.to_string())?;
@@ -234,14 +276,33 @@ impl Target {
                 dt
             })
         };
-        let (frame, refresh) = match t.surface.get_current_texture() {
+        let background_acquire = acquired.as_ref().map(|(_, elapsed)| *elapsed);
+        #[cfg(windows)]
+        let start = Instant::now();
+        let outcome = acquired.map_or_else(|| t.surface.get_current_texture(), |(frame, _)| frame);
+        #[cfg(windows)]
+        if t.retained.is_some() {
+            t.acquisition
+                .observe(background_acquire.unwrap_or_else(|| start.elapsed()));
+        }
+        let (frame, refresh) = match outcome {
             Acquired::Success(frame) => (frame, false),
             Acquired::Suboptimal(frame) => (frame, true),
             Acquired::Lost => {
                 *slot = None;
                 return Ok(false);
             }
-            Acquired::Timeout | Acquired::Occluded => return Ok(false),
+            Acquired::Timeout | Acquired::Occluded => {
+                // Immediate retries would keep WM_PAINT and the GPU busy even
+                // while the compositor cannot display the window.
+                let delay = if matches!(outcome, Acquired::Occluded) {
+                    100
+                } else {
+                    16
+                };
+                surface.retry_at = Some(Instant::now() + Duration::from_millis(delay));
+                return Ok(false);
+            }
             Acquired::Outdated => {
                 t.surface.configure(&gfx.device, &t.config);
                 return Ok(false);
@@ -262,6 +323,7 @@ impl Target {
         let mut timing = PresentTimings {
             host_start: surface.present_start,
             prepare,
+            background_acquire,
             acquire,
             compose,
             ..Default::default()
