@@ -63,6 +63,7 @@ pub fn meneau::desktop::DesktopProgram::compose(&mut self, &meneau_kernel::tree:
 pub fn meneau::desktop::DesktopProgram::compose_scene(&self, &meneau_kernel::tree::Kernel) -> meneau_core::scene::Scene
 pub fn meneau::desktop::DesktopProgram::effects(&mut self, &meneau_kernel::tree::Kernel, &mut meneau::desktop::Effects<'_, Self>) where Self: core::marker::Sized
 pub fn meneau::desktop::DesktopProgram::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>
+pub fn meneau::desktop::DesktopProgram::graphics_pending(&self) -> bool
 pub fn meneau::desktop::DesktopProgram::input(&mut self, &mut meneau_kernel::tree::Kernel, &winit::event::WindowEvent, core::option::Option<meneau_kernel::input::Delivery>)
 pub fn meneau::desktop::DesktopProgram::inspect(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
 pub fn meneau::desktop::DesktopProgram::install_fonts(&self, &mut meneau_text::cosmic::CosmicTextEngine)
@@ -115,6 +116,7 @@ pub fn meneau::desktop::SingleWindow<P>::compose_scene(&self, &meneau_kernel::tr
 pub fn meneau::desktop::SingleWindow<P>::dynamic_theme(self, fn(&<P as meneau_view::AppProjection>::State) -> meneau_theme::palette::Theme) -> Self
 pub fn meneau::desktop::SingleWindow<P>::effects(&mut self, &meneau_kernel::tree::Kernel, &mut meneau::desktop::Effects<'_, Self>)
 pub fn meneau::desktop::SingleWindow<P>::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>
+pub fn meneau::desktop::SingleWindow<P>::graphics_pending(&self) -> bool
 pub fn meneau::desktop::SingleWindow<P>::input(&mut self, &mut meneau_kernel::tree::Kernel, &winit::event::WindowEvent, core::option::Option<meneau_kernel::input::Delivery>)
 pub fn meneau::desktop::SingleWindow<P>::inspect(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
 pub fn meneau::desktop::SingleWindow<P>::install_fonts(&self, &mut meneau_text::cosmic::CosmicTextEngine)

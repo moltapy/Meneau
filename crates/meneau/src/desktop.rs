@@ -152,10 +152,18 @@ pub trait DesktopProgram {
     fn animate(&mut self, _k: &mut Kernel) -> bool {
         false
     }
-    /// Optional device shared by all application windows.
+    /// Optional device shared by all application windows. A program can
+    /// install a new generation in `wake` after initializing it off-thread.
+    /// Returning None uses the software presenter.
     #[cfg(feature = "render")]
     fn graphics(&self) -> Option<&Graphics> {
         None
+    }
+    /// True during a temporary software presentation while a device opens.
+    /// Avoid retaining full-size CPU render targets between these frames.
+    #[cfg(feature = "render")]
+    fn graphics_pending(&self) -> bool {
+        false
     }
     /// Recreate a lost shared device after all surfaces have been discarded.
     #[cfg(feature = "render")]
@@ -202,7 +210,7 @@ struct Surface {
     hidden: bool,
     pending_close: lifecycle::PendingClose,
     accessibility_active: bool,
-    buffer: softbuffer::Surface<Arc<Window>, Arc<Window>>,
+    buffer: Option<softbuffer::Surface<Arc<Window>, Arc<Window>>>,
     window: Arc<Window>,
     kernel: Kernel,
     pointer: window::pointer::PointerAdapter,
@@ -245,8 +253,6 @@ impl Surface {
         #[cfg(windows)]
         window::set_erase_background(&w, [28, 32, 42]).map_err(|e| e.to_string())?;
         let adapter = a11y::Adapter::with_event_loop_proxy(el, &w, proxy);
-        let context = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
-        let buffer = softbuffer::Surface::new(&context, w.clone()).map_err(|e| e.to_string())?;
         let size = w.inner_size().to_logical::<f32>(w.scale_factor());
         let kernel =
             Kernel::with_text_measure(key, Size::new(size.width, size.height), move |run| {
@@ -265,7 +271,7 @@ impl Surface {
             hidden: false,
             pending_close: Default::default(),
             accessibility_active: false,
-            buffer,
+            buffer: None,
             kernel,
             pointer: Default::default(),
             renderer: None,
@@ -351,6 +357,10 @@ impl Surface {
         let result = (|| {
             #[cfg(feature = "render")]
             if app.graphics().is_some() {
+                // A program may start in software while a device opens. Release
+                // the CPU backing store before allocating the swapchain.
+                self.buffer = None;
+                self.renderer = None;
                 return graphics::Target::present(
                     self,
                     &mut frame.trace,
@@ -400,13 +410,24 @@ impl Surface {
                     }
                 }
             };
+            #[cfg(feature = "render")]
+            if app.graphics_pending() {
+                self.renderer = None;
+            }
             if (image.width(), image.height()) != (w, h) {
                 return Err("surface size mismatch".to_owned());
             }
-            self.buffer
-                .resize(width, height)
-                .map_err(|e| e.to_string())?;
-            let mut buffer = self.buffer.buffer_mut().map_err(|e| e.to_string())?;
+            if self.buffer.is_none() {
+                let context =
+                    softbuffer::Context::new(self.window.clone()).map_err(|e| e.to_string())?;
+                self.buffer = Some(
+                    softbuffer::Surface::new(&context, self.window.clone())
+                        .map_err(|e| e.to_string())?,
+                );
+            }
+            let surface = self.buffer.as_mut().expect("initialized software surface");
+            surface.resize(width, height).map_err(|e| e.to_string())?;
+            let mut buffer = surface.buffer_mut().map_err(|e| e.to_string())?;
             for (dst, [r, g, b, _]) in buffer.iter_mut().zip(image.pixels().as_chunks::<4>().0) {
                 *dst = u32::from_be_bytes([0, *r, *g, *b]);
             }
@@ -437,6 +458,8 @@ impl Surface {
     }
 }
 struct Host<P> {
+    #[cfg(feature = "render")]
+    generation: Option<crate::render::DeviceGeneration>,
     tray: Option<lifecycle::ManagedTray>,
     quitting: bool,
     app: P,
@@ -450,6 +473,22 @@ struct Host<P> {
 }
 impl<P: DesktopProgram> Host<P> {
     fn reconcile(&mut self, el: &ActiveEventLoop) {
+        #[cfg(feature = "render")]
+        {
+            let graphics = self.app.graphics();
+            let generation = graphics.map(|g| g.generation);
+            if self.generation != generation {
+                self.generation = generation;
+                if let Some(g) = graphics {
+                    g.listen(self.proxy.clone());
+                }
+                for s in self.surfaces.values_mut() {
+                    s.gpu = None;
+                    s.retry_at = None;
+                    s.project = true;
+                }
+            }
+        }
         for change in self.registry.changes(&self.app.windows()) {
             let event = match change {
                 WindowChange::Create(key, d) => {
@@ -637,15 +676,14 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 for s in self.surfaces.values_mut() {
                     s.gpu = None;
                     s.retry_at = None;
+                    s.project = true;
                 }
                 if let Err(error) = self.app.recover() {
                     self.error = Some(error);
                     el.exit();
                     return;
                 }
-                if let Some(g) = self.app.graphics() {
-                    g.listen(self.proxy.clone())
-                }
+                self.generation = None;
             }
             Wake::Access(e) => {
                 let Some(s) = self
@@ -821,15 +859,13 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
         .map_err(|e| e.to_string())?;
     let proxy = event_loop.create_proxy();
     app.start(proxy.clone());
-    #[cfg(feature = "render")]
-    if let Some(g) = app.graphics() {
-        g.listen(proxy.clone())
-    }
     let fonts = app
         .shared_fonts()
         .unwrap_or_else(|| Rc::new(RefCell::new(CosmicTextEngine::new())));
     app.install_fonts(&mut fonts.borrow_mut());
     let mut host = Host {
+        #[cfg(feature = "render")]
+        generation: None,
         quitting: false,
         tray: lifecycle::ManagedTray::start(&mut app, proxy.clone()),
         app,
