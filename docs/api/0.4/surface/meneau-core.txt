@@ -1868,6 +1868,7 @@ pub fn meneau_core::Scene::clear(&mut self)
 pub fn meneau_core::Scene::clone(&self) -> Self
 pub fn meneau_core::Scene::command_eq(&self, &meneau_core::SceneCommand, &Self, &meneau_core::SceneCommand) -> bool
 pub fn meneau_core::Scene::commands(&self) -> &[meneau_core::SceneCommand]
+pub fn meneau_core::Scene::damage_since(&self, &Self) -> meneau_core::Damage
 pub fn meneau_core::Scene::default() -> Self
 pub fn meneau_core::Scene::draws_same(&self, &Self) -> bool
 pub fn meneau_core::Scene::eq(&self, &Self) -> bool

@@ -85,6 +85,7 @@ pub fn meneau::desktop::Effects<'_, P>::subscribe<A: core::clone::Clone + 'stati
 pub fn meneau::desktop::Graphics::info(&self) -> wgpu_types::adapter::AdapterInfo
 pub fn meneau::desktop::Graphics::new(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
 pub fn meneau::desktop::Graphics::profiled(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
+pub fn meneau::desktop::Graphics::with_incremental_paint(self) -> Self
 pub fn meneau::desktop::Refresh::clone(&self) -> Self
 pub fn meneau::desktop::Refresh::cmp(&self, &Self) -> core::cmp::Ordering
 pub fn meneau::desktop::Refresh::default() -> Self

@@ -4,6 +4,7 @@ use crate::render::{DeviceGeneration, GpuRenderer};
 /// A graphics device and the adapter used to configure each of its surfaces.
 pub struct Graphics {
     profile: bool,
+    incremental: bool,
     instance: wgpu::Instance,
     adapter: wgpu::Adapter,
     /// Shared plugin device.
@@ -58,12 +59,21 @@ impl Graphics {
         .map_err(|e| e.to_string())?;
         Ok(Self {
             profile,
+            incremental: false,
             instance,
             adapter,
             device,
             queue,
             generation,
         })
+    }
+    /// Retain a color target per window and compare physical scenes before
+    /// rasterization. This trades one texture and a final blit for partial paints.
+    /// Applications must keep their font resources stable between device resets.
+    #[must_use]
+    pub fn with_incremental_paint(mut self) -> Self {
+        self.incremental = true;
+        self
     }
     /// Driver and adapter diagnostics.
     pub fn info(&self) -> wgpu::AdapterInfo {
@@ -80,9 +90,36 @@ pub(super) struct Target {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     renderer: GpuRenderer,
+    retained: Option<wgpu::TextureView>,
+    previous: Option<crate::core::Scene>,
     generation: DeviceGeneration,
 }
 impl Target {
+    fn color_target(
+        gfx: &Graphics,
+        config: &wgpu::SurfaceConfiguration,
+    ) -> Option<wgpu::TextureView> {
+        gfx.incremental.then(|| {
+            gfx.device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("Meneau retained window"),
+                    size: wgpu::Extent3d {
+                        width: config.width,
+                        height: config.height,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: config.format,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    texture_binding_view_dimension: None,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default())
+        })
+    }
     fn new(gfx: &Graphics, window: Arc<Window>, size: (u32, u32)) -> Result<Self, String> {
         let surface = gfx
             .instance
@@ -102,6 +139,8 @@ impl Target {
         surface.configure(&gfx.device, &config);
         Ok(Self {
             surface,
+            retained: Self::color_target(gfx, &config),
+            previous: None,
             config,
             renderer,
             generation: gfx.generation,
@@ -131,6 +170,8 @@ impl Target {
                 .resize(size.0, size.1)
                 .map_err(|e| e.to_string())?;
             (t.config.width, t.config.height) = size;
+            t.previous = None;
+            t.retained = Self::color_target(gfx, &t.config);
             t.surface.configure(&gfx.device, &t.config);
         }
         let (frame, refresh) = match t.surface.get_current_texture() {
@@ -152,12 +193,32 @@ impl Target {
             t.renderer
                 .begin_viewport_trace(trace.frame_id, move || clock.elapsed());
         }
-        let mut scene = k.scene();
+        let mut scene = app.compose_scene(k);
         app.overlay(k, &mut scene);
         app.compose(k, &mut t.renderer, &mut scene, scale)?;
-        t.renderer
-            .render(&view, &scene.into_scaled(scale), fonts)
-            .map_err(|e| e.to_string())?;
+        let scene = scene.into_scaled(scale);
+        if let Some(target) = &t.retained {
+            let damage = t
+                .previous
+                .take()
+                .map_or(crate::core::Damage::Full, |old| scene.damage_since(&old));
+            if !damage.is_none() {
+                t.renderer
+                    .render_layers_damage(
+                        target,
+                        &[crate::render::RenderLayer::new(&scene)],
+                        &damage,
+                        fonts,
+                    )
+                    .map_err(|e| e.to_string())?;
+            }
+            t.renderer.blit(target, &view).map_err(|e| e.to_string())?;
+            t.previous = Some(scene);
+        } else {
+            t.renderer
+                .render(&view, &scene, fonts)
+                .map_err(|e| e.to_string())?;
+        }
         window.pre_present_notify();
         t.renderer.queue().present(frame);
         trace.diagnostics.viewports = t.renderer.take_viewport_timings();
