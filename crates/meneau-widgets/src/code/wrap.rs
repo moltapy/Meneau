@@ -112,7 +112,29 @@ impl<'a, F: Fn(&str) -> f32> Flow<'a, F> {
         let fits = |n| (self.measure)(&slice[..n]) <= width;
         let mut high = ceil_boundary(slice, 128.min(slice.len()));
         let mut low = 0;
-        while fits(high) {
+        loop {
+            let measured = (self.measure)(&slice[..high]);
+            if measured > width || !measured.is_finite() {
+                // Typing often crosses the edge by just one or two graphemes.
+                // Check those prefixes before shaping several unrelated halves.
+                // Keep the original search interval if neither prefix fits.
+                if high == slice.len() && measured - width <= self.area.height {
+                    let mut right = high;
+                    for _ in 0..2 {
+                        let left = floor_boundary(slice, right - 1);
+                        if left <= low {
+                            break;
+                        }
+                        if fits(left) {
+                            low = left;
+                            high = right;
+                            break;
+                        }
+                        right = left;
+                    }
+                }
+                break;
+            }
             if high == slice.len() {
                 return end;
             }
@@ -440,6 +462,18 @@ mod tests {
         assert_eq!(b.selection().focus, RawByteOffset(10));
         v.scroll(&b, area(), -50, width);
         assert_eq!(v.layout(&b, area(), width).rows[0].text, "abcd");
+    }
+    #[test]
+    fn a_small_wrap_overflow_probes_only_the_last_two_clusters() {
+        let b = TextBuffer::new(DocumentId(1), "你".repeat(32));
+        let area = CodeArea::new(Rect::new(0., 0., 302., 80.), 20.);
+        let calls = std::cell::Cell::new(0);
+        let f = Flow::new(&b, area, |text: &str| {
+            calls.set(calls.get() + 1);
+            text.chars().count() as f32 * 10.
+        });
+        assert_eq!(f.end(Pos::default()), 90);
+        assert_eq!(calls.get(), 3);
     }
     #[test]
     fn ime_cursor_follows_intermediate_clusters_without_editing() {
