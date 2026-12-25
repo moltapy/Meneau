@@ -1,0 +1,476 @@
+#[non_exhaustive] pub enum meneau_widgets::GridAction
+#[non_exhaustive] pub enum meneau_widgets::Icon
+impl core::clone::Clone for meneau_widgets::CodeArea
+impl core::clone::Clone for meneau_widgets::CodeViewport
+impl core::clone::Clone for meneau_widgets::GridAction
+impl core::clone::Clone for meneau_widgets::GridSort
+impl core::clone::Clone for meneau_widgets::Icon
+impl core::clone::Clone for meneau_widgets::RichText
+impl core::clone::Clone for meneau_widgets::SpanStyle
+impl core::clone::Clone for meneau_widgets::WrappedViewport
+impl core::cmp::Eq for meneau_widgets::GridAction
+impl core::cmp::Eq for meneau_widgets::GridSort
+impl core::cmp::PartialEq for meneau_widgets::GridAction
+impl core::cmp::PartialEq for meneau_widgets::GridSort
+impl core::cmp::PartialEq for meneau_widgets::RichText
+impl core::cmp::PartialEq for meneau_widgets::SpanStyle
+impl core::convert::From<&meneau_widgets::RichText> for meneau_widgets::RichText
+impl core::convert::From<alloc::borrow::Cow<'_, str>> for meneau_widgets::RichText
+impl core::convert::From<alloc::string::String> for meneau_widgets::RichText
+impl core::convert::From<core::fmt::Arguments<'_>> for meneau_widgets::RichText
+impl core::convert::From<f32> for meneau_widgets::RichText
+impl core::convert::From<f64> for meneau_widgets::RichText
+impl core::convert::From<i128> for meneau_widgets::RichText
+impl core::convert::From<i16> for meneau_widgets::RichText
+impl core::convert::From<i32> for meneau_widgets::RichText
+impl core::convert::From<i64> for meneau_widgets::RichText
+impl core::convert::From<i8> for meneau_widgets::RichText
+impl core::convert::From<isize> for meneau_widgets::RichText
+impl core::convert::From<meneau_core::color::Color> for meneau_widgets::SpanStyle
+impl core::convert::From<u128> for meneau_widgets::RichText
+impl core::convert::From<u16> for meneau_widgets::RichText
+impl core::convert::From<u32> for meneau_widgets::RichText
+impl core::convert::From<u64> for meneau_widgets::RichText
+impl core::convert::From<u8> for meneau_widgets::RichText
+impl core::convert::From<usize> for meneau_widgets::RichText
+impl core::default::Default for meneau_widgets::CodeViewport
+impl core::default::Default for meneau_widgets::GridSort
+impl core::default::Default for meneau_widgets::RichText
+impl core::default::Default for meneau_widgets::RowHeights
+impl core::default::Default for meneau_widgets::SpanStyle
+impl core::default::Default for meneau_widgets::WrappedViewport
+impl core::fmt::Debug for meneau_widgets::CodeArea
+impl core::fmt::Debug for meneau_widgets::CodeViewport
+impl core::fmt::Debug for meneau_widgets::DockDrop
+impl core::fmt::Debug for meneau_widgets::GridAction
+impl core::fmt::Debug for meneau_widgets::GridSort
+impl core::fmt::Debug for meneau_widgets::Icon
+impl core::fmt::Debug for meneau_widgets::RichText
+impl core::fmt::Debug for meneau_widgets::RowHeights
+impl core::fmt::Debug for meneau_widgets::SpanStyle
+impl core::marker::Copy for meneau_widgets::CodeArea
+impl core::marker::Copy for meneau_widgets::CodeViewport
+impl core::marker::Copy for meneau_widgets::GridAction
+impl core::marker::Copy for meneau_widgets::GridSort
+impl core::marker::Copy for meneau_widgets::Icon
+impl core::marker::Copy for meneau_widgets::SpanStyle
+impl core::marker::Copy for meneau_widgets::WrappedViewport
+impl core::marker::StructuralPartialEq for meneau_widgets::GridAction
+impl core::marker::StructuralPartialEq for meneau_widgets::GridSort
+impl core::marker::StructuralPartialEq for meneau_widgets::RichText
+impl core::marker::StructuralPartialEq for meneau_widgets::SpanStyle
+impl meneau_widgets::CodeArea
+impl meneau_widgets::CodeLayout<'_>
+impl meneau_widgets::CodeRow<'_>
+impl meneau_widgets::CodeViewport
+impl meneau_widgets::DockDrag
+impl meneau_widgets::DockResize
+impl meneau_widgets::FieldLayout
+impl meneau_widgets::Highlights
+impl meneau_widgets::RichText
+impl meneau_widgets::RowHeights
+impl meneau_widgets::SpanStyle
+impl meneau_widgets::WrappedViewport
+impl<'a, S: meneau_editor::DocumentSnapshot> meneau_widgets::CodeEditor<'a, S>
+impl<'a> meneau_widgets::TextArea<'a>
+impl<'u, 'v, 'a, A> meneau_widgets::DataGrid<'u, 'v, 'a, A>
+impl<'v, A> meneau_widgets::WidgetExt<'v, A> for meneau_view::ViewBuilder<'v, A>
+impl<A> meneau_widgets::Button<'_, '_, A>
+impl<A> meneau_widgets::Slider<'_, '_, A>
+impl<A> meneau_widgets::Stack<'_, '_, A>
+impl<A> meneau_widgets::Text<'_, '_, A>
+impl<K: core::cmp::Eq> meneau_widgets::ImageCache<K>
+impl<T: core::convert::AsRef<str> + ?core::marker::Sized> core::convert::From<&T> for meneau_widgets::RichText
+impl<T: core::convert::AsRef<str> + ?core::marker::Sized> core::convert::From<&mut T> for meneau_widgets::RichText
+pub fn meneau_view::ViewBuilder<'v, A>::backdrop(&self, meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::badge(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::button(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::checkbox(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::column(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::data_grid(&self, u16, core::ops::range::Range<usize>, impl core::ops::function::FnMut(usize) -> u64, impl core::ops::function::FnMut(usize, u16) -> meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::dialog(&self, &str, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::divider(&self) -> meneau_kernel::description::Node
+pub fn meneau_view::ViewBuilder<'v, A>::grid(&self, u16, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::icon(&self, meneau_widgets::Icon, impl core::convert::Into<f64>, meneau_core::color::Color) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::icon_button(&self, meneau_widgets::Icon, &str) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::image(&self, &meneau_core::image::ImageData, meneau_core::image::ImageFit) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::layers(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::link(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::list<T>(&self, &[T], core::ops::range::Range<usize>, impl core::ops::function::FnMut(usize, &T) -> meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::list_box(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::list_item(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::markdown(&self, &str) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::menu(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::menu_button(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::menu_item(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::option(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::panel(&self) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::popover(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::progress(&self, f32) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::radio(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::radio_group(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::rich_text(&self) -> meneau_widgets::Text<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::row(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::select(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::slider(&self, f32) -> meneau_widgets::Slider<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::spacer(&self) -> meneau_kernel::description::Node
+pub fn meneau_view::ViewBuilder<'v, A>::switch(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::tab(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::table<'a>(&self, &'a [&'a str], usize) -> meneau_widgets::DataGrid<'_, 'v, 'a, A>
+pub fn meneau_view::ViewBuilder<'v, A>::tabs(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::text(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Text<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::toast(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::toolbar(&self, &str, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::tooltip(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::tree_item(&self, impl core::convert::Into<meneau_widgets::RichText>, u16, core::option::Option<bool>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::tree_view(&self, core::ops::range::Range<usize>, impl core::ops::function::FnMut(usize) -> meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_view::ViewBuilder<'v, A>::virtual_list(&mut self, &impl meneau_widgets::VirtualListSource<A>, usize, usize, usize) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Button<'_, '_, A>::at(self, meneau_core::geometry::Rect) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::background(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::bold(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::build(self) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Button<'_, '_, A>::color(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::disabled(self, bool) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::expanded(self, bool) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::fill(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::font(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::font_size(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::full_height(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::full_width(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::gap(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::ghost(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::gradient(self, meneau_core::style::LinearGradient) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::grow(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::height(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::hover_bg(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::icon(self, meneau_widgets::Icon) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::key(self, u64) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::line_height(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::name(self, &str) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::on_click(self, A) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Button<'_, '_, A>::on_context_menu(self, A) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::padding(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::padding_x(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::padding_y(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::pressed_bg(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::primary(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::role(self, accesskit::Role) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::rounded(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::rounded_full(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::selected(self, bool) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::semibold(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::shadow(self, meneau_core::style::BoxShadow) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::transition(self) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::weight(self, u16) -> Self
+pub fn meneau_widgets::Button<'_, '_, A>::width(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::CodeArea::byte_budget(self, usize) -> Self
+pub fn meneau_widgets::CodeArea::clone(&self) -> Self
+pub fn meneau_widgets::CodeArea::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::CodeArea::new(meneau_core::geometry::Rect, f32) -> Self
+pub fn meneau_widgets::CodeEditor<'a, S>::build<A>(&self, &meneau_view::ViewBuilder<'_, A>, impl core::ops::function::FnMut(usize, meneau_editor::coordinates::RawByteOffset, &str) -> meneau_kernel::description::Node) -> meneau_kernel::description::Node
+pub fn meneau_widgets::CodeEditor<'a, S>::metrics(self, f32, usize) -> Self
+pub fn meneau_widgets::CodeEditor<'a, S>::new(&'a S, core::ops::range::Range<usize>) -> Self
+pub fn meneau_widgets::CodeLayout<'_>::colorize(&self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl for<'t> core::ops::function::FnMut(&'t str) -> alloc::vec::Vec<(&'t str, meneau_core::color::Color)>) -> meneau_widgets::Highlights
+pub fn meneau_widgets::CodeLayout<'_>::highlight(&self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl core::ops::function::FnMut(meneau_editor::TextSlice<'_>, &mut meneau_widgets::Highlights)) -> meneau_widgets::Highlights
+pub fn meneau_widgets::CodeRow<'_>::highlighted(&self, &impl meneau_editor::DocumentSnapshot, &meneau_widgets::Highlights, meneau_core::color::Color) -> alloc::vec::Vec<(&str, meneau_core::color::Color)>
+pub fn meneau_widgets::CodeViewport::clone(&self) -> Self
+pub fn meneau_widgets::CodeViewport::default() -> Self
+pub fn meneau_widgets::CodeViewport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::CodeViewport::hit(&self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, meneau_core::geometry::Point, impl core::ops::function::FnOnce(&str, f32) -> usize) -> core::option::Option<meneau_editor::coordinates::RawByteOffset>
+pub fn meneau_widgets::CodeViewport::layout<'a>(&self, &'a meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl core::ops::function::Fn(&str) -> f32) -> meneau_widgets::CodeLayout<'a>
+pub fn meneau_widgets::CodeViewport::reveal(&mut self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl core::ops::function::Fn(&str) -> f32)
+pub fn meneau_widgets::CodeViewport::scroll(&mut self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, isize)
+pub fn meneau_widgets::DataGrid<'u, 'v, 'a, A>::build(self, impl core::ops::function::FnMut(usize) -> u64, impl core::ops::function::FnMut(usize, usize) -> meneau_kernel::description::Node, impl core::ops::function::FnMut(meneau_widgets::GridAction) -> A) -> meneau_kernel::description::Node
+pub fn meneau_widgets::DataGrid<'u, 'v, 'a, A>::page(self, usize, usize) -> Self
+pub fn meneau_widgets::DataGrid<'u, 'v, 'a, A>::selected(self, core::option::Option<u64>) -> Self
+pub fn meneau_widgets::DataGrid<'u, 'v, 'a, A>::sorted(self, meneau_widgets::GridSort) -> Self
+pub fn meneau_widgets::DockDrag::begin(&meneau_kernel::tree::Kernel, &meneau_view::dock::PaneGraph) -> core::option::Option<Self>
+pub fn meneau_widgets::DockDrag::find(&meneau_kernel::tree::Kernel, &meneau_view::dock::PaneGraph, meneau_kernel::tree::NodeId, meneau_view::dock::TabId) -> core::option::Option<meneau_kernel::tree::NodeId>
+pub fn meneau_widgets::DockDrag::identify(&meneau_kernel::tree::Kernel, &meneau_view::dock::PaneGraph, meneau_kernel::tree::NodeId) -> core::option::Option<(meneau_core::identity::PaneId, meneau_view::dock::TabId)>
+pub fn meneau_widgets::DockDrag::preview(&self, &meneau_kernel::tree::Kernel, &meneau_view::dock::PaneGraph, meneau_core::geometry::Point) -> core::option::Option<meneau_widgets::DockDrop>
+pub fn meneau_widgets::DockDrag::source(&self, &meneau_kernel::tree::Kernel, &meneau_view::dock::PaneGraph) -> core::option::Option<(meneau_core::identity::PaneId, meneau_view::dock::TabId)>
+pub fn meneau_widgets::DockDrop::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::DockResize::begin(&meneau_kernel::tree::Kernel, &meneau_view::dock::PaneGraph, meneau_kernel::tree::NodeId, meneau_core::geometry::Point) -> core::option::Option<Self>
+pub fn meneau_widgets::DockResize::cancel(self, &mut meneau_kernel::tree::Kernel) -> bool
+pub fn meneau_widgets::DockResize::finish(self, &mut meneau_kernel::tree::Kernel, &meneau_view::dock::PaneGraph) -> core::option::Option<meneau_view::dock::DockOp>
+pub fn meneau_widgets::DockResize::nudge(&mut self, &mut meneau_kernel::tree::Kernel, f32) -> bool
+pub fn meneau_widgets::DockResize::update(&mut self, &mut meneau_kernel::tree::Kernel, meneau_core::geometry::Point) -> bool
+pub fn meneau_widgets::DockResize::vertical(&self) -> bool
+pub fn meneau_widgets::FieldLayout::clip(&self) -> meneau_core::geometry::Rect
+pub fn meneau_widgets::FieldLayout::hit(&self, meneau_core::geometry::Point, impl core::ops::function::Fn(&str, f32) -> meneau_editor::coordinates::RawByteOffset) -> core::option::Option<meneau_editor::coordinates::RawByteOffset>
+pub fn meneau_widgets::GridAction::clone(&self) -> Self
+pub fn meneau_widgets::GridAction::eq(&self, &Self) -> bool
+pub fn meneau_widgets::GridAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::GridSort::clone(&self) -> Self
+pub fn meneau_widgets::GridSort::default() -> Self
+pub fn meneau_widgets::GridSort::eq(&self, &Self) -> bool
+pub fn meneau_widgets::GridSort::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::Highlights::new(&impl meneau_editor::DocumentSnapshot) -> Self
+pub fn meneau_widgets::Highlights::push(&mut self, &impl meneau_editor::DocumentSnapshot, core::ops::range::Range<meneau_editor::coordinates::RawByteOffset>, meneau_core::color::Color) -> bool
+pub fn meneau_widgets::Icon::clone(&self) -> Self
+pub fn meneau_widgets::Icon::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::ImageCache<K>::bytes(&self) -> usize
+pub fn meneau_widgets::ImageCache<K>::get(&mut self, &K) -> core::option::Option<meneau_core::image::ImageData>
+pub fn meneau_widgets::ImageCache<K>::insert(&mut self, K, meneau_core::image::ImageData) -> bool
+pub fn meneau_widgets::ImageCache<K>::new(usize) -> Self
+pub fn meneau_widgets::ImageCache<K>::remove(&mut self, &K) -> core::option::Option<meneau_core::image::ImageData>
+pub fn meneau_widgets::RichText::as_str(&self) -> &str
+pub fn meneau_widgets::RichText::clone(&self) -> Self
+pub fn meneau_widgets::RichText::default() -> Self
+pub fn meneau_widgets::RichText::eq(&self, &Self) -> bool
+pub fn meneau_widgets::RichText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::RichText::from(&T) -> Self
+pub fn meneau_widgets::RichText::from(&meneau_widgets::RichText) -> Self
+pub fn meneau_widgets::RichText::from(&mut T) -> Self
+pub fn meneau_widgets::RichText::from(alloc::borrow::Cow<'_, str>) -> Self
+pub fn meneau_widgets::RichText::from(alloc::string::String) -> Self
+pub fn meneau_widgets::RichText::from(core::fmt::Arguments<'_>) -> Self
+pub fn meneau_widgets::RichText::from(f32) -> Self
+pub fn meneau_widgets::RichText::from(f64) -> Self
+pub fn meneau_widgets::RichText::from(i128) -> Self
+pub fn meneau_widgets::RichText::from(i16) -> Self
+pub fn meneau_widgets::RichText::from(i32) -> Self
+pub fn meneau_widgets::RichText::from(i64) -> Self
+pub fn meneau_widgets::RichText::from(i8) -> Self
+pub fn meneau_widgets::RichText::from(isize) -> Self
+pub fn meneau_widgets::RichText::from(u128) -> Self
+pub fn meneau_widgets::RichText::from(u16) -> Self
+pub fn meneau_widgets::RichText::from(u32) -> Self
+pub fn meneau_widgets::RichText::from(u64) -> Self
+pub fn meneau_widgets::RichText::from(u8) -> Self
+pub fn meneau_widgets::RichText::from(usize) -> Self
+pub fn meneau_widgets::RichText::push(&mut self, impl core::fmt::Display, meneau_widgets::SpanStyle)
+pub fn meneau_widgets::RowHeights::default() -> Self
+pub fn meneau_widgets::RowHeights::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::RowHeights::invalidate_from(&mut self, usize)
+pub fn meneau_widgets::RowHeights::start(&self, usize) -> f32
+pub fn meneau_widgets::RowHeights::sync(&mut self, usize, u64, impl core::ops::function::FnMut(usize) -> f32)
+pub fn meneau_widgets::RowHeights::total(&self) -> f32
+pub fn meneau_widgets::RowHeights::visible(&self, f32, f32) -> core::ops::range::Range<usize>
+pub fn meneau_widgets::Slider<'_, '_, A>::accent(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::at(self, meneau_core::geometry::Rect) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::build(self) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Slider<'_, '_, A>::disabled(self, bool) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::full_height(self) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::full_width(self) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::grow(self) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::height(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::inset(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::key(self, u64) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::name(self, &str) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::on_change(self, A) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Slider<'_, '_, A>::on_value_change(self, fn(f32) -> A) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Slider<'_, '_, A>::step(self, f32) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::track(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Slider<'_, '_, A>::width(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::SpanStyle::accent(self) -> Self
+pub fn meneau_widgets::SpanStyle::background(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::SpanStyle::bold(self) -> Self
+pub fn meneau_widgets::SpanStyle::clone(&self) -> Self
+pub fn meneau_widgets::SpanStyle::color(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::SpanStyle::default() -> Self
+pub fn meneau_widgets::SpanStyle::eq(&self, &Self) -> bool
+pub fn meneau_widgets::SpanStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_widgets::SpanStyle::from(meneau_core::color::Color) -> Self
+pub fn meneau_widgets::SpanStyle::italic(self) -> Self
+pub fn meneau_widgets::SpanStyle::muted(self) -> Self
+pub fn meneau_widgets::SpanStyle::strike(self) -> Self
+pub fn meneau_widgets::SpanStyle::underline(self) -> Self
+pub fn meneau_widgets::SpanStyle::weight(self, u16) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::align_center(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::at(self, meneau_core::geometry::Rect) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::background(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::build(self) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Stack<'_, '_, A>::card(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::center(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::centered(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::clip(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::decorative(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::disabled(self, bool) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::editor(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::expanded(self, bool) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::fill_parent(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::full_height(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::full_width(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::gap(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::grow(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::height(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::hover_bg(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::ink(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::justify_center(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::key(self, u64) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::name(self, &str) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::on_click(self, A) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Stack<'_, '_, A>::on_context_menu(self, A) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::on_dismiss(self, A) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Stack<'_, '_, A>::padding(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::padding_x(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::padding_y(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::popup(self, meneau_kernel::description::PopupAnchor) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::pressed_bg(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::role(self, accesskit::Role) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::rounded(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::selected(self, bool) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::space_between(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::transition(self) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::width(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Stack<'_, '_, A>::wrap(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::accent(self, impl core::fmt::Display) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::append(self, impl core::fmt::Display) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::at(self, meneau_core::geometry::Rect) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::body(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::bold(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::build(self) -> meneau_kernel::description::Node
+pub fn meneau_widgets::Text<'_, '_, A>::caption(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::color(self, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::decorative(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::ellipsis(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::font(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::font_size(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::full_height(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::full_width(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::grow(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::h1(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::h2(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::height(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::highlight(self, core::option::Option<meneau_core::geometry::Rect>, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::key(self, u64) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::line_height(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::muted(self, impl core::fmt::Display) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::secondary(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::semibold(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::span(self, impl core::fmt::Display, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::spans<V: core::fmt::Display, S: core::convert::Into<meneau_widgets::SpanStyle>>(self, impl core::iter::traits::collect::IntoIterator<Item = (V, S)>) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::styled(self, impl core::fmt::Display, meneau_widgets::SpanStyle) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::title(self) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::weight(self, u16) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::width(self, impl core::convert::Into<f64>) -> Self
+pub fn meneau_widgets::Text<'_, '_, A>::wrap(self) -> Self
+pub fn meneau_widgets::TextArea<'a>::build<A>(&self, &meneau_view::ViewBuilder<'_, A>, &meneau_widgets::FieldLayout, u64) -> meneau_kernel::description::Node
+pub fn meneau_widgets::TextArea<'a>::colors(self, meneau_core::color::Color, meneau_core::color::Color) -> Self
+pub fn meneau_widgets::TextArea<'a>::layout(&self, impl core::ops::function::Fn(&str) -> f32) -> meneau_widgets::FieldLayout
+pub fn meneau_widgets::TextArea<'a>::named(self, &'a str) -> Self
+pub fn meneau_widgets::TextArea<'a>::new(&'a meneau_editor::buffer::TextBuffer, meneau_core::geometry::Rect, f32) -> Self
+pub fn meneau_widgets::TextArea<'a>::single_line(self) -> Self
+pub fn meneau_widgets::TextArea<'a>::typography(self, meneau_kernel::description::Typography) -> Self
+pub fn meneau_widgets::VirtualListSource::item_key(&self, usize) -> u64
+pub fn meneau_widgets::VirtualListSource::project_item(&self, usize, &mut meneau_view::ViewBuilder<'_, A>) -> meneau_kernel::description::Node
+pub fn meneau_widgets::VirtualListSource::row_count(&self) -> usize
+pub fn meneau_widgets::VirtualListSource::summary(&self, usize) -> core::option::Option<alloc::string::String>
+pub fn meneau_widgets::WidgetExt::backdrop(&self, meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::badge(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::button(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::checkbox(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::column(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::data_grid(&self, u16, core::ops::range::Range<usize>, impl core::ops::function::FnMut(usize) -> u64, impl core::ops::function::FnMut(usize, u16) -> meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::dialog(&self, &str, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::divider(&self) -> meneau_kernel::description::Node
+pub fn meneau_widgets::WidgetExt::grid(&self, u16, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::icon(&self, meneau_widgets::Icon, impl core::convert::Into<f64>, meneau_core::color::Color) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::icon_button(&self, meneau_widgets::Icon, &str) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::image(&self, &meneau_core::image::ImageData, meneau_core::image::ImageFit) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::layers(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::link(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::list<T>(&self, &[T], core::ops::range::Range<usize>, impl core::ops::function::FnMut(usize, &T) -> meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::list_box(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::list_item(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::markdown(&self, &str) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::menu(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::menu_button(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::menu_item(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::option(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::panel(&self) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::popover(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::progress(&self, f32) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::radio(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::radio_group(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::rich_text(&self) -> meneau_widgets::Text<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::row(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::select(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::slider(&self, f32) -> meneau_widgets::Slider<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::spacer(&self) -> meneau_kernel::description::Node
+pub fn meneau_widgets::WidgetExt::switch(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::tab(&self, impl core::convert::Into<meneau_widgets::RichText>, bool) -> meneau_widgets::Button<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::table<'a>(&self, &'a [&'a str], usize) -> meneau_widgets::DataGrid<'_, 'v, 'a, A>
+pub fn meneau_widgets::WidgetExt::tabs(&self, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::text(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Text<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::toast(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::toolbar(&self, &str, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::tooltip(&self, impl core::convert::Into<meneau_widgets::RichText>) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::tree_item(&self, impl core::convert::Into<meneau_widgets::RichText>, u16, core::option::Option<bool>, bool) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::tree_view(&self, core::ops::range::Range<usize>, impl core::ops::function::FnMut(usize) -> meneau_kernel::description::Node) -> meneau_widgets::Stack<'_, 'v, A>
+pub fn meneau_widgets::WidgetExt::virtual_list(&mut self, &impl meneau_widgets::VirtualListSource<A>, usize, usize, usize) -> meneau_kernel::description::Node
+pub fn meneau_widgets::WrappedViewport::clone(&self) -> Self
+pub fn meneau_widgets::WrappedViewport::default() -> Self
+pub fn meneau_widgets::WrappedViewport::hit(&self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, meneau_core::geometry::Point, impl core::ops::function::Fn(&str) -> f32, impl core::ops::function::FnOnce(&str, f32) -> usize) -> core::option::Option<meneau_editor::coordinates::RawByteOffset>
+pub fn meneau_widgets::WrappedViewport::layout<'a>(&self, &'a meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl core::ops::function::Fn(&str) -> f32) -> meneau_widgets::CodeLayout<'a>
+pub fn meneau_widgets::WrappedViewport::reveal(&mut self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl core::ops::function::Fn(&str) -> f32)
+pub fn meneau_widgets::WrappedViewport::scroll(&mut self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, isize, impl core::ops::function::Fn(&str) -> f32)
+pub fn meneau_widgets::WrappedViewport::vertical(&mut self, &mut meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, bool, bool, impl core::ops::function::Fn(&str) -> f32, impl core::ops::function::FnOnce(&str, f32) -> usize) -> bool
+pub fn meneau_widgets::dock<A>(&meneau_view::ViewBuilder<'_, A>, &meneau_view::dock::PaneGraph, meneau_core::geometry::Rect, impl core::ops::function::FnMut(meneau_view::dock::TabId) -> alloc::string::String, impl core::ops::function::FnMut(meneau_view::dock::DockOp) -> A, impl core::ops::function::FnMut(meneau_core::identity::PaneId, meneau_view::dock::TabId) -> meneau_kernel::description::Node) -> core::result::Result<meneau_kernel::description::Node, meneau_view::dock::InvalidDock>
+pub fn meneau_widgets::project_rows<A>(&impl meneau_widgets::VirtualListSource<A>, &mut meneau_view::ViewBuilder<'_, A>, usize, usize, usize) -> alloc::vec::Vec<meneau_kernel::description::Node>
+pub fn meneau_widgets::split<A>(&meneau_view::ViewBuilder<'_, A>, &meneau_view::dock::PaneGraph, meneau_core::identity::PaneId, alloc::vec::Vec<meneau_kernel::description::Node>, meneau_core::color::Color) -> core::result::Result<meneau_kernel::description::Node, meneau_view::dock::InvalidDock>
+pub fn meneau_widgets::visible_rows(usize, usize, usize, usize) -> core::ops::range::Range<usize>
+pub macro meneau_widgets::rich!
+pub meneau_widgets::CodeLayout::caret: core::option::Option<meneau_core::geometry::Rect>
+pub meneau_widgets::CodeLayout::rows: alloc::vec::Vec<meneau_widgets::CodeRow<'a>>
+pub meneau_widgets::CodeLayout::scrollbar: core::option::Option<(f32, f32)>
+pub meneau_widgets::CodeRow::active: bool
+pub meneau_widgets::CodeRow::column: meneau_editor::coordinates::LineByteOffset
+pub meneau_widgets::CodeRow::index: usize
+pub meneau_widgets::CodeRow::origin: core::option::Option<meneau_editor::coordinates::RawByteOffset>
+pub meneau_widgets::CodeRow::rect: meneau_core::geometry::Rect
+pub meneau_widgets::CodeRow::selection: core::option::Option<meneau_core::geometry::Rect>
+pub meneau_widgets::CodeRow::text: alloc::borrow::Cow<'a, str>
+pub meneau_widgets::CodeViewport::first: usize
+pub meneau_widgets::DockDrop::highlight: meneau_core::geometry::Rect
+pub meneau_widgets::DockDrop::operation: meneau_view::dock::DockOp
+pub meneau_widgets::FieldLayout::caret: core::option::Option<meneau_core::geometry::Rect>
+pub meneau_widgets::FieldLayout::rows: alloc::vec::Vec<meneau_widgets::FieldRow>
+pub meneau_widgets::FieldRow::rect: meneau_core::geometry::Rect
+pub meneau_widgets::FieldRow::selection: core::option::Option<meneau_core::geometry::Rect>
+pub meneau_widgets::FieldRow::start: meneau_editor::coordinates::RawByteOffset
+pub meneau_widgets::FieldRow::text: alloc::string::String
+pub meneau_widgets::GridAction::Page(usize)
+pub meneau_widgets::GridAction::Select(u64)
+pub meneau_widgets::GridAction::Sort(meneau_widgets::GridSort)
+pub meneau_widgets::GridSort::column: usize
+pub meneau_widgets::GridSort::descending: bool
+pub meneau_widgets::Icon::Add
+pub meneau_widgets::Icon::Check
+pub meneau_widgets::Icon::ChevronDown
+pub meneau_widgets::Icon::ChevronRight
+pub meneau_widgets::Icon::Close
+pub meneau_widgets::Icon::Glyph(&'static str, &'static str)
+pub meneau_widgets::Icon::Minus
+pub meneau_widgets::Icon::Next
+pub meneau_widgets::Icon::Pause
+pub meneau_widgets::Icon::Play
+pub meneau_widgets::Icon::Previous
+pub mod meneau_widgets
+pub struct meneau_widgets::Button<'u, 'v, A>
+pub struct meneau_widgets::CodeArea
+pub struct meneau_widgets::CodeEditor<'a, S>
+pub struct meneau_widgets::CodeLayout<'a>
+pub struct meneau_widgets::CodeRow<'a>
+pub struct meneau_widgets::CodeViewport
+pub struct meneau_widgets::DataGrid<'u, 'v, 'a, A>
+pub struct meneau_widgets::DockDrag
+pub struct meneau_widgets::DockDrop
+pub struct meneau_widgets::DockResize
+pub struct meneau_widgets::FieldLayout
+pub struct meneau_widgets::FieldRow
+pub struct meneau_widgets::GridSort
+pub struct meneau_widgets::Highlights
+pub struct meneau_widgets::ImageCache<K>
+pub struct meneau_widgets::RichText
+pub struct meneau_widgets::RowHeights
+pub struct meneau_widgets::Slider<'u, 'v, A>
+pub struct meneau_widgets::SpanStyle
+pub struct meneau_widgets::Stack<'u, 'v, A>
+pub struct meneau_widgets::Text<'u, 'v, A>
+pub struct meneau_widgets::TextArea<'a>
+pub struct meneau_widgets::WrappedViewport
+pub trait meneau_widgets::VirtualListSource<A>
+pub trait meneau_widgets::WidgetExt<'v, A: 'v>
+pub use meneau_widgets::PopupAnchor

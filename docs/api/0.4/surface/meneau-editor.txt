@@ -1,0 +1,343 @@
+#[non_exhaustive] pub enum meneau_editor::EditIntent
+#[non_exhaustive] pub enum meneau_editor::EditRejection
+#[non_exhaustive] pub enum meneau_editor::LineEdit<'a>
+#[non_exhaustive] pub enum meneau_editor::Motion
+impl core::clone::Clone for meneau_editor::A11yTextPos
+impl core::clone::Clone for meneau_editor::EditCommit
+impl core::clone::Clone for meneau_editor::EditIntent
+impl core::clone::Clone for meneau_editor::EditRejection
+impl core::clone::Clone for meneau_editor::EditRequest
+impl core::clone::Clone for meneau_editor::GraphemeOffset
+impl core::clone::Clone for meneau_editor::ImeCompositionSession
+impl core::clone::Clone for meneau_editor::InvalidBoundary
+impl core::clone::Clone for meneau_editor::LfByteOffset
+impl core::clone::Clone for meneau_editor::LineByteOffset
+impl core::clone::Clone for meneau_editor::Motion
+impl core::clone::Clone for meneau_editor::RawByteOffset
+impl core::clone::Clone for meneau_editor::RawSelection
+impl core::clone::Clone for meneau_editor::Revision
+impl core::clone::Clone for meneau_editor::TextDelta
+impl core::clone::Clone for meneau_editor::Utf16Offset
+impl core::clone::Clone for meneau_editor::VisualPoint
+impl core::cmp::Eq for meneau_editor::A11yTextPos
+impl core::cmp::Eq for meneau_editor::EditCommit
+impl core::cmp::Eq for meneau_editor::EditIntent
+impl core::cmp::Eq for meneau_editor::EditRejection
+impl core::cmp::Eq for meneau_editor::EditRequest
+impl core::cmp::Eq for meneau_editor::GraphemeOffset
+impl core::cmp::Eq for meneau_editor::InvalidBoundary
+impl core::cmp::Eq for meneau_editor::LfByteOffset
+impl core::cmp::Eq for meneau_editor::LineByteOffset
+impl core::cmp::Eq for meneau_editor::RawByteOffset
+impl core::cmp::Eq for meneau_editor::RawSelection
+impl core::cmp::Eq for meneau_editor::Revision
+impl core::cmp::Eq for meneau_editor::TextDelta
+impl core::cmp::Eq for meneau_editor::Utf16Offset
+impl core::cmp::Ord for meneau_editor::GraphemeOffset
+impl core::cmp::Ord for meneau_editor::LfByteOffset
+impl core::cmp::Ord for meneau_editor::LineByteOffset
+impl core::cmp::Ord for meneau_editor::RawByteOffset
+impl core::cmp::Ord for meneau_editor::Revision
+impl core::cmp::Ord for meneau_editor::Utf16Offset
+impl core::cmp::PartialEq for meneau_editor::A11yTextPos
+impl core::cmp::PartialEq for meneau_editor::EditCommit
+impl core::cmp::PartialEq for meneau_editor::EditIntent
+impl core::cmp::PartialEq for meneau_editor::EditRejection
+impl core::cmp::PartialEq for meneau_editor::EditRequest
+impl core::cmp::PartialEq for meneau_editor::GraphemeOffset
+impl core::cmp::PartialEq for meneau_editor::InvalidBoundary
+impl core::cmp::PartialEq for meneau_editor::LfByteOffset
+impl core::cmp::PartialEq for meneau_editor::LineByteOffset
+impl core::cmp::PartialEq for meneau_editor::RawByteOffset
+impl core::cmp::PartialEq for meneau_editor::RawSelection
+impl core::cmp::PartialEq for meneau_editor::Revision
+impl core::cmp::PartialEq for meneau_editor::TextDelta
+impl core::cmp::PartialEq for meneau_editor::Utf16Offset
+impl core::cmp::PartialEq for meneau_editor::VisualPoint
+impl core::cmp::PartialOrd for meneau_editor::GraphemeOffset
+impl core::cmp::PartialOrd for meneau_editor::LfByteOffset
+impl core::cmp::PartialOrd for meneau_editor::LineByteOffset
+impl core::cmp::PartialOrd for meneau_editor::RawByteOffset
+impl core::cmp::PartialOrd for meneau_editor::Revision
+impl core::cmp::PartialOrd for meneau_editor::Utf16Offset
+impl core::default::Default for meneau_editor::GraphemeOffset
+impl core::default::Default for meneau_editor::LfByteOffset
+impl core::default::Default for meneau_editor::LineByteOffset
+impl core::default::Default for meneau_editor::RawByteOffset
+impl core::default::Default for meneau_editor::RawSelection
+impl core::default::Default for meneau_editor::TextBuffer
+impl core::default::Default for meneau_editor::Utf16Offset
+impl core::fmt::Debug for meneau_editor::A11yTextPos
+impl core::fmt::Debug for meneau_editor::EditCommit
+impl core::fmt::Debug for meneau_editor::EditIntent
+impl core::fmt::Debug for meneau_editor::EditRejection
+impl core::fmt::Debug for meneau_editor::EditRequest
+impl core::fmt::Debug for meneau_editor::GraphemeOffset
+impl core::fmt::Debug for meneau_editor::ImeCompositionSession
+impl core::fmt::Debug for meneau_editor::InvalidBoundary
+impl core::fmt::Debug for meneau_editor::LfByteOffset
+impl core::fmt::Debug for meneau_editor::LineByteOffset
+impl core::fmt::Debug for meneau_editor::Motion
+impl core::fmt::Debug for meneau_editor::RawByteOffset
+impl core::fmt::Debug for meneau_editor::RawSelection
+impl core::fmt::Debug for meneau_editor::Revision
+impl core::fmt::Debug for meneau_editor::TextDelta
+impl core::fmt::Debug for meneau_editor::Utf16Offset
+impl core::fmt::Debug for meneau_editor::VisualPoint
+impl core::hash::Hash for meneau_editor::GraphemeOffset
+impl core::hash::Hash for meneau_editor::LfByteOffset
+impl core::hash::Hash for meneau_editor::LineByteOffset
+impl core::hash::Hash for meneau_editor::RawByteOffset
+impl core::hash::Hash for meneau_editor::Utf16Offset
+impl core::marker::Copy for meneau_editor::A11yTextPos
+impl core::marker::Copy for meneau_editor::EditRejection
+impl core::marker::Copy for meneau_editor::GraphemeOffset
+impl core::marker::Copy for meneau_editor::InvalidBoundary
+impl core::marker::Copy for meneau_editor::LfByteOffset
+impl core::marker::Copy for meneau_editor::LineByteOffset
+impl core::marker::Copy for meneau_editor::Motion
+impl core::marker::Copy for meneau_editor::RawByteOffset
+impl core::marker::Copy for meneau_editor::RawSelection
+impl core::marker::Copy for meneau_editor::Revision
+impl core::marker::Copy for meneau_editor::Utf16Offset
+impl core::marker::Copy for meneau_editor::VisualPoint
+impl core::marker::StructuralPartialEq for meneau_editor::A11yTextPos
+impl core::marker::StructuralPartialEq for meneau_editor::EditCommit
+impl core::marker::StructuralPartialEq for meneau_editor::EditIntent
+impl core::marker::StructuralPartialEq for meneau_editor::EditRejection
+impl core::marker::StructuralPartialEq for meneau_editor::EditRequest
+impl core::marker::StructuralPartialEq for meneau_editor::GraphemeOffset
+impl core::marker::StructuralPartialEq for meneau_editor::InvalidBoundary
+impl core::marker::StructuralPartialEq for meneau_editor::LfByteOffset
+impl core::marker::StructuralPartialEq for meneau_editor::LineByteOffset
+impl core::marker::StructuralPartialEq for meneau_editor::RawByteOffset
+impl core::marker::StructuralPartialEq for meneau_editor::RawSelection
+impl core::marker::StructuralPartialEq for meneau_editor::Revision
+impl core::marker::StructuralPartialEq for meneau_editor::TextDelta
+impl core::marker::StructuralPartialEq for meneau_editor::Utf16Offset
+impl core::marker::StructuralPartialEq for meneau_editor::VisualPoint
+impl meneau_editor::DocumentSnapshot for meneau_editor::TextBuffer
+impl meneau_editor::EditRequest
+impl meneau_editor::ImeCompositionSession
+impl meneau_editor::PositionTransform
+impl meneau_editor::RawSelection
+impl meneau_editor::TextBuffer
+impl<'a> core::clone::Clone for meneau_editor::LineEdit<'a>
+impl<'a> core::clone::Clone for meneau_editor::TextSlice<'a>
+impl<'a> core::fmt::Debug for meneau_editor::LineEdit<'a>
+impl<'a> core::fmt::Debug for meneau_editor::TextSlice<'a>
+impl<'a> core::marker::Copy for meneau_editor::LineEdit<'a>
+impl<'a> core::marker::Copy for meneau_editor::TextSlice<'a>
+impl<'a> meneau_editor::CrlfProjectionMap<'a>
+pub fn meneau_editor::A11yTextPos::clone(&self) -> Self
+pub fn meneau_editor::A11yTextPos::eq(&self, &Self) -> bool
+pub fn meneau_editor::A11yTextPos::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::CrlfProjectionMap<'a>::accessible(&self, meneau_core::identity::SemanticId, meneau_editor::GraphemeOffset) -> core::result::Result<meneau_editor::A11yTextPos, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::from_accessible(&self, meneau_core::identity::SemanticId, meneau_editor::A11yTextPos) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::grapheme_to_raw(&self, meneau_editor::GraphemeOffset) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::hit(&self, usize, &[f32], meneau_editor::VisualPoint) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::lf_to_raw(&self, meneau_editor::LfByteOffset) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::new(meneau_editor::TextSlice<'a>) -> Self
+pub fn meneau_editor::CrlfProjectionMap<'a>::raw_to_grapheme(&self, meneau_editor::RawByteOffset) -> core::result::Result<meneau_editor::GraphemeOffset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::raw_to_lf(&self, meneau_editor::RawByteOffset) -> core::result::Result<meneau_editor::LfByteOffset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::raw_to_utf16(&self, meneau_editor::RawByteOffset) -> core::result::Result<meneau_editor::Utf16Offset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::CrlfProjectionMap<'a>::utf16_to_raw(&self, meneau_editor::Utf16Offset) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
+pub fn meneau_editor::DocumentSnapshot::byte_len(&self) -> meneau_editor::RawByteOffset
+pub fn meneau_editor::DocumentSnapshot::document_id(&self) -> meneau_core::identity::DocumentId
+pub fn meneau_editor::DocumentSnapshot::line_count(&self) -> usize
+pub fn meneau_editor::DocumentSnapshot::line_prefix(&self, usize, usize) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::DocumentSnapshot::line_start(&self, usize) -> core::option::Option<meneau_editor::RawByteOffset>
+pub fn meneau_editor::DocumentSnapshot::offset_to_line(&self, meneau_editor::RawByteOffset) -> core::option::Option<usize>
+pub fn meneau_editor::DocumentSnapshot::read(&self, core::ops::range::Range<meneau_editor::RawByteOffset>) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::DocumentSnapshot::read_line_window(&self, usize, core::ops::range::Range<meneau_editor::LineByteOffset>) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::DocumentSnapshot::read_lines(&self, core::ops::range::Range<usize>) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::DocumentSnapshot::revision(&self) -> meneau_editor::Revision
+pub fn meneau_editor::EditCommit::clone(&self) -> Self
+pub fn meneau_editor::EditCommit::eq(&self, &Self) -> bool
+pub fn meneau_editor::EditCommit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::EditIntent::clone(&self) -> Self
+pub fn meneau_editor::EditIntent::eq(&self, &Self) -> bool
+pub fn meneau_editor::EditIntent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::EditRejection::clone(&self) -> Self
+pub fn meneau_editor::EditRejection::eq(&self, &Self) -> bool
+pub fn meneau_editor::EditRejection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::EditRequest::clone(&self) -> Self
+pub fn meneau_editor::EditRequest::eq(&self, &Self) -> bool
+pub fn meneau_editor::EditRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::EditRequest::validate(&self, &impl meneau_editor::DocumentSnapshot) -> core::result::Result<(), meneau_editor::EditRejection>
+pub fn meneau_editor::GraphemeOffset::clone(&self) -> Self
+pub fn meneau_editor::GraphemeOffset::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_editor::GraphemeOffset::default() -> Self
+pub fn meneau_editor::GraphemeOffset::eq(&self, &Self) -> bool
+pub fn meneau_editor::GraphemeOffset::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::GraphemeOffset::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_editor::GraphemeOffset::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_editor::ImeCompositionSession::clone(&self) -> Self
+pub fn meneau_editor::ImeCompositionSession::commit(self, meneau_core::identity::MountId, alloc::string::String) -> core::option::Option<meneau_editor::EditRequest>
+pub fn meneau_editor::ImeCompositionSession::delete_surrounding(&self, usize, usize) -> core::option::Option<meneau_editor::EditRequest>
+pub fn meneau_editor::ImeCompositionSession::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::ImeCompositionSession::rebase(&mut core::option::Option<Self>, &meneau_editor::EditCommit) -> bool
+pub fn meneau_editor::InvalidBoundary::clone(&self) -> Self
+pub fn meneau_editor::InvalidBoundary::eq(&self, &Self) -> bool
+pub fn meneau_editor::InvalidBoundary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::LfByteOffset::clone(&self) -> Self
+pub fn meneau_editor::LfByteOffset::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_editor::LfByteOffset::default() -> Self
+pub fn meneau_editor::LfByteOffset::eq(&self, &Self) -> bool
+pub fn meneau_editor::LfByteOffset::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::LfByteOffset::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_editor::LfByteOffset::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_editor::LineByteOffset::clone(&self) -> Self
+pub fn meneau_editor::LineByteOffset::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_editor::LineByteOffset::default() -> Self
+pub fn meneau_editor::LineByteOffset::eq(&self, &Self) -> bool
+pub fn meneau_editor::LineByteOffset::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::LineByteOffset::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_editor::LineByteOffset::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_editor::LineEdit<'a>::clone(&self) -> Self
+pub fn meneau_editor::LineEdit<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::Motion::clone(&self) -> Self
+pub fn meneau_editor::Motion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::PositionTransform::map(meneau_editor::RawByteOffset, &meneau_editor::TextDelta) -> meneau_editor::RawByteOffset
+pub fn meneau_editor::PositionTransform::map_selection(meneau_editor::RawSelection, &meneau_editor::TextDelta) -> meneau_editor::RawSelection
+pub fn meneau_editor::RawByteOffset::clone(&self) -> Self
+pub fn meneau_editor::RawByteOffset::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_editor::RawByteOffset::default() -> Self
+pub fn meneau_editor::RawByteOffset::eq(&self, &Self) -> bool
+pub fn meneau_editor::RawByteOffset::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::RawByteOffset::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_editor::RawByteOffset::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_editor::RawSelection::caret(meneau_editor::RawByteOffset) -> Self
+pub fn meneau_editor::RawSelection::clone(&self) -> Self
+pub fn meneau_editor::RawSelection::default() -> Self
+pub fn meneau_editor::RawSelection::eq(&self, &Self) -> bool
+pub fn meneau_editor::RawSelection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::RawSelection::range(self) -> core::ops::range::Range<meneau_editor::RawByteOffset>
+pub fn meneau_editor::Revision::clone(&self) -> Self
+pub fn meneau_editor::Revision::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_editor::Revision::eq(&self, &Self) -> bool
+pub fn meneau_editor::Revision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::Revision::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_editor::TextBuffer::byte_len(&self) -> meneau_editor::RawByteOffset
+pub fn meneau_editor::TextBuffer::default() -> Self
+pub fn meneau_editor::TextBuffer::delete(&mut self, bool) -> bool
+pub fn meneau_editor::TextBuffer::displayed(&self) -> alloc::string::String
+pub fn meneau_editor::TextBuffer::document_id(&self) -> meneau_core::identity::DocumentId
+pub fn meneau_editor::TextBuffer::edit_lines(&mut self, meneau_editor::LineEdit<'_>) -> bool
+pub fn meneau_editor::TextBuffer::insert(&mut self, &str) -> bool
+pub fn meneau_editor::TextBuffer::is_modified(&self) -> bool
+pub fn meneau_editor::TextBuffer::line(&self, usize) -> core::option::Option<&str>
+pub fn meneau_editor::TextBuffer::line_count(&self) -> usize
+pub fn meneau_editor::TextBuffer::line_prefix(&self, usize, usize) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::TextBuffer::line_start(&self, usize) -> core::option::Option<meneau_editor::RawByteOffset>
+pub fn meneau_editor::TextBuffer::mark_saved(&mut self)
+pub fn meneau_editor::TextBuffer::navigate(&mut self, meneau_editor::Motion, bool)
+pub fn meneau_editor::TextBuffer::new(meneau_core::identity::DocumentId, alloc::string::String) -> Self
+pub fn meneau_editor::TextBuffer::offset_to_line(&self, meneau_editor::RawByteOffset) -> core::option::Option<usize>
+pub fn meneau_editor::TextBuffer::preedit(&self) -> &str
+pub fn meneau_editor::TextBuffer::read(&self, core::ops::range::Range<meneau_editor::RawByteOffset>) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::TextBuffer::read_line_window(&self, usize, core::ops::range::Range<meneau_editor::LineByteOffset>) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::TextBuffer::read_lines(&self, core::ops::range::Range<usize>) -> core::option::Option<meneau_editor::TextSlice<'_>>
+pub fn meneau_editor::TextBuffer::redo(&mut self) -> bool
+pub fn meneau_editor::TextBuffer::replace(&mut self, core::ops::range::Range<meneau_editor::RawByteOffset>, &str) -> bool
+pub fn meneau_editor::TextBuffer::revision(&self) -> meneau_editor::Revision
+pub fn meneau_editor::TextBuffer::row(&self) -> usize
+pub fn meneau_editor::TextBuffer::select_all(&mut self)
+pub fn meneau_editor::TextBuffer::select_to(&mut self, meneau_editor::RawByteOffset, bool) -> bool
+pub fn meneau_editor::TextBuffer::selected(&self) -> &str
+pub fn meneau_editor::TextBuffer::selection(&self) -> meneau_editor::RawSelection
+pub fn meneau_editor::TextBuffer::set_byte_limit(&mut self, usize)
+pub fn meneau_editor::TextBuffer::set_history_budget(&mut self, usize)
+pub fn meneau_editor::TextBuffer::set_preedit(&mut self, &str)
+pub fn meneau_editor::TextBuffer::text(&self) -> &str
+pub fn meneau_editor::TextBuffer::undo(&mut self) -> bool
+pub fn meneau_editor::TextDelta::clone(&self) -> Self
+pub fn meneau_editor::TextDelta::eq(&self, &Self) -> bool
+pub fn meneau_editor::TextDelta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::TextSlice<'a>::clone(&self) -> Self
+pub fn meneau_editor::TextSlice<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::Utf16Offset::clone(&self) -> Self
+pub fn meneau_editor::Utf16Offset::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_editor::Utf16Offset::default() -> Self
+pub fn meneau_editor::Utf16Offset::eq(&self, &Self) -> bool
+pub fn meneau_editor::Utf16Offset::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::Utf16Offset::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_editor::Utf16Offset::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_editor::VisualPoint::clone(&self) -> Self
+pub fn meneau_editor::VisualPoint::eq(&self, &Self) -> bool
+pub fn meneau_editor::VisualPoint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::ceil_boundary(&str, usize) -> usize
+pub fn meneau_editor::floor_boundary(&str, usize) -> usize
+pub fn meneau_editor::is_boundary(&str, meneau_editor::RawByteOffset) -> bool
+pub fn meneau_editor::step(&str, meneau_editor::RawByteOffset, bool) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
+pub meneau_editor::A11yTextPos::byte_in_run: usize
+pub meneau_editor::A11yTextPos::run_node: meneau_core::identity::SemanticId
+pub meneau_editor::EditCommit::affected_lines: core::ops::range::Range<usize>
+pub meneau_editor::EditCommit::delta: meneau_editor::TextDelta
+pub meneau_editor::EditCommit::document: meneau_core::identity::DocumentId
+pub meneau_editor::EditCommit::new_revision: meneau_editor::Revision
+pub meneau_editor::EditCommit::old_revision: meneau_editor::Revision
+pub meneau_editor::EditCommit::origin_selection: meneau_editor::RawSelection
+pub meneau_editor::EditCommit::origin_view: meneau_core::identity::EditorViewId
+pub meneau_editor::EditIntent::Redo
+pub meneau_editor::EditIntent::ReplaceRange(core::ops::range::Range<meneau_editor::RawByteOffset>, alloc::string::String)
+pub meneau_editor::EditIntent::Undo
+pub meneau_editor::EditRejection::DocumentMismatch
+pub meneau_editor::EditRejection::InvalidBoundary
+pub meneau_editor::EditRejection::ReadOnly
+pub meneau_editor::EditRejection::RejectedByOwner
+pub meneau_editor::EditRejection::StaleRevision(meneau_editor::Revision, meneau_editor::Revision)
+pub meneau_editor::EditRequest::document: meneau_core::identity::DocumentId
+pub meneau_editor::EditRequest::expected_revision: meneau_editor::Revision
+pub meneau_editor::EditRequest::intent: meneau_editor::EditIntent
+pub meneau_editor::EditRequest::view: meneau_core::identity::EditorViewId
+pub meneau_editor::ImeCompositionSession::base_revision: meneau_editor::Revision
+pub meneau_editor::ImeCompositionSession::cursor: core::option::Option<core::ops::range::Range<usize>>
+pub meneau_editor::ImeCompositionSession::document: meneau_core::identity::DocumentId
+pub meneau_editor::ImeCompositionSession::mount: meneau_core::identity::MountId
+pub meneau_editor::ImeCompositionSession::preedit: alloc::string::String
+pub meneau_editor::ImeCompositionSession::selection: meneau_editor::RawSelection
+pub meneau_editor::ImeCompositionSession::view: meneau_core::identity::EditorViewId
+pub meneau_editor::LineEdit::Indent(u8)
+pub meneau_editor::LineEdit::Outdent(u8)
+pub meneau_editor::LineEdit::ToggleComment(&'a str)
+pub meneau_editor::Motion::Down
+pub meneau_editor::Motion::End
+pub meneau_editor::Motion::First
+pub meneau_editor::Motion::Home
+pub meneau_editor::Motion::Last
+pub meneau_editor::Motion::Left
+pub meneau_editor::Motion::Right
+pub meneau_editor::Motion::Up
+pub meneau_editor::RawSelection::anchor: meneau_editor::RawByteOffset
+pub meneau_editor::RawSelection::focus: meneau_editor::RawByteOffset
+pub meneau_editor::TextDelta::inserted_bytes: usize
+pub meneau_editor::TextDelta::replaced: core::ops::range::Range<meneau_editor::RawByteOffset>
+pub meneau_editor::TextSlice::start: meneau_editor::RawByteOffset
+pub meneau_editor::TextSlice::text: &'a str
+pub meneau_editor::VisualPoint::visual_line: usize
+pub meneau_editor::VisualPoint::x_px: f32
+pub mod meneau_editor
+pub struct meneau_editor::A11yTextPos
+pub struct meneau_editor::CrlfProjectionMap<'a>
+pub struct meneau_editor::EditCommit
+pub struct meneau_editor::EditRequest
+pub struct meneau_editor::GraphemeOffset(pub usize)
+pub struct meneau_editor::ImeCompositionSession
+pub struct meneau_editor::InvalidBoundary
+pub struct meneau_editor::LfByteOffset(pub usize)
+pub struct meneau_editor::LineByteOffset(pub usize)
+pub struct meneau_editor::PositionTransform
+pub struct meneau_editor::RawByteOffset(pub usize)
+pub struct meneau_editor::RawSelection
+pub struct meneau_editor::Revision(pub u64)
+pub struct meneau_editor::TextBuffer
+pub struct meneau_editor::TextDelta
+pub struct meneau_editor::TextSlice<'a>
+pub struct meneau_editor::Utf16Offset(pub usize)
+pub struct meneau_editor::VisualPoint
+pub trait meneau_editor::DocumentSnapshot
+pub use meneau_editor::DocumentId
+pub use meneau_editor::EditorViewId
+pub use meneau_editor::MountId
+pub use meneau_editor::SemanticId

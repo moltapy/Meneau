@@ -1,0 +1,433 @@
+#[non_exhaustive] pub enum meneau_theme::ColorVision
+#[non_exhaustive] pub enum meneau_theme::ThemeConfigError
+#[non_exhaustive] pub enum meneau_theme::ThemeContrast
+#[non_exhaustive] pub enum meneau_theme::ThemeMode
+#[non_exhaustive] pub enum meneau_theme::ThemePreference
+#[non_exhaustive] pub enum meneau_theme::ThemeToken
+#[non_exhaustive] pub enum meneau_theme::prelude::ColorVision
+#[non_exhaustive] pub enum meneau_theme::prelude::ThemeContrast
+#[non_exhaustive] pub enum meneau_theme::prelude::ThemeMode
+#[non_exhaustive] pub enum meneau_theme::prelude::ThemePreference
+#[non_exhaustive] pub enum meneau_theme::prelude::ThemeToken
+#[non_exhaustive] pub struct meneau_theme::ThemeConfig
+#[non_exhaustive] pub struct meneau_theme::prelude::ThemeConfig
+impl core::clone::Clone for meneau_theme::ColorVision
+impl core::clone::Clone for meneau_theme::ConfigContrastViolation
+impl core::clone::Clone for meneau_theme::ContrastRequirement
+impl core::clone::Clone for meneau_theme::ContrastViolation
+impl core::clone::Clone for meneau_theme::Metrics
+impl core::clone::Clone for meneau_theme::Theme
+impl core::clone::Clone for meneau_theme::ThemeConfig
+impl core::clone::Clone for meneau_theme::ThemeContrast
+impl core::clone::Clone for meneau_theme::ThemeMode
+impl core::clone::Clone for meneau_theme::ThemePatch
+impl core::clone::Clone for meneau_theme::ThemePreference
+impl core::clone::Clone for meneau_theme::ThemeToken
+impl core::clone::Clone for meneau_theme::ThemeTokenParseError
+impl core::cmp::Eq for meneau_theme::ColorVision
+impl core::cmp::Eq for meneau_theme::Metrics
+impl core::cmp::Eq for meneau_theme::Theme
+impl core::cmp::Eq for meneau_theme::ThemeConfig
+impl core::cmp::Eq for meneau_theme::ThemeContrast
+impl core::cmp::Eq for meneau_theme::ThemeMode
+impl core::cmp::Eq for meneau_theme::ThemePatch
+impl core::cmp::Eq for meneau_theme::ThemePreference
+impl core::cmp::Eq for meneau_theme::ThemeToken
+impl core::cmp::Eq for meneau_theme::ThemeTokenParseError
+impl core::cmp::Ord for meneau_theme::ThemeToken
+impl core::cmp::PartialEq for meneau_theme::ColorVision
+impl core::cmp::PartialEq for meneau_theme::ConfigContrastViolation
+impl core::cmp::PartialEq for meneau_theme::ContrastRequirement
+impl core::cmp::PartialEq for meneau_theme::ContrastViolation
+impl core::cmp::PartialEq for meneau_theme::Metrics
+impl core::cmp::PartialEq for meneau_theme::Theme
+impl core::cmp::PartialEq for meneau_theme::ThemeConfig
+impl core::cmp::PartialEq for meneau_theme::ThemeContrast
+impl core::cmp::PartialEq for meneau_theme::ThemeMode
+impl core::cmp::PartialEq for meneau_theme::ThemePatch
+impl core::cmp::PartialEq for meneau_theme::ThemePreference
+impl core::cmp::PartialEq for meneau_theme::ThemeToken
+impl core::cmp::PartialEq for meneau_theme::ThemeTokenParseError
+impl core::cmp::PartialOrd for meneau_theme::ThemeToken
+impl core::convert::From<meneau_core::appearance::SystemColorScheme> for meneau_theme::ThemeMode
+impl core::convert::From<meneau_theme::ThemeMode> for meneau_theme::Theme
+impl core::convert::From<toml::de::error::Error> for meneau_theme::ThemeConfigError
+impl core::convert::From<toml::ser::error::Error> for meneau_theme::ThemeConfigError
+impl core::default::Default for meneau_theme::Theme
+impl core::default::Default for meneau_theme::ThemeConfig
+impl core::default::Default for meneau_theme::ThemeContrast
+impl core::default::Default for meneau_theme::ThemeMode
+impl core::default::Default for meneau_theme::ThemePatch
+impl core::default::Default for meneau_theme::ThemePreference
+impl core::error::Error for meneau_theme::ThemeConfigError
+impl core::error::Error for meneau_theme::ThemeTokenParseError
+impl core::fmt::Debug for meneau_theme::ColorVision
+impl core::fmt::Debug for meneau_theme::ConfigContrastViolation
+impl core::fmt::Debug for meneau_theme::ContrastRequirement
+impl core::fmt::Debug for meneau_theme::ContrastViolation
+impl core::fmt::Debug for meneau_theme::Metrics
+impl core::fmt::Debug for meneau_theme::Theme
+impl core::fmt::Debug for meneau_theme::ThemeConfig
+impl core::fmt::Debug for meneau_theme::ThemeConfigError
+impl core::fmt::Debug for meneau_theme::ThemeContrast
+impl core::fmt::Debug for meneau_theme::ThemeMode
+impl core::fmt::Debug for meneau_theme::ThemePatch
+impl core::fmt::Debug for meneau_theme::ThemePreference
+impl core::fmt::Debug for meneau_theme::ThemeToken
+impl core::fmt::Debug for meneau_theme::ThemeTokenParseError
+impl core::fmt::Display for meneau_theme::ThemeConfigError
+impl core::fmt::Display for meneau_theme::ThemeToken
+impl core::fmt::Display for meneau_theme::ThemeTokenParseError
+impl core::hash::Hash for meneau_theme::ColorVision
+impl core::hash::Hash for meneau_theme::ThemeContrast
+impl core::hash::Hash for meneau_theme::ThemeMode
+impl core::hash::Hash for meneau_theme::ThemePreference
+impl core::hash::Hash for meneau_theme::ThemeToken
+impl core::iter::traits::collect::Extend<(meneau_theme::ThemeToken, meneau_core::color::Color)> for meneau_theme::ThemePatch
+impl core::iter::traits::collect::FromIterator<(meneau_theme::ThemeToken, meneau_core::color::Color)> for meneau_theme::ThemePatch
+impl core::marker::Copy for meneau_theme::ColorVision
+impl core::marker::Copy for meneau_theme::ContrastRequirement
+impl core::marker::Copy for meneau_theme::ContrastViolation
+impl core::marker::Copy for meneau_theme::Metrics
+impl core::marker::Copy for meneau_theme::Theme
+impl core::marker::Copy for meneau_theme::ThemeContrast
+impl core::marker::Copy for meneau_theme::ThemeMode
+impl core::marker::Copy for meneau_theme::ThemePreference
+impl core::marker::Copy for meneau_theme::ThemeToken
+impl core::marker::StructuralPartialEq for meneau_theme::ColorVision
+impl core::marker::StructuralPartialEq for meneau_theme::ConfigContrastViolation
+impl core::marker::StructuralPartialEq for meneau_theme::ContrastRequirement
+impl core::marker::StructuralPartialEq for meneau_theme::ContrastViolation
+impl core::marker::StructuralPartialEq for meneau_theme::Metrics
+impl core::marker::StructuralPartialEq for meneau_theme::Theme
+impl core::marker::StructuralPartialEq for meneau_theme::ThemeConfig
+impl core::marker::StructuralPartialEq for meneau_theme::ThemeContrast
+impl core::marker::StructuralPartialEq for meneau_theme::ThemeMode
+impl core::marker::StructuralPartialEq for meneau_theme::ThemePatch
+impl core::marker::StructuralPartialEq for meneau_theme::ThemePreference
+impl core::marker::StructuralPartialEq for meneau_theme::ThemeToken
+impl core::marker::StructuralPartialEq for meneau_theme::ThemeTokenParseError
+impl core::str::traits::FromStr for meneau_theme::ThemeToken
+impl meneau_theme::ColorVision
+impl meneau_theme::Metrics
+impl meneau_theme::Theme
+impl meneau_theme::ThemeConfig
+impl meneau_theme::ThemeMode
+impl meneau_theme::ThemePatch
+impl meneau_theme::ThemePreference
+impl meneau_theme::ThemeToken
+impl meneau_theme::ThemeTokenParseError
+impl serde_core::ser::Serialize for meneau_theme::ColorVision
+impl serde_core::ser::Serialize for meneau_theme::ThemeConfig
+impl serde_core::ser::Serialize for meneau_theme::ThemeContrast
+impl serde_core::ser::Serialize for meneau_theme::ThemeMode
+impl serde_core::ser::Serialize for meneau_theme::ThemePatch
+impl serde_core::ser::Serialize for meneau_theme::ThemePreference
+impl serde_core::ser::Serialize for meneau_theme::ThemeToken
+impl<'de> serde_core::de::Deserialize<'de> for meneau_theme::ColorVision
+impl<'de> serde_core::de::Deserialize<'de> for meneau_theme::ThemeConfig where meneau_theme::ThemeConfig: core::default::Default
+impl<'de> serde_core::de::Deserialize<'de> for meneau_theme::ThemeContrast
+impl<'de> serde_core::de::Deserialize<'de> for meneau_theme::ThemeMode
+impl<'de> serde_core::de::Deserialize<'de> for meneau_theme::ThemePatch
+impl<'de> serde_core::de::Deserialize<'de> for meneau_theme::ThemePreference
+impl<'de> serde_core::de::Deserialize<'de> for meneau_theme::ThemeToken
+pub const fn meneau_theme::Theme::color(self, meneau_theme::ThemeToken) -> meneau_core::color::Color
+pub const fn meneau_theme::Theme::contrast(self) -> meneau_theme::ThemeContrast
+pub const fn meneau_theme::Theme::dark() -> Self
+pub const fn meneau_theme::Theme::high_contrast(meneau_theme::ThemeMode) -> Self
+pub const fn meneau_theme::Theme::light() -> Self
+pub const fn meneau_theme::Theme::mode(self) -> meneau_theme::ThemeMode
+pub const fn meneau_theme::Theme::new(meneau_theme::ThemeMode) -> Self
+pub const fn meneau_theme::Theme::new_with_contrast(meneau_theme::ThemeMode, meneau_theme::ThemeContrast) -> Self
+pub const fn meneau_theme::ThemeMode::from_system(meneau_core::appearance::SystemColorScheme) -> Self
+pub const fn meneau_theme::ThemeMode::is_dark(self) -> bool
+pub const fn meneau_theme::ThemeMode::toggle(self) -> Self
+pub const fn meneau_theme::ThemePatch::new() -> Self
+pub const fn meneau_theme::ThemePreference::explicit(self) -> core::option::Option<meneau_theme::ThemeMode>
+pub const fn meneau_theme::ThemePreference::is_system(self) -> bool
+pub const fn meneau_theme::ThemePreference::resolve(self, meneau_core::appearance::SystemColorScheme) -> meneau_theme::ThemeMode
+pub const fn meneau_theme::ThemeToken::as_str(self) -> &'static str
+pub const meneau_theme::Metrics::COMPACT: Self
+pub const meneau_theme::Metrics::REGULAR: Self
+pub const meneau_theme::NON_TEXT_CONTRAST: f32
+pub const meneau_theme::TEXT_CONTRAST_AA: f32
+pub const meneau_theme::TEXT_CONTRAST_AAA: f32
+pub const meneau_theme::ThemeToken::ALL: [Self; 20]
+pub fn meneau_theme::ColorVision::clone(&self) -> Self
+pub fn meneau_theme::ColorVision::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_theme::ColorVision::eq(&self, &Self) -> bool
+pub fn meneau_theme::ColorVision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ColorVision::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_theme::ColorVision::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_theme::ColorVision::simulate(self, meneau_core::color::Color) -> meneau_core::color::Color
+pub fn meneau_theme::ConfigContrastViolation::clone(&self) -> Self
+pub fn meneau_theme::ConfigContrastViolation::eq(&self, &Self) -> bool
+pub fn meneau_theme::ConfigContrastViolation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ContrastRequirement::clone(&self) -> Self
+pub fn meneau_theme::ContrastRequirement::eq(&self, &Self) -> bool
+pub fn meneau_theme::ContrastRequirement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ContrastViolation::clone(&self) -> Self
+pub fn meneau_theme::ContrastViolation::eq(&self, &Self) -> bool
+pub fn meneau_theme::ContrastViolation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::Metrics::clone(&self) -> Self
+pub fn meneau_theme::Metrics::eq(&self, &Self) -> bool
+pub fn meneau_theme::Metrics::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::Theme::clone(&self) -> Self
+pub fn meneau_theme::Theme::contrast_violations(&self) -> alloc::vec::Vec<meneau_theme::ContrastViolation>
+pub fn meneau_theme::Theme::default() -> Self
+pub fn meneau_theme::Theme::eq(&self, &Self) -> bool
+pub fn meneau_theme::Theme::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::Theme::from(meneau_theme::ThemeMode) -> Self
+pub fn meneau_theme::Theme::set_color(&mut self, meneau_theme::ThemeToken, meneau_core::color::Color)
+pub fn meneau_theme::Theme::set_contrast(&mut self, meneau_theme::ThemeContrast)
+pub fn meneau_theme::Theme::set_mode(&mut self, meneau_theme::ThemeMode)
+pub fn meneau_theme::Theme::simulated(self, meneau_theme::ColorVision) -> Self
+pub fn meneau_theme::Theme::toggle(&mut self)
+pub fn meneau_theme::Theme::with_contrast(self, meneau_theme::ThemeContrast) -> Self
+pub fn meneau_theme::Theme::with_mode(self, meneau_theme::ThemeMode) -> Self
+pub fn meneau_theme::Theme::with_patch(self, &meneau_theme::ThemePatch) -> Self
+pub fn meneau_theme::Theme::with_patch_checked(self, &meneau_theme::ThemePatch) -> core::result::Result<Self, meneau_theme::ThemeConfigError>
+pub fn meneau_theme::ThemeConfig::clone(&self) -> Self
+pub fn meneau_theme::ThemeConfig::component_theme(&self, meneau_core::appearance::SystemColorScheme, &str) -> meneau_theme::Theme
+pub fn meneau_theme::ThemeConfig::component_theme_checked(&self, meneau_core::appearance::SystemColorScheme, &str) -> core::result::Result<meneau_theme::Theme, meneau_theme::ThemeConfigError>
+pub fn meneau_theme::ThemeConfig::contrast_violations(&self) -> alloc::vec::Vec<meneau_theme::ConfigContrastViolation>
+pub fn meneau_theme::ThemeConfig::default() -> Self
+pub fn meneau_theme::ThemeConfig::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_theme::ThemeConfig::eq(&self, &Self) -> bool
+pub fn meneau_theme::ThemeConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemeConfig::from_toml(&str) -> core::result::Result<Self, meneau_theme::ThemeConfigError>
+pub fn meneau_theme::ThemeConfig::new() -> Self
+pub fn meneau_theme::ThemeConfig::patch(&self, &str) -> core::option::Option<&meneau_theme::ThemePatch>
+pub fn meneau_theme::ThemeConfig::remove_component(&mut self, &str) -> core::option::Option<meneau_theme::ThemePatch>
+pub fn meneau_theme::ThemeConfig::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_theme::ThemeConfig::set_component(&mut self, impl core::convert::Into<alloc::string::String>, meneau_theme::ThemePatch) -> core::option::Option<meneau_theme::ThemePatch>
+pub fn meneau_theme::ThemeConfig::set_mode_component(&mut self, meneau_theme::ThemeMode, impl core::convert::Into<alloc::string::String>, meneau_theme::ThemePatch) -> core::option::Option<meneau_theme::ThemePatch>
+pub fn meneau_theme::ThemeConfig::theme(&self, meneau_core::appearance::SystemColorScheme) -> meneau_theme::Theme
+pub fn meneau_theme::ThemeConfig::to_toml(&self) -> core::result::Result<alloc::string::String, meneau_theme::ThemeConfigError>
+pub fn meneau_theme::ThemeConfig::validate(&self) -> core::result::Result<(), meneau_theme::ThemeConfigError>
+pub fn meneau_theme::ThemeConfig::with_component(self, impl core::convert::Into<alloc::string::String>, meneau_theme::ThemePatch) -> Self
+pub fn meneau_theme::ThemeConfig::with_contrast(self, meneau_theme::ThemeContrast) -> Self
+pub fn meneau_theme::ThemeConfig::with_dark_component(self, impl core::convert::Into<alloc::string::String>, meneau_theme::ThemePatch) -> Self
+pub fn meneau_theme::ThemeConfig::with_light_component(self, impl core::convert::Into<alloc::string::String>, meneau_theme::ThemePatch) -> Self
+pub fn meneau_theme::ThemeConfig::with_mode(self, meneau_theme::ThemePreference) -> Self
+pub fn meneau_theme::ThemeConfig::with_mode_component(self, meneau_theme::ThemeMode, impl core::convert::Into<alloc::string::String>, meneau_theme::ThemePatch) -> Self
+pub fn meneau_theme::ThemeConfigError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemeConfigError::from(toml::de::error::Error) -> Self
+pub fn meneau_theme::ThemeConfigError::from(toml::ser::error::Error) -> Self
+pub fn meneau_theme::ThemeConfigError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+pub fn meneau_theme::ThemeContrast::clone(&self) -> Self
+pub fn meneau_theme::ThemeContrast::default() -> Self
+pub fn meneau_theme::ThemeContrast::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_theme::ThemeContrast::eq(&self, &Self) -> bool
+pub fn meneau_theme::ThemeContrast::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemeContrast::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_theme::ThemeContrast::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_theme::ThemeMode::clone(&self) -> Self
+pub fn meneau_theme::ThemeMode::default() -> Self
+pub fn meneau_theme::ThemeMode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_theme::ThemeMode::eq(&self, &Self) -> bool
+pub fn meneau_theme::ThemeMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemeMode::from(meneau_core::appearance::SystemColorScheme) -> Self
+pub fn meneau_theme::ThemeMode::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_theme::ThemeMode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_theme::ThemePatch::applied_to(&self, meneau_theme::Theme) -> meneau_theme::Theme
+pub fn meneau_theme::ThemePatch::apply(&self, &mut meneau_theme::Theme)
+pub fn meneau_theme::ThemePatch::apply_checked(&self, &mut meneau_theme::Theme) -> core::result::Result<(), meneau_theme::ThemeConfigError>
+pub fn meneau_theme::ThemePatch::clear(&mut self)
+pub fn meneau_theme::ThemePatch::clone(&self) -> Self
+pub fn meneau_theme::ThemePatch::contains(&self, meneau_theme::ThemeToken) -> bool
+pub fn meneau_theme::ThemePatch::default() -> Self
+pub fn meneau_theme::ThemePatch::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+pub fn meneau_theme::ThemePatch::eq(&self, &Self) -> bool
+pub fn meneau_theme::ThemePatch::extend<I: core::iter::traits::collect::IntoIterator<Item = (meneau_theme::ThemeToken, meneau_core::color::Color)>>(&mut self, I)
+pub fn meneau_theme::ThemePatch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemePatch::from_iter<I: core::iter::traits::collect::IntoIterator<Item = (meneau_theme::ThemeToken, meneau_core::color::Color)>>(I) -> Self
+pub fn meneau_theme::ThemePatch::get(&self, meneau_theme::ThemeToken) -> core::option::Option<meneau_core::color::Color>
+pub fn meneau_theme::ThemePatch::insert(&mut self, meneau_theme::ThemeToken, meneau_core::color::Color) -> core::option::Option<meneau_core::color::Color>
+pub fn meneau_theme::ThemePatch::is_empty(&self) -> bool
+pub fn meneau_theme::ThemePatch::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (meneau_theme::ThemeToken, meneau_core::color::Color)> + '_
+pub fn meneau_theme::ThemePatch::len(&self) -> usize
+pub fn meneau_theme::ThemePatch::remove(&mut self, meneau_theme::ThemeToken) -> core::option::Option<meneau_core::color::Color>
+pub fn meneau_theme::ThemePatch::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+pub fn meneau_theme::ThemePreference::clone(&self) -> Self
+pub fn meneau_theme::ThemePreference::default() -> Self
+pub fn meneau_theme::ThemePreference::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_theme::ThemePreference::eq(&self, &Self) -> bool
+pub fn meneau_theme::ThemePreference::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemePreference::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_theme::ThemePreference::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_theme::ThemeToken::clone(&self) -> Self
+pub fn meneau_theme::ThemeToken::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_theme::ThemeToken::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_theme::ThemeToken::eq(&self, &Self) -> bool
+pub fn meneau_theme::ThemeToken::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemeToken::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub fn meneau_theme::ThemeToken::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_theme::ThemeToken::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_theme::ThemeToken::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_theme::ThemeTokenParseError::clone(&self) -> Self
+pub fn meneau_theme::ThemeTokenParseError::eq(&self, &Self) -> bool
+pub fn meneau_theme::ThemeTokenParseError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_theme::ThemeTokenParseError::name(&self) -> &str
+pub fn meneau_theme::contrast_requirements(meneau_theme::ThemeContrast) -> alloc::vec::Vec<meneau_theme::ContrastRequirement>
+pub meneau_theme::ColorVision::Achromatopsia
+pub meneau_theme::ColorVision::Deuteranopia
+pub meneau_theme::ColorVision::Protanopia
+pub meneau_theme::ColorVision::Tritanopia
+pub meneau_theme::ConfigContrastViolation::background: meneau_theme::ThemeToken
+pub meneau_theme::ConfigContrastViolation::component: core::option::Option<alloc::string::String>
+pub meneau_theme::ConfigContrastViolation::foreground: meneau_theme::ThemeToken
+pub meneau_theme::ConfigContrastViolation::minimum: f32
+pub meneau_theme::ConfigContrastViolation::mode: meneau_theme::ThemeMode
+pub meneau_theme::ConfigContrastViolation::ratio: f32
+pub meneau_theme::ContrastRequirement::background: meneau_theme::ThemeToken
+pub meneau_theme::ContrastRequirement::foreground: meneau_theme::ThemeToken
+pub meneau_theme::ContrastRequirement::minimum: f32
+pub meneau_theme::ContrastViolation::background: meneau_theme::ThemeToken
+pub meneau_theme::ContrastViolation::foreground: meneau_theme::ThemeToken
+pub meneau_theme::ContrastViolation::minimum: f32
+pub meneau_theme::ContrastViolation::ratio: f32
+pub meneau_theme::Metrics::body: u16
+pub meneau_theme::Metrics::gap: u16
+pub meneau_theme::Metrics::height: u16
+pub meneau_theme::Metrics::inset: u16
+pub meneau_theme::Metrics::line: u16
+pub meneau_theme::Metrics::motion_ms: u16
+pub meneau_theme::Metrics::radius: u16
+pub meneau_theme::Theme::accent: meneau_core::color::Color
+pub meneau_theme::Theme::background: meneau_core::color::Color
+pub meneau_theme::Theme::border: meneau_core::color::Color
+pub meneau_theme::Theme::code_text: meneau_core::color::Color
+pub meneau_theme::Theme::error: meneau_core::color::Color
+pub meneau_theme::Theme::focus: meneau_core::color::Color
+pub meneau_theme::Theme::footer: meneau_core::color::Color
+pub meneau_theme::Theme::header: meneau_core::color::Color
+pub meneau_theme::Theme::header_active: meneau_core::color::Color
+pub meneau_theme::Theme::hover: meneau_core::color::Color
+pub meneau_theme::Theme::metrics: meneau_theme::Metrics
+pub meneau_theme::Theme::muted: meneau_core::color::Color
+pub meneau_theme::Theme::on_accent: meneau_core::color::Color
+pub meneau_theme::Theme::on_selected: meneau_core::color::Color
+pub meneau_theme::Theme::panel: meneau_core::color::Color
+pub meneau_theme::Theme::panel_active: meneau_core::color::Color
+pub meneau_theme::Theme::panel_hover: meneau_core::color::Color
+pub meneau_theme::Theme::selected: meneau_core::color::Color
+pub meneau_theme::Theme::success: meneau_core::color::Color
+pub meneau_theme::Theme::text: meneau_core::color::Color
+pub meneau_theme::Theme::warning: meneau_core::color::Color
+pub meneau_theme::ThemeConfig::components: alloc::collections::btree::map::BTreeMap<alloc::string::String, meneau_theme::ThemePatch>
+pub meneau_theme::ThemeConfig::contrast: meneau_theme::ThemeContrast
+pub meneau_theme::ThemeConfig::dark_components: alloc::collections::btree::map::BTreeMap<alloc::string::String, meneau_theme::ThemePatch>
+pub meneau_theme::ThemeConfig::light_components: alloc::collections::btree::map::BTreeMap<alloc::string::String, meneau_theme::ThemePatch>
+pub meneau_theme::ThemeConfig::mode: meneau_theme::ThemePreference
+pub meneau_theme::ThemeConfigError::EmptyComponentName
+pub meneau_theme::ThemeConfigError::EmptyComponentPatch(alloc::string::String)
+pub meneau_theme::ThemeConfigError::LowContrast(meneau_theme::ConfigContrastViolation)
+pub meneau_theme::ThemeConfigError::TomlDe(toml::de::error::Error)
+pub meneau_theme::ThemeConfigError::TomlSer(toml::ser::error::Error)
+pub meneau_theme::ThemeConfigError::UntrimmedComponentName(alloc::string::String)
+pub meneau_theme::ThemeContrast::High
+pub meneau_theme::ThemeContrast::Normal
+pub meneau_theme::ThemeMode::Dark
+pub meneau_theme::ThemeMode::Light
+pub meneau_theme::ThemePreference::Dark
+pub meneau_theme::ThemePreference::Light
+pub meneau_theme::ThemePreference::System
+pub meneau_theme::ThemeToken::Accent
+pub meneau_theme::ThemeToken::Background
+pub meneau_theme::ThemeToken::Border
+pub meneau_theme::ThemeToken::CodeText
+pub meneau_theme::ThemeToken::Error
+pub meneau_theme::ThemeToken::Focus
+pub meneau_theme::ThemeToken::Footer
+pub meneau_theme::ThemeToken::Header
+pub meneau_theme::ThemeToken::HeaderActive
+pub meneau_theme::ThemeToken::Hover
+pub meneau_theme::ThemeToken::Muted
+pub meneau_theme::ThemeToken::OnAccent
+pub meneau_theme::ThemeToken::OnSelected
+pub meneau_theme::ThemeToken::Panel
+pub meneau_theme::ThemeToken::PanelActive
+pub meneau_theme::ThemeToken::PanelHover
+pub meneau_theme::ThemeToken::Selected
+pub meneau_theme::ThemeToken::Success
+pub meneau_theme::ThemeToken::Text
+pub meneau_theme::ThemeToken::Warning
+pub meneau_theme::prelude::ColorVision::Achromatopsia
+pub meneau_theme::prelude::ColorVision::Deuteranopia
+pub meneau_theme::prelude::ColorVision::Protanopia
+pub meneau_theme::prelude::ColorVision::Tritanopia
+pub meneau_theme::prelude::ContrastRequirement::background: meneau_theme::ThemeToken
+pub meneau_theme::prelude::ContrastRequirement::foreground: meneau_theme::ThemeToken
+pub meneau_theme::prelude::ContrastRequirement::minimum: f32
+pub meneau_theme::prelude::ContrastViolation::background: meneau_theme::ThemeToken
+pub meneau_theme::prelude::ContrastViolation::foreground: meneau_theme::ThemeToken
+pub meneau_theme::prelude::ContrastViolation::minimum: f32
+pub meneau_theme::prelude::ContrastViolation::ratio: f32
+pub meneau_theme::prelude::Theme::accent: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::background: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::border: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::code_text: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::error: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::focus: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::footer: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::header: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::header_active: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::hover: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::metrics: meneau_theme::Metrics
+pub meneau_theme::prelude::Theme::muted: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::on_accent: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::on_selected: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::panel: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::panel_active: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::panel_hover: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::selected: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::success: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::text: meneau_core::color::Color
+pub meneau_theme::prelude::Theme::warning: meneau_core::color::Color
+pub meneau_theme::prelude::ThemeConfig::components: alloc::collections::btree::map::BTreeMap<alloc::string::String, meneau_theme::ThemePatch>
+pub meneau_theme::prelude::ThemeConfig::contrast: meneau_theme::ThemeContrast
+pub meneau_theme::prelude::ThemeConfig::dark_components: alloc::collections::btree::map::BTreeMap<alloc::string::String, meneau_theme::ThemePatch>
+pub meneau_theme::prelude::ThemeConfig::light_components: alloc::collections::btree::map::BTreeMap<alloc::string::String, meneau_theme::ThemePatch>
+pub meneau_theme::prelude::ThemeConfig::mode: meneau_theme::ThemePreference
+pub meneau_theme::prelude::ThemeContrast::High
+pub meneau_theme::prelude::ThemeContrast::Normal
+pub meneau_theme::prelude::ThemeMode::Dark
+pub meneau_theme::prelude::ThemeMode::Light
+pub meneau_theme::prelude::ThemePreference::Dark
+pub meneau_theme::prelude::ThemePreference::Light
+pub meneau_theme::prelude::ThemePreference::System
+pub meneau_theme::prelude::ThemeToken::Accent
+pub meneau_theme::prelude::ThemeToken::Background
+pub meneau_theme::prelude::ThemeToken::Border
+pub meneau_theme::prelude::ThemeToken::CodeText
+pub meneau_theme::prelude::ThemeToken::Error
+pub meneau_theme::prelude::ThemeToken::Focus
+pub meneau_theme::prelude::ThemeToken::Footer
+pub meneau_theme::prelude::ThemeToken::Header
+pub meneau_theme::prelude::ThemeToken::HeaderActive
+pub meneau_theme::prelude::ThemeToken::Hover
+pub meneau_theme::prelude::ThemeToken::Muted
+pub meneau_theme::prelude::ThemeToken::OnAccent
+pub meneau_theme::prelude::ThemeToken::OnSelected
+pub meneau_theme::prelude::ThemeToken::Panel
+pub meneau_theme::prelude::ThemeToken::PanelActive
+pub meneau_theme::prelude::ThemeToken::PanelHover
+pub meneau_theme::prelude::ThemeToken::Selected
+pub meneau_theme::prelude::ThemeToken::Success
+pub meneau_theme::prelude::ThemeToken::Text
+pub meneau_theme::prelude::ThemeToken::Warning
+pub mod meneau_theme
+pub mod meneau_theme::prelude
+pub struct meneau_theme::ConfigContrastViolation
+pub struct meneau_theme::ContrastRequirement
+pub struct meneau_theme::ContrastViolation
+pub struct meneau_theme::Metrics
+pub struct meneau_theme::Theme
+pub struct meneau_theme::ThemePatch
+pub struct meneau_theme::ThemeTokenParseError
+pub struct meneau_theme::prelude::ContrastRequirement
+pub struct meneau_theme::prelude::ContrastViolation
+pub struct meneau_theme::prelude::Theme
+pub struct meneau_theme::prelude::ThemePatch
+pub type meneau_theme::ThemeToken::Err = meneau_theme::ThemeTokenParseError

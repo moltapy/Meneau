@@ -1,0 +1,26 @@
+impl core::clone::Clone for meneau_test::VirtualClock
+impl core::default::Default for meneau_test::VirtualClock
+impl meneau_kernel::frame::KernelClock for meneau_test::VirtualClock
+impl meneau_test::Session
+impl meneau_test::Snapshot
+impl meneau_test::VirtualClock
+pub fn meneau_test::Session::new(meneau_core::identity::WindowKey, u16, u16) -> Self
+pub fn meneau_test::Session::present(&mut self, bool) -> core::option::Option<meneau_kernel::frame::CommittedFrame>
+pub fn meneau_test::Session::snapshot(&mut self) -> core::result::Result<meneau_test::Snapshot, meneau_render::reference::ReferenceError>
+pub fn meneau_test::Session::snapshot_with_overlay(&mut self, impl core::ops::function::FnOnce(&meneau_kernel::tree::Kernel, &mut meneau_core::scene::Scene)) -> core::result::Result<meneau_test::Snapshot, meneau_render::reference::ReferenceError>
+pub fn meneau_test::Snapshot::compare(&self, &Self, impl core::convert::AsRef<std::path::Path>) -> core::io::error::Result<bool>
+pub fn meneau_test::Snapshot::save_png(&self, impl core::convert::AsRef<std::path::Path>) -> core::io::error::Result<()>
+pub fn meneau_test::VirtualClock::advance(&mut self, core::time::Duration)
+pub fn meneau_test::VirtualClock::clone(&self) -> Self
+pub fn meneau_test::VirtualClock::default() -> Self
+pub fn meneau_test::VirtualClock::elapsed(&self) -> core::time::Duration
+pub meneau_test::Session::clock: meneau_test::VirtualClock
+pub meneau_test::Session::kernel: meneau_kernel::tree::Kernel
+pub meneau_test::Session::timeline: meneau_devtools::Timeline
+pub meneau_test::Snapshot::image: meneau_render::types::Image
+pub meneau_test::Snapshot::semantics: alloc::string::String
+pub mod meneau_test
+pub struct meneau_test::Session
+pub struct meneau_test::Snapshot
+pub struct meneau_test::VirtualClock(_)
+pub use meneau_test::kernel

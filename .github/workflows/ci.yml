@@ -92,6 +92,39 @@ jobs:
         # `--all-targets` does not include doctests, so they need their own run.
         run: cargo test --locked --workspace --doc
 
+  api:
+    name: API compatibility (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Prepare pinned compatibility tools
+        run: |
+          rustup toolchain install nightly-2026-12-21 --profile minimal
+          cargo +stable install --locked --version 0.52.0 cargo-semver-checks
+          cargo fetch --locked
+      - name: Check minimal, default and complete public APIs
+        run: python scripts/api_compat.py semver --fetch
+      - name: Run historical applications and check behavior on the MSRV
+        env:
+          RUSTUP_TOOLCHAIN: "1.92"
+        run: |
+          rustup toolchain install 1.92 --profile minimal
+          python scripts/api_compat.py consumers
+      - name: Compare the reviewed Windows reference inventory
+        if: runner.os == 'Windows'
+        run: |
+          cargo +stable install --locked --version 0.53.0 cargo-public-api
+          python scripts/api_compat.py surface
+          rustfmt --edition 2024 --check docs/api/0.4/consumer.rs
+
   msrv:
     name: MSRV (${{ matrix.msrv }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}

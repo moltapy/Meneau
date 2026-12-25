@@ -1,0 +1,167 @@
+#[non_exhaustive] pub enum meneau_i18n::LocaleError
+#[non_exhaustive] pub enum meneau_i18n::LocalizerError
+#[non_exhaustive] pub enum meneau_i18n::PluralCategory
+#[non_exhaustive] pub enum meneau_i18n::PluralRule
+#[non_exhaustive] pub enum meneau_i18n::prelude::LocaleError
+#[non_exhaustive] pub enum meneau_i18n::prelude::LocalizerError
+#[non_exhaustive] pub enum meneau_i18n::prelude::PluralCategory
+#[non_exhaustive] pub enum meneau_i18n::prelude::PluralRule
+impl core::clone::Clone for meneau_i18n::Catalog
+impl core::clone::Clone for meneau_i18n::Locale
+impl core::clone::Clone for meneau_i18n::LocaleError
+impl core::clone::Clone for meneau_i18n::Localizer
+impl core::clone::Clone for meneau_i18n::LocalizerError
+impl core::clone::Clone for meneau_i18n::PluralCategory
+impl core::clone::Clone for meneau_i18n::PluralRule
+impl core::cmp::Eq for meneau_i18n::Locale
+impl core::cmp::Eq for meneau_i18n::LocaleError
+impl core::cmp::Eq for meneau_i18n::LocalizerError
+impl core::cmp::Eq for meneau_i18n::PluralCategory
+impl core::cmp::Eq for meneau_i18n::PluralRule
+impl core::cmp::Ord for meneau_i18n::PluralCategory
+impl core::cmp::PartialEq for meneau_i18n::Locale
+impl core::cmp::PartialEq for meneau_i18n::LocaleError
+impl core::cmp::PartialEq for meneau_i18n::LocalizerError
+impl core::cmp::PartialEq for meneau_i18n::PluralCategory
+impl core::cmp::PartialEq for meneau_i18n::PluralRule
+impl core::cmp::PartialOrd for meneau_i18n::PluralCategory
+impl core::default::Default for meneau_i18n::Catalog
+impl core::default::Default for meneau_i18n::Localizer
+impl core::error::Error for meneau_i18n::LocaleError
+impl core::error::Error for meneau_i18n::LocalizerError
+impl core::fmt::Debug for meneau_i18n::Catalog
+impl core::fmt::Debug for meneau_i18n::Locale
+impl core::fmt::Debug for meneau_i18n::LocaleError
+impl core::fmt::Debug for meneau_i18n::Localizer
+impl core::fmt::Debug for meneau_i18n::LocalizerError
+impl core::fmt::Debug for meneau_i18n::PluralCategory
+impl core::fmt::Debug for meneau_i18n::PluralRule
+impl core::fmt::Display for meneau_i18n::Locale
+impl core::fmt::Display for meneau_i18n::LocaleError
+impl core::fmt::Display for meneau_i18n::LocalizerError
+impl core::fmt::Display for meneau_i18n::PluralCategory
+impl core::hash::Hash for meneau_i18n::Locale
+impl core::hash::Hash for meneau_i18n::PluralCategory
+impl core::hash::Hash for meneau_i18n::PluralRule
+impl core::marker::Copy for meneau_i18n::LocalizerError
+impl core::marker::Copy for meneau_i18n::PluralCategory
+impl core::marker::Copy for meneau_i18n::PluralRule
+impl core::marker::StructuralPartialEq for meneau_i18n::Locale
+impl core::marker::StructuralPartialEq for meneau_i18n::LocaleError
+impl core::marker::StructuralPartialEq for meneau_i18n::LocalizerError
+impl core::marker::StructuralPartialEq for meneau_i18n::PluralCategory
+impl core::marker::StructuralPartialEq for meneau_i18n::PluralRule
+impl meneau_i18n::Catalog
+impl meneau_i18n::Locale
+impl meneau_i18n::Localizer
+impl meneau_i18n::PluralCategory
+impl meneau_i18n::PluralRule
+pub const fn meneau_i18n::PluralCategory::name(self) -> &'static str
+pub fn meneau_i18n::Catalog::clone(&self) -> Self
+pub fn meneau_i18n::Catalog::contains(&self, &str) -> bool
+pub fn meneau_i18n::Catalog::default() -> Self
+pub fn meneau_i18n::Catalog::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_i18n::Catalog::for_locale(meneau_i18n::Locale) -> Self
+pub fn meneau_i18n::Catalog::get(&self, &str, &[(&str, &str)]) -> core::option::Option<alloc::string::String>
+pub fn meneau_i18n::Catalog::get_plural(&self, &str, u64, &[(&str, &str)]) -> core::option::Option<alloc::string::String>
+pub fn meneau_i18n::Catalog::is_empty(&self) -> bool
+pub fn meneau_i18n::Catalog::keys(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
+pub fn meneau_i18n::Catalog::len(&self) -> usize
+pub fn meneau_i18n::Catalog::locale(&self) -> core::option::Option<&meneau_i18n::Locale>
+pub fn meneau_i18n::Catalog::new(&str) -> Self
+pub fn meneau_i18n::Catalog::plural_category(&self, u64) -> meneau_i18n::PluralCategory
+pub fn meneau_i18n::Catalog::remove(&mut self, &str) -> bool
+pub fn meneau_i18n::Catalog::set(&mut self, &str, &str)
+pub fn meneau_i18n::Locale::clone(&self) -> Self
+pub fn meneau_i18n::Locale::direction(&self) -> meneau_core::appearance::TextDirection
+pub fn meneau_i18n::Locale::eq(&self, &Self) -> bool
+pub fn meneau_i18n::Locale::fallback_chain(&self) -> impl core::iter::traits::iterator::Iterator<Item = meneau_i18n::Locale> + '_
+pub fn meneau_i18n::Locale::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_i18n::Locale::from_environment() -> core::option::Option<Self>
+pub fn meneau_i18n::Locale::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_i18n::Locale::language(&self) -> &str
+pub fn meneau_i18n::Locale::language_only(&self) -> meneau_i18n::Locale
+pub fn meneau_i18n::Locale::parse(&str) -> core::result::Result<Self, meneau_i18n::LocaleError>
+pub fn meneau_i18n::Locale::region(&self) -> core::option::Option<&str>
+pub fn meneau_i18n::Locale::script(&self) -> core::option::Option<&str>
+pub fn meneau_i18n::Locale::without_region(&self) -> meneau_i18n::Locale
+pub fn meneau_i18n::LocaleError::clone(&self) -> Self
+pub fn meneau_i18n::LocaleError::eq(&self, &Self) -> bool
+pub fn meneau_i18n::LocaleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_i18n::Localizer::add_catalog(&mut self, meneau_i18n::Catalog) -> core::result::Result<&mut meneau_i18n::Catalog, meneau_i18n::LocalizerError>
+pub fn meneau_i18n::Localizer::clone(&self) -> Self
+pub fn meneau_i18n::Localizer::default() -> Self
+pub fn meneau_i18n::Localizer::direction(&self) -> meneau_core::appearance::TextDirection
+pub fn meneau_i18n::Localizer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_i18n::Localizer::get(&self, &str, &[(&str, &str)]) -> core::option::Option<alloc::string::String>
+pub fn meneau_i18n::Localizer::get_plural(&self, &str, u64, &[(&str, &str)]) -> core::option::Option<alloc::string::String>
+pub fn meneau_i18n::Localizer::is_empty(&self) -> bool
+pub fn meneau_i18n::Localizer::len(&self) -> usize
+pub fn meneau_i18n::Localizer::locale(&self) -> core::option::Option<&meneau_i18n::Locale>
+pub fn meneau_i18n::Localizer::new() -> Self
+pub fn meneau_i18n::Localizer::set_fallback(&mut self, meneau_i18n::Locale)
+pub fn meneau_i18n::Localizer::set_locale(&mut self, meneau_i18n::Locale)
+pub fn meneau_i18n::LocalizerError::clone(&self) -> Self
+pub fn meneau_i18n::LocalizerError::eq(&self, &Self) -> bool
+pub fn meneau_i18n::LocalizerError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_i18n::PluralCategory::clone(&self) -> Self
+pub fn meneau_i18n::PluralCategory::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_i18n::PluralCategory::eq(&self, &Self) -> bool
+pub fn meneau_i18n::PluralCategory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_i18n::PluralCategory::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_i18n::PluralCategory::parse(&str) -> core::option::Option<Self>
+pub fn meneau_i18n::PluralCategory::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_i18n::PluralRule::clone(&self) -> Self
+pub fn meneau_i18n::PluralRule::eq(&self, &Self) -> bool
+pub fn meneau_i18n::PluralRule::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_i18n::PluralRule::for_language(&str) -> Self
+pub fn meneau_i18n::PluralRule::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_i18n::PluralRule::select(self, u64) -> meneau_i18n::PluralCategory
+pub meneau_i18n::LocaleError::DuplicateSubtag(&'static str)
+pub meneau_i18n::LocaleError::Empty
+pub meneau_i18n::LocaleError::EmptySubtag(alloc::string::String)
+pub meneau_i18n::LocaleError::MalformedLanguage(alloc::string::String)
+pub meneau_i18n::LocalizerError::CatalogWithoutLocale
+pub meneau_i18n::PluralCategory::Few
+pub meneau_i18n::PluralCategory::Many
+pub meneau_i18n::PluralCategory::One
+pub meneau_i18n::PluralCategory::Other
+pub meneau_i18n::PluralCategory::Two
+pub meneau_i18n::PluralCategory::Zero
+pub meneau_i18n::PluralRule::Arabic
+pub meneau_i18n::PluralRule::Czech
+pub meneau_i18n::PluralRule::Icelandic
+pub meneau_i18n::PluralRule::Latvian
+pub meneau_i18n::PluralRule::OneOther
+pub meneau_i18n::PluralRule::Other
+pub meneau_i18n::PluralRule::Polish
+pub meneau_i18n::PluralRule::Slavic
+pub meneau_i18n::PluralRule::ZeroOneOther
+pub meneau_i18n::prelude::LocaleError::DuplicateSubtag(&'static str)
+pub meneau_i18n::prelude::LocaleError::Empty
+pub meneau_i18n::prelude::LocaleError::EmptySubtag(alloc::string::String)
+pub meneau_i18n::prelude::LocaleError::MalformedLanguage(alloc::string::String)
+pub meneau_i18n::prelude::LocalizerError::CatalogWithoutLocale
+pub meneau_i18n::prelude::PluralCategory::Few
+pub meneau_i18n::prelude::PluralCategory::Many
+pub meneau_i18n::prelude::PluralCategory::One
+pub meneau_i18n::prelude::PluralCategory::Other
+pub meneau_i18n::prelude::PluralCategory::Two
+pub meneau_i18n::prelude::PluralCategory::Zero
+pub meneau_i18n::prelude::PluralRule::Arabic
+pub meneau_i18n::prelude::PluralRule::Czech
+pub meneau_i18n::prelude::PluralRule::Icelandic
+pub meneau_i18n::prelude::PluralRule::Latvian
+pub meneau_i18n::prelude::PluralRule::OneOther
+pub meneau_i18n::prelude::PluralRule::Other
+pub meneau_i18n::prelude::PluralRule::Polish
+pub meneau_i18n::prelude::PluralRule::Slavic
+pub meneau_i18n::prelude::PluralRule::ZeroOneOther
+pub mod meneau_i18n
+pub mod meneau_i18n::prelude
+pub struct meneau_i18n::Catalog
+pub struct meneau_i18n::Locale
+pub struct meneau_i18n::Localizer
+pub struct meneau_i18n::prelude::Catalog
+pub struct meneau_i18n::prelude::Locale
+pub struct meneau_i18n::prelude::Localizer

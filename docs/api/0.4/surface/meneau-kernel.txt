@@ -1,0 +1,510 @@
+#[non_exhaustive] pub enum meneau_kernel::CollectionInfo
+#[non_exhaustive] pub enum meneau_kernel::FrameWorkScope
+#[non_exhaustive] pub enum meneau_kernel::PopupAnchor
+#[non_exhaustive] pub enum meneau_kernel::ProjectionError
+#[non_exhaustive] pub enum meneau_kernel::WidgetKind
+#[non_exhaustive] pub struct meneau_kernel::Decoration
+#[non_exhaustive] pub struct meneau_kernel::Typography
+impl bitflags::traits::Flags for meneau_kernel::DirtyFlags
+impl bitflags::traits::PublicFlags for meneau_kernel::DirtyFlags
+impl core::clone::Clone for meneau_kernel::CollectionInfo
+impl core::clone::Clone for meneau_kernel::Decoration
+impl core::clone::Clone for meneau_kernel::Delivery
+impl core::clone::Clone for meneau_kernel::DirtyFlags
+impl core::clone::Clone for meneau_kernel::FrameTimingsUs
+impl core::clone::Clone for meneau_kernel::FrameToken
+impl core::clone::Clone for meneau_kernel::FrameTraceRecord
+impl core::clone::Clone for meneau_kernel::FrameWorkScope
+impl core::clone::Clone for meneau_kernel::KernelDiagnostics
+impl core::clone::Clone for meneau_kernel::LayoutConstraint
+impl core::clone::Clone for meneau_kernel::LayoutInputs
+impl core::clone::Clone for meneau_kernel::Node
+impl core::clone::Clone for meneau_kernel::NodeDesc
+impl core::clone::Clone for meneau_kernel::NodeId
+impl core::clone::Clone for meneau_kernel::PopupAnchor
+impl core::clone::Clone for meneau_kernel::Props
+impl core::clone::Clone for meneau_kernel::RegionTrace
+impl core::clone::Clone for meneau_kernel::SliderPaint
+impl core::clone::Clone for meneau_kernel::TextRunMetrics
+impl core::clone::Clone for meneau_kernel::Typography
+impl core::clone::Clone for meneau_kernel::WidgetKind
+impl core::cmp::Eq for meneau_kernel::DirtyFlags
+impl core::cmp::Eq for meneau_kernel::FrameToken
+impl core::cmp::Eq for meneau_kernel::FrameWorkScope
+impl core::cmp::Eq for meneau_kernel::Node
+impl core::cmp::Eq for meneau_kernel::NodeId
+impl core::cmp::Eq for meneau_kernel::ProjectionError
+impl core::cmp::Eq for meneau_kernel::WidgetKind
+impl core::cmp::PartialEq for meneau_kernel::CollectionInfo
+impl core::cmp::PartialEq for meneau_kernel::Decoration
+impl core::cmp::PartialEq for meneau_kernel::DirtyFlags
+impl core::cmp::PartialEq for meneau_kernel::FrameToken
+impl core::cmp::PartialEq for meneau_kernel::FrameWorkScope
+impl core::cmp::PartialEq for meneau_kernel::Node
+impl core::cmp::PartialEq for meneau_kernel::NodeId
+impl core::cmp::PartialEq for meneau_kernel::PopupAnchor
+impl core::cmp::PartialEq for meneau_kernel::ProjectionError
+impl core::cmp::PartialEq for meneau_kernel::Props
+impl core::cmp::PartialEq for meneau_kernel::SliderPaint
+impl core::cmp::PartialEq for meneau_kernel::TextRunMetrics
+impl core::cmp::PartialEq for meneau_kernel::Typography
+impl core::cmp::PartialEq for meneau_kernel::WidgetKind
+impl core::convert::From<taffy::style::dimension::Dimension> for meneau_kernel::LayoutConstraint
+impl core::default::Default for meneau_kernel::Decoration
+impl core::default::Default for meneau_kernel::DescriptionArena
+impl core::default::Default for meneau_kernel::DirtyFlags
+impl core::default::Default for meneau_kernel::FrameTimingsUs
+impl core::default::Default for meneau_kernel::FrameWorkScope
+impl core::default::Default for meneau_kernel::KernelDiagnostics
+impl core::default::Default for meneau_kernel::Props
+impl core::default::Default for meneau_kernel::Typography
+impl core::fmt::Binary for meneau_kernel::DirtyFlags
+impl core::fmt::Debug for meneau_kernel::CollectionInfo
+impl core::fmt::Debug for meneau_kernel::Decoration
+impl core::fmt::Debug for meneau_kernel::Delivery
+impl core::fmt::Debug for meneau_kernel::DirtyFlags
+impl core::fmt::Debug for meneau_kernel::FrameTimingsUs
+impl core::fmt::Debug for meneau_kernel::FrameToken
+impl core::fmt::Debug for meneau_kernel::FrameTraceRecord
+impl core::fmt::Debug for meneau_kernel::FrameWorkScope
+impl core::fmt::Debug for meneau_kernel::KernelDiagnostics
+impl core::fmt::Debug for meneau_kernel::LayoutConstraint
+impl core::fmt::Debug for meneau_kernel::LayoutInputs
+impl core::fmt::Debug for meneau_kernel::Node
+impl core::fmt::Debug for meneau_kernel::NodeDesc
+impl core::fmt::Debug for meneau_kernel::NodeId
+impl core::fmt::Debug for meneau_kernel::PopupAnchor
+impl core::fmt::Debug for meneau_kernel::ProjectionError
+impl core::fmt::Debug for meneau_kernel::Props
+impl core::fmt::Debug for meneau_kernel::RegionTrace
+impl core::fmt::Debug for meneau_kernel::SliderPaint
+impl core::fmt::Debug for meneau_kernel::TextRunMetrics
+impl core::fmt::Debug for meneau_kernel::Typography
+impl core::fmt::Debug for meneau_kernel::WidgetKind
+impl core::fmt::Display for meneau_kernel::LayoutConstraint
+impl core::fmt::LowerHex for meneau_kernel::DirtyFlags
+impl core::fmt::Octal for meneau_kernel::DirtyFlags
+impl core::fmt::UpperHex for meneau_kernel::DirtyFlags
+impl core::hash::Hash for meneau_kernel::NodeId
+impl core::iter::traits::collect::Extend<meneau_kernel::DirtyFlags> for meneau_kernel::DirtyFlags
+impl core::iter::traits::collect::FromIterator<meneau_kernel::DirtyFlags> for meneau_kernel::DirtyFlags
+impl core::iter::traits::collect::IntoIterator for meneau_kernel::DirtyFlags
+impl core::marker::Copy for meneau_kernel::CollectionInfo
+impl core::marker::Copy for meneau_kernel::DirtyFlags
+impl core::marker::Copy for meneau_kernel::FrameToken
+impl core::marker::Copy for meneau_kernel::FrameWorkScope
+impl core::marker::Copy for meneau_kernel::LayoutConstraint
+impl core::marker::Copy for meneau_kernel::LayoutInputs
+impl core::marker::Copy for meneau_kernel::Node
+impl core::marker::Copy for meneau_kernel::NodeId
+impl core::marker::Copy for meneau_kernel::PopupAnchor
+impl core::marker::Copy for meneau_kernel::SliderPaint
+impl core::marker::Copy for meneau_kernel::WidgetKind
+impl core::marker::StructuralPartialEq for meneau_kernel::CollectionInfo
+impl core::marker::StructuralPartialEq for meneau_kernel::Decoration
+impl core::marker::StructuralPartialEq for meneau_kernel::DirtyFlags
+impl core::marker::StructuralPartialEq for meneau_kernel::FrameToken
+impl core::marker::StructuralPartialEq for meneau_kernel::FrameWorkScope
+impl core::marker::StructuralPartialEq for meneau_kernel::Node
+impl core::marker::StructuralPartialEq for meneau_kernel::NodeId
+impl core::marker::StructuralPartialEq for meneau_kernel::PopupAnchor
+impl core::marker::StructuralPartialEq for meneau_kernel::ProjectionError
+impl core::marker::StructuralPartialEq for meneau_kernel::Props
+impl core::marker::StructuralPartialEq for meneau_kernel::SliderPaint
+impl core::marker::StructuralPartialEq for meneau_kernel::TextRunMetrics
+impl core::marker::StructuralPartialEq for meneau_kernel::Typography
+impl core::marker::StructuralPartialEq for meneau_kernel::WidgetKind
+impl core::ops::arith::Sub for meneau_kernel::DirtyFlags
+impl core::ops::arith::SubAssign for meneau_kernel::DirtyFlags
+impl core::ops::bit::BitAnd for meneau_kernel::DirtyFlags
+impl core::ops::bit::BitAndAssign for meneau_kernel::DirtyFlags
+impl core::ops::bit::BitOr for meneau_kernel::DirtyFlags
+impl core::ops::bit::BitOrAssign for meneau_kernel::DirtyFlags
+impl core::ops::bit::BitXor for meneau_kernel::DirtyFlags
+impl core::ops::bit::BitXorAssign for meneau_kernel::DirtyFlags
+impl core::ops::bit::Not for meneau_kernel::DirtyFlags
+impl core::ops::drop::Drop for meneau_kernel::Kernel
+impl meneau_kernel::DescriptionArena
+impl meneau_kernel::DirtyFlags
+impl meneau_kernel::Kernel
+impl meneau_kernel::NodeDesc
+impl serde_core::ser::Serialize for meneau_kernel::FrameTimingsUs
+impl serde_core::ser::Serialize for meneau_kernel::FrameTraceRecord
+impl serde_core::ser::Serialize for meneau_kernel::FrameWorkScope
+impl serde_core::ser::Serialize for meneau_kernel::KernelDiagnostics
+impl serde_core::ser::Serialize for meneau_kernel::LayoutConstraint
+impl serde_core::ser::Serialize for meneau_kernel::RegionTrace
+impl<'de> serde_core::de::Deserialize<'de> for meneau_kernel::FrameTimingsUs
+impl<'de> serde_core::de::Deserialize<'de> for meneau_kernel::FrameTraceRecord
+impl<'de> serde_core::de::Deserialize<'de> for meneau_kernel::FrameWorkScope
+impl<'de> serde_core::de::Deserialize<'de> for meneau_kernel::KernelDiagnostics
+impl<'de> serde_core::de::Deserialize<'de> for meneau_kernel::LayoutConstraint
+impl<'de> serde_core::de::Deserialize<'de> for meneau_kernel::RegionTrace
+pub const fn meneau_kernel::DirtyFlags::all() -> Self
+pub const fn meneau_kernel::DirtyFlags::bits(&self) -> u16
+pub const fn meneau_kernel::DirtyFlags::complement(self) -> Self
+pub const fn meneau_kernel::DirtyFlags::contains(&self, Self) -> bool
+pub const fn meneau_kernel::DirtyFlags::difference(self, Self) -> Self
+pub const fn meneau_kernel::DirtyFlags::empty() -> Self
+pub const fn meneau_kernel::DirtyFlags::from_bits(u16) -> core::option::Option<Self>
+pub const fn meneau_kernel::DirtyFlags::from_bits_retain(u16) -> Self
+pub const fn meneau_kernel::DirtyFlags::from_bits_truncate(u16) -> Self
+pub const fn meneau_kernel::DirtyFlags::intersection(self, Self) -> Self
+pub const fn meneau_kernel::DirtyFlags::intersects(&self, Self) -> bool
+pub const fn meneau_kernel::DirtyFlags::is_all(&self) -> bool
+pub const fn meneau_kernel::DirtyFlags::is_empty(&self) -> bool
+pub const fn meneau_kernel::DirtyFlags::iter(&self) -> bitflags::iter::Iter<meneau_kernel::DirtyFlags>
+pub const fn meneau_kernel::DirtyFlags::iter_names(&self) -> bitflags::iter::IterNames<meneau_kernel::DirtyFlags>
+pub const fn meneau_kernel::DirtyFlags::symmetric_difference(self, Self) -> Self
+pub const fn meneau_kernel::DirtyFlags::union(self, Self) -> Self
+pub const meneau_kernel::DirtyFlags::FLAGS: &'static [bitflags::traits::Flag<meneau_kernel::DirtyFlags>]
+pub const meneau_kernel::DirtyFlags::HIT_TREE: Self
+pub const meneau_kernel::DirtyFlags::LAYOUT_SUBTREE: Self
+pub const meneau_kernel::DirtyFlags::MEASURE: Self
+pub const meneau_kernel::DirtyFlags::PAINT_PROP: Self
+pub const meneau_kernel::DirtyFlags::PAINT_STRUCTURE: Self
+pub const meneau_kernel::DirtyFlags::SEMANTICS: Self
+pub const meneau_kernel::DirtyFlags::STYLE: Self
+pub const meneau_kernel::DirtyFlags::VIEWPORT_FRAME: Self
+pub fn meneau_kernel::CollectionInfo::clone(&self) -> Self
+pub fn meneau_kernel::CollectionInfo::eq(&self, &Self) -> bool
+pub fn meneau_kernel::CollectionInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::CustomWidgetHost::unmount(&mut self, meneau_core::identity::MountId)
+pub fn meneau_kernel::Decoration::clone(&self) -> Self
+pub fn meneau_kernel::Decoration::default() -> Self
+pub fn meneau_kernel::Decoration::eq(&self, &Self) -> bool
+pub fn meneau_kernel::Decoration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::Delivery::clone(&self) -> Self
+pub fn meneau_kernel::Delivery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::DescriptionArena::clear(&mut self)
+pub fn meneau_kernel::DescriptionArena::default() -> Self
+pub fn meneau_kernel::DescriptionArena::get(&self, meneau_kernel::Node) -> core::option::Option<&meneau_kernel::NodeDesc>
+pub fn meneau_kernel::DescriptionArena::list_item(&mut self, meneau_kernel::Node, core::option::Option<u64>, usize)
+pub fn meneau_kernel::DescriptionArena::push(&mut self, meneau_kernel::NodeDesc, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::Node>) -> meneau_kernel::Node
+pub fn meneau_kernel::DirtyFlags::all_named() -> meneau_kernel::DirtyFlags
+pub fn meneau_kernel::DirtyFlags::bitand(self, Self) -> Self
+pub fn meneau_kernel::DirtyFlags::bitand_assign(&mut self, Self)
+pub fn meneau_kernel::DirtyFlags::bitor(self, meneau_kernel::DirtyFlags) -> Self
+pub fn meneau_kernel::DirtyFlags::bitor_assign(&mut self, Self)
+pub fn meneau_kernel::DirtyFlags::bits(&self) -> u16
+pub fn meneau_kernel::DirtyFlags::bitxor(self, Self) -> Self
+pub fn meneau_kernel::DirtyFlags::bitxor_assign(&mut self, Self)
+pub fn meneau_kernel::DirtyFlags::clone(&self) -> Self
+pub fn meneau_kernel::DirtyFlags::default() -> Self
+pub fn meneau_kernel::DirtyFlags::eq(&self, &Self) -> bool
+pub fn meneau_kernel::DirtyFlags::extend<T: core::iter::traits::collect::IntoIterator<Item = Self>>(&mut self, T)
+pub fn meneau_kernel::DirtyFlags::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::DirtyFlags::from_bits_retain(u16) -> meneau_kernel::DirtyFlags
+pub fn meneau_kernel::DirtyFlags::from_iter<T: core::iter::traits::collect::IntoIterator<Item = Self>>(T) -> Self
+pub fn meneau_kernel::DirtyFlags::from_name(&str) -> core::option::Option<Self>
+pub fn meneau_kernel::DirtyFlags::insert(&mut self, Self)
+pub fn meneau_kernel::DirtyFlags::into_iter(self) -> Self::IntoIter
+pub fn meneau_kernel::DirtyFlags::not(self) -> Self
+pub fn meneau_kernel::DirtyFlags::remove(&mut self, Self)
+pub fn meneau_kernel::DirtyFlags::set(&mut self, Self, bool)
+pub fn meneau_kernel::DirtyFlags::sub(self, Self) -> Self
+pub fn meneau_kernel::DirtyFlags::sub_assign(&mut self, Self)
+pub fn meneau_kernel::DirtyFlags::toggle(&mut self, Self)
+pub fn meneau_kernel::FrameTimingsUs::clone(&self) -> Self
+pub fn meneau_kernel::FrameTimingsUs::default() -> Self
+pub fn meneau_kernel::FrameTimingsUs::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_kernel::FrameTimingsUs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::FrameTimingsUs::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_kernel::FrameToken::clone(&self) -> Self
+pub fn meneau_kernel::FrameToken::eq(&self, &Self) -> bool
+pub fn meneau_kernel::FrameToken::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::FrameTraceRecord::clone(&self) -> Self
+pub fn meneau_kernel::FrameTraceRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_kernel::FrameTraceRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::FrameTraceRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_kernel::FrameWorkScope::clone(&self) -> Self
+pub fn meneau_kernel::FrameWorkScope::default() -> Self
+pub fn meneau_kernel::FrameWorkScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_kernel::FrameWorkScope::eq(&self, &Self) -> bool
+pub fn meneau_kernel::FrameWorkScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::FrameWorkScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_kernel::Kernel::accessibility_action(&mut self, &accesskit::ActionRequest) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::acknowledge_frame(&mut self, meneau_kernel::FrameToken) -> bool
+pub fn meneau_kernel::Kernel::apply_cell_damage(&mut self, meneau_kernel::NodeId, core::ops::range::Range<u32>, f32) -> bool
+pub fn meneau_kernel::Kernel::apply_scroll_delta(&mut self, meneau_kernel::NodeId, f64) -> bool
+pub fn meneau_kernel::Kernel::attach(&mut self, meneau_kernel::NodeId, alloc::boxed::Box<dyn meneau_kernel::CustomWidgetHost>) -> bool
+pub fn meneau_kernel::Kernel::begin_ime(&mut self, meneau_core::identity::MountId) -> bool
+pub fn meneau_kernel::Kernel::bind_region(&mut self, meneau_kernel::NodeId, meneau_core::identity::RegionId, core::option::Option<meneau_core::identity::DataVersion>) -> core::result::Result<(), meneau_kernel::ProjectionError>
+pub fn meneau_kernel::Kernel::blur(&mut self)
+pub fn meneau_kernel::Kernel::cancel_ime(&mut self, meneau_core::identity::MountId)
+pub fn meneau_kernel::Kernel::capture(&self) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::caret_rect(&self, meneau_kernel::NodeId) -> core::option::Option<meneau_core::geometry::Rect>
+pub fn meneau_kernel::Kernel::child_by_key(&self, meneau_kernel::NodeId, u64) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::context_at(&mut self, meneau_core::geometry::Point) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::context_key(&mut self) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::deliver(&mut self, meneau_core::identity::MountId) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::dismiss_popup(&self) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::drag_fraction(&self, meneau_core::geometry::Point) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::drop(&mut self)
+pub fn meneau_kernel::Kernel::finish_ime(&mut self, meneau_core::identity::MountId) -> bool
+pub fn meneau_kernel::Kernel::focus(&self) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::has_transitions(&self) -> bool
+pub fn meneau_kernel::Kernel::hit_test(&self, meneau_core::geometry::Point) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::hover(&mut self, core::option::Option<meneau_kernel::NodeId>)
+pub fn meneau_kernel::Kernel::interactive(&self, meneau_kernel::NodeId) -> bool
+pub fn meneau_kernel::Kernel::is_mount_alive(&self, meneau_core::identity::MountId) -> bool
+pub fn meneau_kernel::Kernel::key(&mut self, &meneau_core::input::InputKey, bool) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::layout_inputs(&self, meneau_kernel::NodeId) -> core::option::Option<meneau_kernel::LayoutInputs>
+pub fn meneau_kernel::Kernel::layout_style(&self, meneau_kernel::NodeId) -> core::option::Option<&taffy::style::Style>
+pub fn meneau_kernel::Kernel::local_point(&self, meneau_kernel::NodeId, meneau_core::geometry::Point) -> core::option::Option<meneau_core::geometry::Point>
+pub fn meneau_kernel::Kernel::mark_viewport_dirty(&mut self, meneau_kernel::NodeId) -> bool
+pub fn meneau_kernel::Kernel::new(meneau_core::identity::WindowKey, meneau_core::geometry::Size) -> Self
+pub fn meneau_kernel::Kernel::node(&self, meneau_kernel::NodeId) -> core::option::Option<&meneau_kernel::WidgetNode>
+pub fn meneau_kernel::Kernel::node_count(&self) -> usize
+pub fn meneau_kernel::Kernel::pointer(&mut self, &ui_events::pointer::PointerEvent) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::prepare_frame(&mut self) -> core::option::Option<meneau_kernel::CommittedFrame>
+pub fn meneau_kernel::Kernel::presented(&self) -> u64
+pub fn meneau_kernel::Kernel::press(&mut self, meneau_core::geometry::Point) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::preview_split_pair(&mut self, meneau_kernel::NodeId, bool, [f32; 2], f32) -> bool
+pub fn meneau_kernel::Kernel::project(&mut self, &meneau_kernel::DescriptionArena, meneau_kernel::Node, bool) -> core::result::Result<meneau_kernel::NodeId, meneau_kernel::ProjectionError>
+pub fn meneau_kernel::Kernel::project_region(&mut self, meneau_kernel::NodeId, meneau_core::identity::RegionId, core::option::Option<meneau_core::identity::DataVersion>, bool, impl core::ops::function::FnOnce(&mut meneau_kernel::DescriptionArena) -> meneau_kernel::Node) -> core::result::Result<meneau_kernel::NodeId, meneau_kernel::ProjectionError>
+pub fn meneau_kernel::Kernel::props(&self, meneau_kernel::NodeId) -> core::option::Option<&meneau_kernel::Props>
+pub fn meneau_kernel::Kernel::release(&mut self, meneau_core::geometry::Point) -> core::option::Option<meneau_kernel::Delivery>
+pub fn meneau_kernel::Kernel::request_accessibility_snapshot(&mut self)
+pub fn meneau_kernel::Kernel::resize(&mut self, meneau_core::geometry::Size)
+pub fn meneau_kernel::Kernel::resolve(&self, meneau_core::identity::SemanticId) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::retry_frame(&mut self, meneau_kernel::FrameToken) -> bool
+pub fn meneau_kernel::Kernel::root(&self) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::scene(&self) -> meneau_core::scene::Scene
+pub fn meneau_kernel::Kernel::semantic_snapshot(&self) -> alloc::string::String
+pub fn meneau_kernel::Kernel::set_caret(&mut self, meneau_kernel::NodeId, core::option::Option<meneau_core::geometry::Rect>) -> bool
+pub fn meneau_kernel::Kernel::set_clock(&mut self, impl meneau_kernel::KernelClock + 'static)
+pub fn meneau_kernel::Kernel::set_fixed_text(&mut self, meneau_kernel::NodeId, &str) -> bool
+pub fn meneau_kernel::Kernel::set_focus(&mut self, core::option::Option<meneau_kernel::NodeId>) -> bool
+pub fn meneau_kernel::Kernel::set_slider_fraction(&mut self, meneau_kernel::NodeId, f32) -> bool
+pub fn meneau_kernel::Kernel::set_text_selection(&mut self, meneau_kernel::NodeId, core::option::Option<accesskit::TextSelection>) -> bool
+pub fn meneau_kernel::Kernel::slider_fraction(&self, meneau_kernel::NodeId, meneau_core::geometry::Point) -> core::option::Option<f32>
+pub fn meneau_kernel::Kernel::take_ime_reset(&mut self) -> bool
+pub fn meneau_kernel::Kernel::tick_caret_blink(&mut self, meneau_kernel::NodeId) -> bool
+pub fn meneau_kernel::Kernel::tick_paint_animation(&mut self, meneau_kernel::NodeId, core::option::Option<meneau_core::color::Color>) -> bool
+pub fn meneau_kernel::Kernel::update_split_preview(&mut self, meneau_kernel::NodeId, f32) -> bool
+pub fn meneau_kernel::Kernel::viewport(&self) -> meneau_core::geometry::Rect
+pub fn meneau_kernel::Kernel::window(&self) -> meneau_core::identity::WindowKey
+pub fn meneau_kernel::Kernel::with_text_measure(meneau_core::identity::WindowKey, meneau_core::geometry::Size, impl core::ops::function::FnMut(&meneau_core::text::SceneTextRun) -> meneau_core::geometry::Size + 'static) -> Self
+pub fn meneau_kernel::KernelClock::elapsed(&self) -> core::time::Duration
+pub fn meneau_kernel::KernelDiagnostics::clone(&self) -> Self
+pub fn meneau_kernel::KernelDiagnostics::default() -> Self
+pub fn meneau_kernel::KernelDiagnostics::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_kernel::KernelDiagnostics::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::KernelDiagnostics::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_kernel::LayoutConstraint::clone(&self) -> Self
+pub fn meneau_kernel::LayoutConstraint::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_kernel::LayoutConstraint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::LayoutConstraint::from(taffy::style::dimension::Dimension) -> Self
+pub fn meneau_kernel::LayoutConstraint::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_kernel::LayoutInputs::clone(&self) -> Self
+pub fn meneau_kernel::LayoutInputs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::Node::clone(&self) -> Self
+pub fn meneau_kernel::Node::eq(&self, &Self) -> bool
+pub fn meneau_kernel::Node::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::NodeDesc::at(self, meneau_core::geometry::Rect) -> Self
+pub fn meneau_kernel::NodeDesc::clone(&self) -> Self
+pub fn meneau_kernel::NodeDesc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::NodeDesc::new(meneau_kernel::WidgetKind) -> Self
+pub fn meneau_kernel::NodeId::clone(&self) -> Self
+pub fn meneau_kernel::NodeId::eq(&self, &Self) -> bool
+pub fn meneau_kernel::NodeId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::NodeId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_kernel::PopupAnchor::clone(&self) -> Self
+pub fn meneau_kernel::PopupAnchor::eq(&self, &Self) -> bool
+pub fn meneau_kernel::PopupAnchor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::ProjectionError::eq(&self, &Self) -> bool
+pub fn meneau_kernel::ProjectionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::Props::clone(&self) -> Self
+pub fn meneau_kernel::Props::default() -> Self
+pub fn meneau_kernel::Props::eq(&self, &Self) -> bool
+pub fn meneau_kernel::Props::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::RegionTrace::clone(&self) -> Self
+pub fn meneau_kernel::RegionTrace::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_kernel::RegionTrace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::RegionTrace::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_kernel::SliderPaint::clone(&self) -> Self
+pub fn meneau_kernel::SliderPaint::eq(&self, &Self) -> bool
+pub fn meneau_kernel::SliderPaint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::TextRunMetrics::clone(&self) -> Self
+pub fn meneau_kernel::TextRunMetrics::eq(&self, &Self) -> bool
+pub fn meneau_kernel::TextRunMetrics::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::Typography::clone(&self) -> Self
+pub fn meneau_kernel::Typography::default() -> Self
+pub fn meneau_kernel::Typography::eq(&self, &Self) -> bool
+pub fn meneau_kernel::Typography::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::WidgetKind::clone(&self) -> Self
+pub fn meneau_kernel::WidgetKind::eq(&self, &Self) -> bool
+pub fn meneau_kernel::WidgetKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_kernel::measure_text(&mut meneau_text::cosmic::CosmicTextEngine, &meneau_core::text::SceneTextRun) -> meneau_core::geometry::Size
+pub meneau_kernel::CollectionInfo::Cell(usize)
+pub meneau_kernel::CollectionInfo::Depth(u16)
+pub meneau_kernel::CollectionInfo::Grid
+pub meneau_kernel::CollectionInfo::Grid::columns: usize
+pub meneau_kernel::CollectionInfo::Grid::rows: usize
+pub meneau_kernel::CollectionInfo::Header(usize, core::option::Option<accesskit::SortDirection>)
+pub meneau_kernel::CollectionInfo::Position(usize)
+pub meneau_kernel::CollectionInfo::Row(usize)
+pub meneau_kernel::CollectionInfo::SetSize(usize)
+pub meneau_kernel::CommittedFrame::accessibility: accesskit::TreeUpdate
+pub meneau_kernel::CommittedFrame::damage: meneau_core::damage::Damage
+pub meneau_kernel::CommittedFrame::removed: alloc::vec::Vec<meneau_core::identity::SemanticId>
+pub meneau_kernel::CommittedFrame::token: meneau_kernel::FrameToken
+pub meneau_kernel::CommittedFrame::trace: meneau_kernel::FrameTraceRecord
+pub meneau_kernel::Decoration::gradient: core::option::Option<meneau_core::style::LinearGradient>
+pub meneau_kernel::Decoration::image: core::option::Option<(meneau_core::image::ImageData, meneau_core::image::ImageFit)>
+pub meneau_kernel::Decoration::path: core::option::Option<kurbo::bezpath::BezPath>
+pub meneau_kernel::Decoration::pill: bool
+pub meneau_kernel::Decoration::shadow: core::option::Option<meneau_core::style::BoxShadow>
+pub meneau_kernel::Decoration::transition_ms: u16
+pub meneau_kernel::Delivery::action: core::option::Option<u64>
+pub meneau_kernel::Delivery::context: bool
+pub meneau_kernel::Delivery::mount: meneau_core::identity::MountId
+pub meneau_kernel::Delivery::projected_at: meneau_core::identity::TransactionId
+pub meneau_kernel::Delivery::target: meneau_kernel::NodeId
+pub meneau_kernel::Delivery::value: core::option::Option<f32>
+pub meneau_kernel::FrameTimingsUs::commit: u64
+pub meneau_kernel::FrameTimingsUs::layout: u64
+pub meneau_kernel::FrameTimingsUs::projection: u64
+pub meneau_kernel::FrameTimingsUs::reconciliation: u64
+pub meneau_kernel::FrameTraceRecord::diagnostics: meneau_kernel::KernelDiagnostics
+pub meneau_kernel::FrameTraceRecord::frame_id: u64
+pub meneau_kernel::FrameTraceRecord::window: meneau_core::identity::WindowKey
+pub meneau_kernel::FrameWorkScope::Idle
+pub meneau_kernel::FrameWorkScope::Layout
+pub meneau_kernel::FrameWorkScope::Paint
+pub meneau_kernel::FrameWorkScope::Projection
+pub meneau_kernel::KernelDiagnostics::active_ime_mount: core::option::Option<meneau_core::identity::MountId>
+pub meneau_kernel::KernelDiagnostics::changed: alloc::vec::Vec<meneau_core::identity::SemanticId>
+pub meneau_kernel::KernelDiagnostics::focused_node: core::option::Option<meneau_core::identity::SemanticId>
+pub meneau_kernel::KernelDiagnostics::full_damage_reason: core::option::Option<alloc::string::String>
+pub meneau_kernel::KernelDiagnostics::layout_passes: u32
+pub meneau_kernel::KernelDiagnostics::layout_sample: alloc::vec::Vec<meneau_core::identity::SemanticId>
+pub meneau_kernel::KernelDiagnostics::nodes_laid_out: u32
+pub meneau_kernel::KernelDiagnostics::nodes_reconciled: u32
+pub meneau_kernel::KernelDiagnostics::paint_sample: alloc::vec::Vec<meneau_core::identity::SemanticId>
+pub meneau_kernel::KernelDiagnostics::paint_slots_patched: u32
+pub meneau_kernel::KernelDiagnostics::pointer_capture: core::option::Option<meneau_core::identity::SemanticId>
+pub meneau_kernel::KernelDiagnostics::regions: alloc::vec::Vec<meneau_kernel::RegionTrace>
+pub meneau_kernel::KernelDiagnostics::regions_reprojected: u32
+pub meneau_kernel::KernelDiagnostics::rejected: alloc::vec::Vec<meneau_core::identity::MountId>
+pub meneau_kernel::KernelDiagnostics::text_measurements: u32
+pub meneau_kernel::KernelDiagnostics::timestamp_us: u64
+pub meneau_kernel::KernelDiagnostics::timings_us: meneau_kernel::FrameTimingsUs
+pub meneau_kernel::KernelDiagnostics::transactions: alloc::vec::Vec<meneau_core::identity::TransactionId>
+pub meneau_kernel::KernelDiagnostics::viewports: alloc::vec::Vec<meneau_core::frame_report::ViewportTiming>
+pub meneau_kernel::KernelDiagnostics::work_scope: meneau_kernel::FrameWorkScope
+pub meneau_kernel::LayoutInputs::absolute: bool
+pub meneau_kernel::LayoutInputs::constraints: [[meneau_kernel::LayoutConstraint; 2]; 3]
+pub meneau_kernel::NodeDesc::key: core::option::Option<u64>
+pub meneau_kernel::NodeDesc::kind: meneau_kernel::WidgetKind
+pub meneau_kernel::NodeDesc::props: meneau_kernel::Props
+pub meneau_kernel::NodeDesc::region: core::option::Option<(meneau_core::identity::RegionId, meneau_core::identity::DataVersion)>
+pub meneau_kernel::NodeDesc::style: taffy::style::Style
+pub meneau_kernel::PopupAnchor::At(meneau_core::geometry::Point)
+pub meneau_kernel::PopupAnchor::Context
+pub meneau_kernel::PopupAnchor::Opener
+pub meneau_kernel::ProjectionError::DuplicateKey
+pub meneau_kernel::ProjectionError::InvalidNode
+pub meneau_kernel::ProjectionError::Unmounted
+pub meneau_kernel::Props::action: core::option::Option<u64>
+pub meneau_kernel::Props::collection: core::option::Option<meneau_kernel::CollectionInfo>
+pub meneau_kernel::Props::context_action: core::option::Option<u64>
+pub meneau_kernel::Props::decoration: core::option::Option<alloc::rcs::arc::Arc<meneau_kernel::Decoration>>
+pub meneau_kernel::Props::decorative: bool
+pub meneau_kernel::Props::disabled: bool
+pub meneau_kernel::Props::ellipsis: bool
+pub meneau_kernel::Props::expanded: core::option::Option<bool>
+pub meneau_kernel::Props::fill: meneau_core::color::Color
+pub meneau_kernel::Props::highlight: core::option::Option<(meneau_core::geometry::Rect, meneau_core::color::Color)>
+pub meneau_kernel::Props::hover: core::option::Option<meneau_core::color::Color>
+pub meneau_kernel::Props::ink: meneau_core::color::Color
+pub meneau_kernel::Props::modal: bool
+pub meneau_kernel::Props::name: core::option::Option<alloc::rcs::arc::Arc<str>>
+pub meneau_kernel::Props::opens: core::option::Option<accesskit::HasPopup>
+pub meneau_kernel::Props::popup: core::option::Option<meneau_kernel::PopupAnchor>
+pub meneau_kernel::Props::pressed: core::option::Option<meneau_core::color::Color>
+pub meneau_kernel::Props::progress: core::option::Option<f32>
+pub meneau_kernel::Props::radius: f32
+pub meneau_kernel::Props::role: core::option::Option<accesskit::Role>
+pub meneau_kernel::Props::run: core::option::Option<alloc::rcs::arc::Arc<meneau_kernel::TextRunMetrics>>
+pub meneau_kernel::Props::selected: core::option::Option<bool>
+pub meneau_kernel::Props::slider: core::option::Option<meneau_kernel::SliderPaint>
+pub meneau_kernel::Props::slider_step: core::option::Option<f32>
+pub meneau_kernel::Props::spans: core::option::Option<alloc::rcs::arc::Arc<[meneau_core::text::TextStyleSpan]>>
+pub meneau_kernel::Props::text: alloc::rcs::arc::Arc<str>
+pub meneau_kernel::Props::transform: kurbo::affine::Affine
+pub meneau_kernel::Props::typography: core::option::Option<alloc::rcs::arc::Arc<meneau_kernel::Typography>>
+pub meneau_kernel::Props::viewport: core::option::Option<(u64, u64)>
+pub meneau_kernel::RegionTrace::previous: core::option::Option<meneau_core::identity::DataVersion>
+pub meneau_kernel::RegionTrace::projected: bool
+pub meneau_kernel::RegionTrace::region: meneau_core::identity::RegionId
+pub meneau_kernel::RegionTrace::transaction: meneau_core::identity::TransactionId
+pub meneau_kernel::RegionTrace::version: core::option::Option<meneau_core::identity::DataVersion>
+pub meneau_kernel::SliderPaint::accent: meneau_core::color::Color
+pub meneau_kernel::SliderPaint::fraction: f32
+pub meneau_kernel::SliderPaint::inset: f32
+pub meneau_kernel::SliderPaint::track: meneau_core::color::Color
+pub meneau_kernel::TextRunMetrics::lengths: alloc::vec::Vec<u8>
+pub meneau_kernel::TextRunMetrics::positions: alloc::vec::Vec<f32>
+pub meneau_kernel::TextRunMetrics::widths: alloc::vec::Vec<f32>
+pub meneau_kernel::Typography::family: core::option::Option<alloc::string::String>
+pub meneau_kernel::Typography::italic: bool
+pub meneau_kernel::Typography::letter_spacing: f32
+pub meneau_kernel::Typography::line_height: core::option::Option<f32>
+pub meneau_kernel::Typography::size: core::option::Option<f32>
+pub meneau_kernel::Typography::weight: core::option::Option<u16>
+pub meneau_kernel::Typography::wrap: bool
+pub meneau_kernel::WidgetKind::Button
+pub meneau_kernel::WidgetKind::Container
+pub meneau_kernel::WidgetKind::Editor
+pub meneau_kernel::WidgetKind::Scroll
+pub meneau_kernel::WidgetKind::Slider
+pub meneau_kernel::WidgetKind::Text
+pub meneau_kernel::WidgetKind::Viewport
+pub meneau_kernel::WidgetNode::bounds: meneau_core::geometry::Rect
+pub meneau_kernel::WidgetNode::children: smallvec::SmallVec<[meneau_kernel::NodeId; 4]>
+pub meneau_kernel::WidgetNode::clip: meneau_core::geometry::Rect
+pub meneau_kernel::WidgetNode::key: core::option::Option<u64>
+pub meneau_kernel::WidgetNode::kind: meneau_kernel::WidgetKind
+pub meneau_kernel::WidgetNode::mount: meneau_core::identity::MountId
+pub meneau_kernel::WidgetNode::parent: core::option::Option<meneau_kernel::NodeId>
+pub meneau_kernel::WidgetNode::projected_at: meneau_core::identity::TransactionId
+pub meneau_kernel::WidgetNode::region: core::option::Option<(meneau_core::identity::RegionId, core::option::Option<meneau_core::identity::DataVersion>)>
+pub meneau_kernel::WidgetNode::semantic: meneau_core::identity::SemanticId
+pub mod meneau_kernel
+pub struct meneau_kernel::CommittedFrame
+pub struct meneau_kernel::Delivery
+pub struct meneau_kernel::DescriptionArena
+pub struct meneau_kernel::DirtyFlags(_)
+pub struct meneau_kernel::FrameTimingsUs
+pub struct meneau_kernel::FrameToken(_, _)
+pub struct meneau_kernel::FrameTraceRecord
+pub struct meneau_kernel::Kernel
+pub struct meneau_kernel::KernelDiagnostics
+pub struct meneau_kernel::LayoutConstraint(pub u8, pub f32)
+pub struct meneau_kernel::LayoutInputs
+pub struct meneau_kernel::Node(_)
+pub struct meneau_kernel::NodeDesc
+pub struct meneau_kernel::NodeId(_, _)
+pub struct meneau_kernel::Props
+pub struct meneau_kernel::RegionTrace
+pub struct meneau_kernel::SliderPaint
+pub struct meneau_kernel::TextRunMetrics
+pub struct meneau_kernel::WidgetNode
+pub trait meneau_kernel::CustomWidgetHost
+pub trait meneau_kernel::KernelClock
+pub type meneau_kernel::DirtyFlags::Bits = u16
+pub type meneau_kernel::DirtyFlags::Internal = InternalBitFlags
+pub type meneau_kernel::DirtyFlags::IntoIter = bitflags::iter::Iter<meneau_kernel::DirtyFlags>
+pub type meneau_kernel::DirtyFlags::Item = meneau_kernel::DirtyFlags
+pub type meneau_kernel::DirtyFlags::Output = meneau_kernel::DirtyFlags
+pub type meneau_kernel::DirtyFlags::Primitive = u16
+pub use meneau_kernel::<<meneau_core::identity::*>>
+pub use meneau_kernel::Color
+pub use meneau_kernel::Point
+pub use meneau_kernel::Rect
+pub use meneau_kernel::Size
+pub use meneau_kernel::accesskit
+pub use meneau_kernel::core
+pub use meneau_kernel::taffy

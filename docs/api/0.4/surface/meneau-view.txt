@@ -1,0 +1,170 @@
+#[non_exhaustive] pub enum meneau_view::Axis
+#[non_exhaustive] pub enum meneau_view::Command<A>
+#[non_exhaustive] pub enum meneau_view::DockOp
+#[non_exhaustive] pub enum meneau_view::PaneNode
+impl core::clone::Clone for meneau_view::Axis
+impl core::clone::Clone for meneau_view::DockOp
+impl core::clone::Clone for meneau_view::InvalidDock
+impl core::clone::Clone for meneau_view::PaneGraph
+impl core::clone::Clone for meneau_view::PaneNode
+impl core::clone::Clone for meneau_view::TabId
+impl core::cmp::Eq for meneau_view::Axis
+impl core::cmp::Eq for meneau_view::InvalidDock
+impl core::cmp::Eq for meneau_view::TabId
+impl core::cmp::PartialEq for meneau_view::Axis
+impl core::cmp::PartialEq for meneau_view::DockOp
+impl core::cmp::PartialEq for meneau_view::InvalidDock
+impl core::cmp::PartialEq for meneau_view::PaneGraph
+impl core::cmp::PartialEq for meneau_view::PaneNode
+impl core::cmp::PartialEq for meneau_view::TabId
+impl core::default::Default for meneau_view::PaneGraph
+impl core::fmt::Debug for meneau_view::Axis
+impl core::fmt::Debug for meneau_view::DockOp
+impl core::fmt::Debug for meneau_view::InvalidDock
+impl core::fmt::Debug for meneau_view::PaneGraph
+impl core::fmt::Debug for meneau_view::PaneNode
+impl core::fmt::Debug for meneau_view::TabId
+impl core::hash::Hash for meneau_view::TabId
+impl core::marker::Copy for meneau_view::Axis
+impl core::marker::Copy for meneau_view::InvalidDock
+impl core::marker::Copy for meneau_view::TabId
+impl core::marker::StructuralPartialEq for meneau_view::Axis
+impl core::marker::StructuralPartialEq for meneau_view::DockOp
+impl core::marker::StructuralPartialEq for meneau_view::InvalidDock
+impl core::marker::StructuralPartialEq for meneau_view::PaneGraph
+impl core::marker::StructuralPartialEq for meneau_view::PaneNode
+impl core::marker::StructuralPartialEq for meneau_view::TabId
+impl meneau_view::PaneGraph
+impl serde_core::ser::Serialize for meneau_view::Axis
+impl serde_core::ser::Serialize for meneau_view::PaneGraph
+impl serde_core::ser::Serialize for meneau_view::PaneNode
+impl serde_core::ser::Serialize for meneau_view::TabId
+impl<'a, A> meneau_view::ViewBuilder<'a, A>
+impl<'de> serde_core::de::Deserialize<'de> for meneau_view::Axis
+impl<'de> serde_core::de::Deserialize<'de> for meneau_view::PaneGraph
+impl<'de> serde_core::de::Deserialize<'de> for meneau_view::PaneNode
+impl<'de> serde_core::de::Deserialize<'de> for meneau_view::TabId
+impl<A> core::default::Default for meneau_view::Dialogs<A>
+impl<A> core::default::Default for meneau_view::Timers<A>
+impl<A> meneau_view::CommandQueueExt<A> for meneau_view::CommandQueue<A>
+impl<A> meneau_view::Dialogs<A>
+impl<A> meneau_view::Region<A>
+impl<A> meneau_view::Subscription<A>
+impl<A> meneau_view::Timers<A>
+pub fn meneau_view::AppProjection::apply(&mut self, &mut Self::State, Self::Action, &mut meneau_view::CommandQueue<Self::Action>)
+pub fn meneau_view::AppProjection::view(&self, &Self::State, &mut meneau_view::ViewBuilder<'_, Self::Action>) -> meneau_kernel::description::Node
+pub fn meneau_view::Axis::clone(&self) -> Self
+pub fn meneau_view::Axis::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_view::Axis::eq(&self, &Self) -> bool
+pub fn meneau_view::Axis::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_view::Axis::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_view::CommandQueue<A>::after(&mut self, meneau_core::identity::MountId, core::time::Duration, A)
+pub fn meneau_view::CommandQueue<A>::copy_text(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn meneau_view::CommandQueue<A>::dialog(&mut self, meneau_core::identity::WindowKey, meneau_core::identity::MountId, meneau_core::desktop::DialogRequestId, meneau_core::desktop::DesktopDialogRequest, impl core::ops::function::FnOnce(meneau_core::desktop::DesktopDialogResponse) -> A + 'static)
+pub fn meneau_view::CommandQueue<A>::request_focus(&mut self, meneau_core::identity::WindowKey)
+pub fn meneau_view::CommandQueue<A>::spawn(&mut self, meneau_core::identity::MountId, impl core::future::future::Future<Output = A> + core::marker::Send + 'static)
+pub fn meneau_view::CommandQueueExt::after(&mut self, meneau_core::identity::MountId, core::time::Duration, A)
+pub fn meneau_view::CommandQueueExt::copy_text(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn meneau_view::CommandQueueExt::dialog(&mut self, meneau_core::identity::WindowKey, meneau_core::identity::MountId, meneau_core::desktop::DialogRequestId, meneau_core::desktop::DesktopDialogRequest, impl core::ops::function::FnOnce(meneau_core::desktop::DesktopDialogResponse) -> A + 'static)
+pub fn meneau_view::CommandQueueExt::request_focus(&mut self, meneau_core::identity::WindowKey)
+pub fn meneau_view::CommandQueueExt::spawn(&mut self, meneau_core::identity::MountId, impl core::future::future::Future<Output = A> + core::marker::Send + 'static)
+pub fn meneau_view::Dialogs<A>::close(&mut self, meneau_core::identity::WindowKey)
+pub fn meneau_view::Dialogs<A>::complete(&mut self, &mut meneau_kernel::tree::Kernel, meneau_core::identity::MountId, meneau_core::desktop::DialogRequestId, meneau_core::desktop::DesktopDialogResponse) -> core::option::Option<A>
+pub fn meneau_view::Dialogs<A>::default() -> Self
+pub fn meneau_view::Dialogs<A>::prune(&mut self, &meneau_kernel::tree::Kernel)
+pub fn meneau_view::Dialogs<A>::start(&mut self, &meneau_kernel::tree::Kernel, meneau_view::Command<A>) -> core::result::Result<(meneau_core::identity::MountId, meneau_core::desktop::DialogRequestId, meneau_core::desktop::DesktopDialogRequest), alloc::boxed::Box<meneau_view::Command<A>>>
+pub fn meneau_view::DockOp::clone(&self) -> Self
+pub fn meneau_view::DockOp::eq(&self, &Self) -> bool
+pub fn meneau_view::DockOp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_view::InvalidDock::clone(&self) -> Self
+pub fn meneau_view::InvalidDock::eq(&self, &Self) -> bool
+pub fn meneau_view::InvalidDock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_view::PaneGraph::apply(&mut self, meneau_view::DockOp) -> core::result::Result<Self, meneau_view::InvalidDock>
+pub fn meneau_view::PaneGraph::clone(&self) -> Self
+pub fn meneau_view::PaneGraph::default() -> Self
+pub fn meneau_view::PaneGraph::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_view::PaneGraph::eq(&self, &Self) -> bool
+pub fn meneau_view::PaneGraph::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_view::PaneGraph::layout(&self, meneau_core::geometry::Rect, impl core::ops::function::FnMut(meneau_core::identity::PaneId, meneau_core::geometry::Rect, &[meneau_view::TabId], meneau_view::TabId)) -> core::result::Result<(), meneau_view::InvalidDock>
+pub fn meneau_view::PaneGraph::move_to_adjacent(&self, meneau_view::TabId, bool) -> core::option::Option<meneau_view::DockOp>
+pub fn meneau_view::PaneGraph::pane_for_tab(&self, meneau_view::TabId) -> core::option::Option<meneau_core::identity::PaneId>
+pub fn meneau_view::PaneGraph::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_view::PaneGraph::single(meneau_core::identity::PaneId, meneau_view::TabId) -> Self
+pub fn meneau_view::PaneGraph::validate(&self) -> core::result::Result<(), meneau_view::InvalidDock>
+pub fn meneau_view::PaneNode::clone(&self) -> Self
+pub fn meneau_view::PaneNode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_view::PaneNode::eq(&self, &Self) -> bool
+pub fn meneau_view::PaneNode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_view::PaneNode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_view::Region<A>::dispatch<P: meneau_view::AppProjection<Action = A>>(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::input::Delivery, &mut P, &mut <P as meneau_view::AppProjection>::State, &mut meneau_view::CommandQueue<A>) -> bool where A: core::clone::Clone
+pub fn meneau_view::Region<A>::invalidate(&mut self)
+pub fn meneau_view::Region<A>::new(meneau_core::identity::RegionId, core::option::Option<meneau_kernel::tree::NodeId>) -> Self
+pub fn meneau_view::Region<A>::panels(&mut meneau_kernel::tree::Kernel, impl core::iter::traits::collect::IntoIterator<Item = meneau_core::geometry::Rect>) -> core::result::Result<alloc::vec::Vec<Self>, meneau_kernel::description::ProjectionError>
+pub fn meneau_view::Region<A>::project(&mut self, &mut meneau_kernel::tree::Kernel, core::option::Option<meneau_core::identity::DataVersion>, impl core::ops::function::FnOnce(&mut meneau_view::ViewBuilder<'_, A>) -> meneau_kernel::description::Node) -> core::result::Result<meneau_kernel::tree::NodeId, meneau_kernel::description::ProjectionError>
+pub fn meneau_view::Region<A>::refresh<P: meneau_view::AppProjection<Action = A>>(&mut self, &mut meneau_kernel::tree::Kernel, &P, &<P as meneau_view::AppProjection>::State) -> core::result::Result<meneau_kernel::tree::NodeId, meneau_kernel::description::ProjectionError>
+pub fn meneau_view::Region<A>::root(&self) -> core::option::Option<meneau_kernel::tree::NodeId>
+pub fn meneau_view::Region<A>::set_theme(&mut self, meneau_theme::palette::Theme)
+pub fn meneau_view::Region<A>::take_action(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::input::Delivery) -> core::option::Option<A> where A: core::clone::Clone
+pub fn meneau_view::Subscription<A>::every(u64, core::time::Duration, A) -> Self
+pub fn meneau_view::Subscription<A>::map<B>(self, impl core::ops::function::FnOnce(A) -> B) -> meneau_view::Subscription<B>
+pub fn meneau_view::Subscription<A>::when(self, bool) -> Self
+pub fn meneau_view::TabId::clone(&self) -> Self
+pub fn meneau_view::TabId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_view::TabId::eq(&self, &Self) -> bool
+pub fn meneau_view::TabId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_view::TabId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_view::TabId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_view::Timers<A>::after(&mut self, &impl meneau_kernel::frame::KernelClock, meneau_core::identity::MountId, core::time::Duration, A)
+pub fn meneau_view::Timers<A>::default() -> Self
+pub fn meneau_view::Timers<A>::next_deadline(&self) -> core::option::Option<core::time::Duration>
+pub fn meneau_view::Timers<A>::poll(&mut self, &impl meneau_kernel::frame::KernelClock, &mut meneau_kernel::tree::Kernel, impl core::ops::function::FnMut(&mut meneau_kernel::tree::Kernel, &mut A))
+pub fn meneau_view::Timers<A>::sync(&mut self, &impl meneau_kernel::frame::KernelClock, &meneau_kernel::tree::Kernel, impl core::iter::traits::collect::IntoIterator<Item = (meneau_core::identity::MountId, meneau_view::Subscription<A>)>)
+pub fn meneau_view::ViewBuilder<'a, A>::bind(&self, A) -> u64
+pub fn meneau_view::ViewBuilder<'a, A>::bind_fraction(&self, fn(f32) -> A) -> u64
+pub fn meneau_view::ViewBuilder<'a, A>::keyed_button(&self, u64, &str, A) -> meneau_kernel::description::Node
+pub fn meneau_view::ViewBuilder<'a, A>::label(&self, &str) -> meneau_kernel::description::Node
+pub fn meneau_view::ViewBuilder<'a, A>::list_item_at(&self, meneau_kernel::description::Node, core::option::Option<u64>, usize) -> meneau_kernel::description::Node
+pub fn meneau_view::ViewBuilder<'a, A>::map_action<B>(&self, B, impl core::ops::function::FnOnce(B) -> A) -> u64
+pub fn meneau_view::ViewBuilder<'a, A>::node(&self, meneau_kernel::description::NodeDesc, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_kernel::description::Node
+pub fn meneau_view::ViewBuilder<'a, A>::stack(&self, bool, impl core::iter::traits::collect::IntoIterator<Item = meneau_kernel::description::Node>) -> meneau_kernel::description::Node
+pub fn meneau_view::ViewBuilder<'a, A>::theme(&self) -> meneau_theme::palette::Theme
+pub fn meneau_view::ViewBuilder<'a, A>::themed<R>(&self, meneau_theme::palette::Theme, impl core::ops::function::FnOnce(&meneau_view::ViewBuilder<'_, A>) -> R) -> R
+pub meneau_view::Axis::Horizontal
+pub meneau_view::Axis::Vertical
+pub meneau_view::Command::Clipboard(alloc::string::String)
+pub meneau_view::Command::Dialog(meneau_core::identity::WindowKey, meneau_core::identity::MountId, meneau_core::desktop::DialogRequestId, meneau_core::desktop::DesktopDialogRequest, alloc::boxed::Box<dyn core::ops::function::FnOnce(meneau_core::desktop::DesktopDialogResponse) -> A>)
+pub meneau_view::Command::RequestFocus(meneau_core::identity::WindowKey)
+pub meneau_view::Command::Spawn(meneau_core::identity::MountId, core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = A> + core::marker::Send)>>)
+pub meneau_view::Command::Timer(meneau_core::identity::MountId, core::time::Duration, A)
+pub meneau_view::DockOp::ActivateTab(meneau_core::identity::PaneId, meneau_view::TabId)
+pub meneau_view::DockOp::CloseTab(meneau_core::identity::PaneId, meneau_view::TabId)
+pub meneau_view::DockOp::MoveTab(meneau_core::identity::PaneId, meneau_view::TabId, meneau_core::identity::PaneId)
+pub meneau_view::DockOp::ReorderTab(meneau_core::identity::PaneId, meneau_view::TabId, meneau_view::TabId)
+pub meneau_view::DockOp::ResizeSplit(meneau_core::identity::PaneId, alloc::vec::Vec<f32>)
+pub meneau_view::DockOp::SplitPane(meneau_core::identity::PaneId, meneau_view::Axis, meneau_core::identity::PaneId, meneau_core::identity::PaneId, meneau_view::TabId)
+pub meneau_view::PaneGraph::panes: alloc::collections::btree::map::BTreeMap<meneau_core::identity::PaneId, meneau_view::PaneNode>
+pub meneau_view::PaneGraph::root: core::option::Option<meneau_core::identity::PaneId>
+pub meneau_view::PaneNode::Split(meneau_view::Axis, alloc::vec::Vec<meneau_core::identity::PaneId>, alloc::vec::Vec<f32>)
+pub meneau_view::PaneNode::Tabs(alloc::vec::Vec<meneau_view::TabId>, meneau_view::TabId)
+pub mod meneau_view
+pub struct meneau_view::Dialogs<A>
+pub struct meneau_view::InvalidDock
+pub struct meneau_view::PaneGraph
+pub struct meneau_view::Region<A>
+pub struct meneau_view::Subscription<A>
+pub struct meneau_view::TabId(pub u64)
+pub struct meneau_view::Timers<A>(_)
+pub struct meneau_view::ViewBuilder<'a, A>
+pub trait meneau_view::AppProjection
+pub trait meneau_view::CommandQueueExt<A>
+pub type meneau_view::AppProjection::Action: core::clone::Clone
+pub type meneau_view::AppProjection::State
+pub type meneau_view::CommandQueue<A> = alloc::collections::vec_deque::VecDeque<meneau_view::Command<A>>
+pub use meneau_view::DescriptionArena
+pub use meneau_view::Node
+pub use meneau_view::NodeDesc
+pub use meneau_view::ProjectionError
+pub use meneau_view::Props
+pub use meneau_view::WidgetKind
+pub use meneau_view::kernel
+pub use meneau_view::taffy
