@@ -45,6 +45,8 @@ pub enum Wake {
     CloseResolved(CloseResponse),
     /// Notification icon.
     Tray(window::TrayEvent),
+    /// Route a title-bar close request through the guard of a live native window.
+    RequestClose(WindowId, bool),
     /// Application-defined background message.
     User(u64),
     /// Device invalidation, qualified by lifetime.
@@ -59,6 +61,10 @@ impl From<a11y::Event> for Wake {
 
 /// Application interface. Only the host consumes platform events and presents frames.
 pub trait DesktopProgram {
+    /// Install application fonts once, before measuring or painting any window.
+    fn install_fonts(&self, _fonts: &mut CosmicTextEngine) {}
+    /// Configure a new hidden native window. Keep a weak reference if needed.
+    fn attached(&mut self, _key: WindowKey, _window: &Arc<Window>) {}
     /// Long-lived window intent.
     fn windows(&self) -> WindowSet;
     /// Observe a confirmed native transition.
@@ -383,6 +389,7 @@ impl<P: DesktopProgram> Host<P> {
                 WindowChange::Create(key, d) => {
                     match Surface::create(el, self.proxy.clone(), key, d, self.fonts.clone()) {
                         Ok(mut s) => {
+                            self.app.attached(key, &s.window);
                             s.kernel.set_clock(self.clock);
                             let e = WindowEvent::Created(
                                 key,
@@ -529,6 +536,11 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
     fn user_event(&mut self, el: &ActiveEventLoop, event: Wake) {
         match event {
             Wake::Effects => return,
+            Wake::RequestClose(id, quit) => {
+                if let Some((&key, _)) = self.surfaces.iter().find(|(_, s)| s.window.id() == id) {
+                    self.propose_close(key, quit);
+                }
+            }
             Wake::CloseResolved(response) => self.resolved(response),
             Wake::Tray(event) if self.tray.is_some() => {
                 let managed = self.tray.as_ref().is_some_and(|t| t.handles(event));
@@ -685,7 +697,11 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             Native::ScaleFactorChanged { scale_factor, .. } => self
                 .app
                 .observe(WindowEvent::ScaleFactorChanged(key, *scale_factor)),
-            Native::CursorMoved { .. }
+            Native::Moved(_)
+            | Native::HoveredFile(_)
+            | Native::HoveredFileCancelled
+            | Native::Touch(_)
+            | Native::CursorMoved { .. }
             | Native::CursorLeft { .. }
             | Native::MouseInput { .. }
             | Native::MouseWheel { .. }
@@ -720,6 +736,8 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
     if let Some(g) = app.graphics() {
         g.listen(proxy.clone())
     }
+    let mut fonts = CosmicTextEngine::new();
+    app.install_fonts(&mut fonts);
     let mut host = Host {
         quitting: false,
         tray: lifecycle::ManagedTray::start(&mut app, proxy.clone()),
@@ -729,7 +747,7 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
         effects: BTreeMap::new(),
         registry: WindowRegistry::new(policy),
         surfaces: BTreeMap::new(),
-        fonts: Rc::new(RefCell::new(CosmicTextEngine::new())),
+        fonts: Rc::new(RefCell::new(fonts)),
         error: None,
     };
     event_loop.run_app(&mut host).map_err(|e| e.to_string())?;

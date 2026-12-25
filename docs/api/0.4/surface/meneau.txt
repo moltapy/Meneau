@@ -51,6 +51,7 @@ pub fn meneau::desktop::CloseRequest::window(&self) -> meneau_core::identity::Wi
 pub fn meneau::desktop::CloseResponse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn meneau::desktop::DesktopProgram::accessible(&mut self, &mut meneau_kernel::tree::Kernel, &accesskit::ActionRequest, meneau_kernel::input::Delivery)
 pub fn meneau::desktop::DesktopProgram::animate(&mut self, &mut meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::DesktopProgram::attached(&mut self, meneau_core::identity::WindowKey, &alloc::rcs::arc::Arc<winit::window::Window>)
 pub fn meneau::desktop::DesktopProgram::close_requested(&mut self, meneau::desktop::CloseRequest) -> meneau::desktop::CloseDecision
 pub fn meneau::desktop::DesktopProgram::commands(&mut self) -> alloc::vec::Vec<meneau_window::protocol::WindowCommand>
 pub fn meneau::desktop::DesktopProgram::compose(&mut self, &meneau_kernel::tree::Kernel, &mut meneau_render::gpu::GpuRenderer, &mut meneau_core::scene::Scene, f32) -> core::result::Result<(), alloc::string::String>
@@ -58,6 +59,7 @@ pub fn meneau::desktop::DesktopProgram::effects(&mut self, &meneau_kernel::tree:
 pub fn meneau::desktop::DesktopProgram::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>
 pub fn meneau::desktop::DesktopProgram::input(&mut self, &mut meneau_kernel::tree::Kernel, &winit::event::WindowEvent, core::option::Option<meneau_kernel::input::Delivery>)
 pub fn meneau::desktop::DesktopProgram::inspect(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau::desktop::DesktopProgram::install_fonts(&self, &mut meneau_text::cosmic::CosmicTextEngine)
 pub fn meneau::desktop::DesktopProgram::keep_alive(&self) -> bool
 pub fn meneau::desktop::DesktopProgram::monitor(&mut self, meneau_core::identity::WindowKey, core::option::Option<u32>)
 pub fn meneau::desktop::DesktopProgram::needs_update(&self, &meneau_kernel::tree::Kernel) -> bool
@@ -88,6 +90,7 @@ pub fn meneau::desktop::Refresh::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 pub fn meneau::desktop::Refresh::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 pub fn meneau::desktop::SingleWindow<P>::accessible(&mut self, &mut meneau_kernel::tree::Kernel, &accesskit::ActionRequest, meneau_kernel::input::Delivery)
 pub fn meneau::desktop::SingleWindow<P>::animate(&mut self, &mut meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::SingleWindow<P>::attached(&mut self, meneau_core::identity::WindowKey, &alloc::rcs::arc::Arc<winit::window::Window>)
 pub fn meneau::desktop::SingleWindow<P>::close_requested(&mut self, meneau::desktop::CloseRequest) -> meneau::desktop::CloseDecision
 pub fn meneau::desktop::SingleWindow<P>::commands(&mut self) -> alloc::vec::Vec<meneau_window::protocol::WindowCommand>
 pub fn meneau::desktop::SingleWindow<P>::compose(&mut self, &meneau_kernel::tree::Kernel, &mut meneau_render::gpu::GpuRenderer, &mut meneau_core::scene::Scene, f32) -> core::result::Result<(), alloc::string::String>
@@ -96,6 +99,7 @@ pub fn meneau::desktop::SingleWindow<P>::effects(&mut self, &meneau_kernel::tree
 pub fn meneau::desktop::SingleWindow<P>::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>
 pub fn meneau::desktop::SingleWindow<P>::input(&mut self, &mut meneau_kernel::tree::Kernel, &winit::event::WindowEvent, core::option::Option<meneau_kernel::input::Delivery>)
 pub fn meneau::desktop::SingleWindow<P>::inspect(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau::desktop::SingleWindow<P>::install_fonts(&self, &mut meneau_text::cosmic::CosmicTextEngine)
 pub fn meneau::desktop::SingleWindow<P>::keep_alive(&self) -> bool
 pub fn meneau::desktop::SingleWindow<P>::monitor(&mut self, meneau_core::identity::WindowKey, core::option::Option<u32>)
 pub fn meneau::desktop::SingleWindow<P>::needs_update(&self, &meneau_kernel::tree::Kernel) -> bool
@@ -161,6 +165,7 @@ pub meneau::desktop::Wake::Access(accesskit_winit::Event)
 pub meneau::desktop::Wake::CloseResolved(meneau::desktop::CloseResponse)
 pub meneau::desktop::Wake::DeviceLost(meneau_render::gpu::viewport::DeviceGeneration)
 pub meneau::desktop::Wake::Effects
+pub meneau::desktop::Wake::RequestClose(winit::window::WindowId, bool)
 pub meneau::desktop::Wake::Tray(meneau_window::tray::TrayEvent)
 pub meneau::desktop::Wake::User(u64)
 pub mod meneau
