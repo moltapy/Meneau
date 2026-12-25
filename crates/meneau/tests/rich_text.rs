@@ -281,3 +281,23 @@ fn desktop_cpu_keeps_inline_weight_local_after_crlf() {
     assert!(plain[split..] != bold[split..]);
     assert!(plain == draw(SpanStyle::default()));
 }
+
+#[test]
+fn borrowed_labels_accept_mutable_input_without_retaining_it() {
+    let t = Theme::light();
+    let mut title = String::from("Save");
+    let mut bytes = String::from("Changes");
+    let actual = render(t, |ui| {
+        let button = ui.button(&mut title).on_click(());
+        let text = ui.text(bytes.as_mut_str()).build();
+        title.clear();
+        bytes.clear();
+        ui.column([button, text]).build()
+    });
+    let expected = render(t, |ui| {
+        ui.column([ui.button("Save").on_click(()), ui.text("Changes").build()])
+            .build()
+    });
+    assert!(actual == expected);
+    assert!(title.is_empty() && bytes.is_empty());
+}

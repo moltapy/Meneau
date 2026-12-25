@@ -148,6 +148,13 @@ impl<T: AsRef<str> + ?Sized> From<&T> for RichText {
         value.as_ref().to_owned().into()
     }
 }
+// Generic arguments do not perform the &mut String -> &str coercion of a
+// concrete string parameter. Borrow only for the conversion, never store a reference.
+impl<T: AsRef<str> + ?Sized> From<&mut T> for RichText {
+    fn from(value: &mut T) -> Self {
+        Self::from(&*value)
+    }
+}
 impl From<std::fmt::Arguments<'_>> for RichText {
     fn from(value: std::fmt::Arguments<'_>) -> Self {
         value.to_string().into()

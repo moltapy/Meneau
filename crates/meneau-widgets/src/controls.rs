@@ -426,7 +426,7 @@ pub trait WidgetExt<'v, A: 'v> {
         s.d.props.progress = Some(f);
         s
     }
-    /// Start a button with an accessible label.
+    /// Start a button with an accessible label. Accepts the same values as [`Self::text`].
     fn button(&self, label: impl Into<RichText>) -> Button<'_, 'v, A>;
     /// A compact button whose accessible name is independent of its graphic.
     fn icon_button(&self, icon: Icon, name: &str) -> Button<'_, 'v, A> {
@@ -458,6 +458,9 @@ pub trait WidgetExt<'v, A: 'v> {
         crate::markdown::project(self.panel().ui, source)
     }
     /// Start a label from borrowed or owned text, a number, format arguments or a `rich!` value.
+    /// For a `String` use `ui.text(&title)` or `ui.text(title.as_str())`. An untyped
+    /// `title.as_ref()` has several possible target types in a generic argument.
+    /// When reusing a mutable reference, pass `title.as_str()` to reborrow it.
     fn text(&self, label: impl Into<RichText>) -> Text<'_, 'v, A>;
     /// Start an empty label and append styled ranges. For a plain prefix use text instead.
     fn rich_text(&self) -> Text<'_, 'v, A> {
