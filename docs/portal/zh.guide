@@ -483,6 +483,30 @@ cargo tree --locked -p meneau --no-default-features --features window,software -
 本站的 [API](api) 基于全部功能构建。如果找不到某项，先查它的模块和功能开关，再用应用自己的 `Cargo.toml` 运行 `cargo tree -e features`。
 @manifest
 
+# stability API 稳定性与升级
+选择接口时，先看参考页上的稳定等级。这里说明 0.4 系列的源码兼容约定、适用范围和升级方法。
+## 看懂三个等级
+| 等级 | 适用场景 | 升级约定 |
+| --- | --- | --- |
+| 稳定 Stable | 常规控件、应用投影、订阅和单窗口入口 | 0.4.x 保留已有调用和约定行为。后续次版本优先新增入口，迁移前提供替代方案。 |
+| 高级 Advanced | 自定义宿主、底层节点、渲染和输入适配 | 0.4.x 也做兼容检查。跨次版本升级时检查迁移说明和平台差异。 |
+| 实验 Experimental | 运行时着色器重载、Inspector 的 IPC 客户端与服务端 | 接口可能演进。集中封装，固定经验证的版本并检查变更记录。 |
+
+等级对应具体声明。方法沿用所属类型或 trait 的等级。`prelude` 只提供导入便利，例如 `Kernel` 属于高级接口。公开的 `meneau-devtools/v1` 协议标识与连接工具分别管理。平台支持状态见[版本与平台](status)。
+@api desktop-SingleWindow view-AppProjection view-CommandQueueExt widgets-WidgetExt kernel-Kernel desktop-ipc-Client
+## 选择长期可维护的写法
+大多数窗口从 `SingleWindow` 和 `AppProjection` 开始。控件输入交给 `view`，业务更新放到 `apply`，副作用加入队列。
+@slice hello 14 29
+文字和按钮支持字符串、数字和富文本。对于 `String`，推荐 `ui.text(&title)` 或 `ui.text(title.as_str())`。已有 `&mut String` 还要继续使用时，传入 `title.as_str()` 重新借用。
+早期开发版的 `ui.text(title.as_ref())` 依赖参数固定为 `&str`。支持富文本后，Rust 可能报告 E0283。改用 `title.as_str()`，或先写 `let label: &str = title.as_ref();`。同一规则适用于按钮等标签。三参数按钮见[迁移清单](migration)。
+## 发现废弃提示后
+先看提示中的起始版本和迁移说明，采用替代入口，再运行应用自己的测试。0.4.x 保留已废弃的稳定接口。计划移除时应提前至少一个次版本公告，提供中英文迁移示例。
+按钮和容器都能用 `background` 设置背景。按钮保留等价的 `fill`，最后一次设置生效。
+`center()` 沿交叉轴居中，与 `align_center()` 相同。`centered()` 同时居中两个轴。滑杆的 `on_value_change` 传出新值，`on_change` 绑定固定动作，供自行读取拖动位置的宿主使用。两组接口都保留。
+## 升级前怎样验证
+在相同的功能开关和目标平台下编译应用，检查键盘操作、焦点和明暗主题。仓库内的 `python scripts/api_compat.py consumers` 会运行历史示例和独立调用方。完整步骤见源码目录 `docs/api/0.4/README.md`。
+这份约定从 0.4 开发基线开始，适用于 Rust 源码。二进制 ABI、第三方类型的独立版本、平台驱动行为和所有设备的逐像素输出不在保证范围内。0.3.1 使用者请先阅读[迁移指南](migration)。
+
 # migration 从 0.3.1 迁移
 在独立分支试迁移一个窗口。先记录旧版首帧和交互结果，保留可运行的旧版。
 ## 先让一个窗口工作

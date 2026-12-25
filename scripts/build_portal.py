@@ -15,6 +15,7 @@ from pathlib import Path
 from textwrap import dedent
 from urllib.parse import unquote
 
+from api_compat import LEVELS, level
 from build_docs import highlight, table
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,7 +135,7 @@ GROUPS = [
     (
         "测试与交付",
         "Test and ship",
-        "testing inspector features migration troubleshooting status",
+        "testing inspector features stability migration troubleshooting status",
     ),
 ]
 NAMES = " ".join(g[2] for g in GROUPS).split()
@@ -785,6 +786,7 @@ def control_detail(name, title, group, label, snippet, siblings):
     body = f"""<main id="main" class="doc control-detail">
 <nav>{back}{link("catalog", tr("全部控件", "All controls"), "more")}</nav>
 <h1>{esc(title)}</h1><p class="lede">{esc(desc)}</p>
+{level_link("widgets::WidgetExt")}
 <div class="card-art">{card_image(name)}</div>
 <h2>{tr("用法", "Usage")}</h2>{usage}{helpers}
 <nav>{links}</nav>
@@ -837,6 +839,23 @@ def control_gallery():
     shell("catalog", title, desc, body, "catalog")
 
 
+def level_label(tier):
+    return {
+        "stable": tr("稳定", "Stable"),
+        "advanced": tr("高级", "Advanced"),
+        "experimental": tr("实验", "Experimental"),
+    }[tier]
+
+
+def level_badge(path):
+    tier = level(path)
+    return f'<small class="api-level {tier}">{level_label(tier)}</small>'
+
+
+def level_link(path):
+    return f'<a class="api-policy" href="{url("stability")}">{level_badge(path)}{tr("兼容约定", "Compatibility policy")} →</a>'
+
+
 def api_pages():
     title = tr("API 参考", "API reference")
     desc = tr(
@@ -858,6 +877,7 @@ def api_pages():
         heading("common", tr("常用入口", "Common entry points"))
         + f'<div class="chips">{freq}</div>'
     )
+    intro += link("stability", PAGES["stability"][0] + " →", "more")
     intro += link("catalog", tr("控件图鉴", "Control gallery") + " →", "more")
     intro += heading("modules", tr("全部模块", "Modules")) + '<div class="cards two">'
     backlinks = {}
@@ -885,8 +905,8 @@ def api_pages():
             body += heading(kind, kind) + '<div class="entries">'
             for k, (path, _, signature, about, methods) in subset:
                 label = "meneau::" + path
-                body += f'<a href="{url(k)}"><b>{esc(path.split("::", 1)[1])}</b><span>{esc(about)}</span></a>'
-                add_search(k, path, "API", about)
+                body += f'<a href="{url(k)}"><b>{esc(path.split("::", 1)[1])} {level_badge(path)}</b><span>{esc(about)}</span></a>'
+                add_search(k, path, "API", about + " " + level_label(level(path)))
                 guides = backlinks.get(k, {related: PAGES[related][0]}).copy()
                 if k in ("ref-widgets-WidgetExt", "ref-widgets-Button"):
                     guides = {
@@ -895,7 +915,8 @@ def api_pages():
                         **guides,
                     }
                 detail = (
-                    '<div class="chips">'
+                    level_link(path)
+                    + '<div class="chips">'
                     + "".join(link(slug, name) for slug, name in guides.items())
                     + "</div>"
                 )
@@ -1237,6 +1258,9 @@ def main():
         shutil.copyfile(SRC / name, OUT / name)
     shutil.copyfile(ROOT / "site/assets/logo.svg", OUT / "logo.svg")
     API = rustdoc()
+    if os.name == "nt":
+        if unknown := LEVELS.keys() - {entry[0] for entry in API.values()}:
+            raise ValueError(f"Unknown stability classifications {sorted(unknown)}")
     if missing := USAGE.keys() - {item[0] for item in API.values()}:
         raise ValueError(f"Unresolved API usage examples {missing}")
     for name, notes in CONTROL_NOTES.items():

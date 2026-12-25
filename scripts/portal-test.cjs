@@ -56,6 +56,15 @@ async function test(browser) {
   const declaration = await text(".signature code");
   assert.match(declaration,/\n    fn button/);
   assert.doesNotMatch(declaration,/Show \d+ methods/);
+  for (const [id, tier] of [["widgets-Button","stable"], ["kernel-Kernel","advanced"], ["desktop-ipc-Client","experimental"]]) {
+    await go("ref-"+id+".html");
+    assert(await page.isVisible(".api-policy .api-level."+tier));
+    await page.click(".api-policy");
+    await page.waitForURL("**/stability.html");
+  }
+  await page.click("[data-lang]");
+  await page.waitForURL("**/en-stability.html");
+  assert.match(await text("#main"), /E0283/);
   await go("control-rich_text.html");
   assert.equal(await page.locator(".code code").first().textContent(), 'ui.text("Hello, ").accent("Meneau!").title().build()');
   await page.click('.control-detail a[href="rich.html"]');
@@ -123,7 +132,7 @@ async function test(browser) {
   assert.equal(await page.isDisabled(".try-button"), false);
   for (const width of [320,390,768,920,1024,1400]) {
     await page.setViewportSize({width,height:840});
-    for (const file of ["index","first","catalog","control-button","rich","control-markdown","control-virtual_list","examples","api","ref-desktop-DesktopProgram","example-gpu_studio","performance"]) {
+    for (const file of ["index","first","catalog","control-button","rich","control-markdown","stability","api-widgets","control-virtual_list","examples","api","ref-desktop-DesktopProgram","example-gpu_studio","performance"]) {
       for (const locale of ["","en-"]) {
         await go(locale+file+".html");
         assert(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth),locale+file+" @ "+width);
@@ -144,7 +153,7 @@ async function test(browser) {
   assert.deepEqual(errors,[]);
   execFileSync("cargo",["check","--locked","--offline","--manifest-path",path.join(project,"Cargo.toml"),"--bins"],
     {cwd:root,stdio:"inherit"});
-  console.log("Offline navigation, keyboard search, quizzes, demos, 144 layout cases and 3 generated Rust programs passed.");
+  console.log("Offline navigation, keyboard search, quizzes, demos, 168 layout cases and 3 generated Rust programs passed.");
 }
 
 (async()=>{

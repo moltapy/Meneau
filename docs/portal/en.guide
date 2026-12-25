@@ -483,6 +483,30 @@ cargo tree --locked -p meneau --no-default-features --features window,software -
 The [API reference](api) uses all features. For a missing item, check its module and feature flag, then run `cargo tree -e features` with your application's own manifest.
 @manifest
 
+# stability API stability and upgrades
+Check the level on each reference page when choosing an API. This guide covers source compatibility and upgrades in the 0.4 series.
+## Read the three levels
+| Level | Typical use | Upgrade policy |
+| --- | --- | --- |
+| Stable | Everyday widgets, application projection, subscriptions and single windows | Preserve calls and documented behavior throughout 0.4.x. Prefer additions in later minor versions and give callers a migration path first. |
+| Advanced | Custom hosts, raw nodes, rendering and input adapters | Compatibility checks cover 0.4.x. Review platform differences and migration notes at minor upgrades. |
+| Experimental | Runtime shader reload and Inspector IPC clients and servers | Expect changes. Isolate these calls, pin a tested revision and review the changelog. |
+
+Levels apply to declarations. Methods inherit the level of the owning type or trait. The `prelude` groups imports for convenience. For example, `Kernel` is Advanced. The `meneau-devtools/v1` protocol identifier is independent of the connection helpers. See [platform status](status) for hardware support.
+@api desktop-SingleWindow view-AppProjection view-CommandQueueExt widgets-WidgetExt kernel-Kernel desktop-ipc-Client
+## Choose maintainable call sites
+Start most windows with `SingleWindow` and `AppProjection`. Build controls in `view`, update state in `apply` and queue effects.
+@slice hello 14 29
+Text and button labels accept strings, numbers and rich text. For a `String` prefer `ui.text(&title)` or `ui.text(title.as_str())`. To reuse an existing `&mut String` after the call, reborrow it with `title.as_str()`.
+The early preview allowed `ui.text(title.as_ref())` because the argument had the concrete type `&str`. With rich labels Rust can report E0283. Use `title.as_str()` or bind `let label: &str = title.as_ref();` first. This also applies to buttons. For three-argument buttons see [migration](migration).
+## Respond to deprecation warnings
+Read the version and migration note, switch to the replacement and rerun your application tests. Deprecated Stable APIs remain available in 0.4.x. Announce removals at least one minor version ahead and include migration examples in both languages.
+Buttons and containers share `background`. Buttons also accept `fill`. The last call wins.
+`center()` and `align_center()` center across the flow. `centered()` centers along both axes. Slider `on_value_change` delivers the new fraction. `on_change` binds a fixed action for hosts reading the drag position themselves. Both pairs remain available.
+## Verify an upgrade
+Build with the same feature flags and target, then check keyboard input, focus and both themes. In the repository, `python scripts/api_compat.py consumers` runs historical programs and an independent caller. See `docs/api/0.4/README.md` for the full procedure.
+This policy covers Rust source from the 0.4 development baseline. It excludes binary ABI, independent dependency versions, platform driver behavior and exact pixels across devices. Start with [migration](migration) when coming from 0.3.1.
+
 # migration Migrate from 0.3.1
 Migrate one window on a separate branch. Capture the old first frame and behavior, and keep a runnable build of the previous version.
 ## Get one window running
