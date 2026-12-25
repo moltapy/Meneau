@@ -2,6 +2,7 @@
 #![warn(missing_docs)]
 
 pub use accesskit_winit;
+pub mod accessibility;
 pub use raw_window_handle;
 pub use winit;
 pub mod desktop_open;

@@ -131,6 +131,8 @@ pub fn meneau_window::TrayMenuEntry::eq(&self, &Self) -> bool
 pub fn meneau_window::TrayMenuEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn meneau_window::WindowError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn meneau_window::WindowError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+pub fn meneau_window::accessibility::convert_accessibility_action(&accesskit::ActionRequest) -> core::option::Option<meneau_core::accessibility::A11yAction>
+pub fn meneau_window::accessibility::surface_update(&meneau_core::accessibility::A11yTree, f64) -> accesskit::TreeUpdate
 pub fn meneau_window::desktop_open::open_path(&std::path::Path) -> core::result::Result<(), meneau_core::desktop::DesktopError>
 pub fn meneau_window::desktop_open::open_url(&str) -> core::result::Result<(), meneau_core::desktop::DesktopError>
 pub fn meneau_window::desktop_open::reveal_path(&std::path::Path) -> core::result::Result<meneau_core::desktop::RevealOutcome, meneau_core::desktop::DesktopError>
@@ -235,6 +237,7 @@ pub meneau_window::protocol::WindowEvent::FocusChanged(meneau_core::identity::Wi
 pub meneau_window::protocol::WindowEvent::Resized(meneau_core::identity::WindowKey, (u32, u32))
 pub meneau_window::protocol::WindowEvent::ScaleFactorChanged(meneau_core::identity::WindowKey, f64)
 pub mod meneau_window
+pub mod meneau_window::accessibility
 pub mod meneau_window::desktop_open
 pub mod meneau_window::dialog
 pub mod meneau_window::pointer

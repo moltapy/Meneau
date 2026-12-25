@@ -73,6 +73,14 @@ pub trait DesktopProgram {
     fn project(&mut self, k: &mut Kernel) -> Result<(), ProjectionError>;
     /// Route a native event with any activation produced by the kernel.
     fn input(&mut self, _k: &mut Kernel, _event: &Native, _delivery: Option<Delivery>) {}
+    /// Replace kernel semantics for a custom-drawn window. Supply a complete
+    /// tree and the scale from surface units to physical pixels. Keep the
+    /// provider fixed for the lifetime of the window.
+    fn surface_accessibility(&self, _key: WindowKey) -> Option<(&crate::core::A11yTree, f64)> {
+        None
+    }
+    /// Receive actions for live nodes of the custom surface, including modal filtering.
+    fn surface_action(&mut self, _key: WindowKey, _action: crate::core::A11yAction) {}
     /// Assistive technology action, validated against a live mount.
     fn accessible(
         &mut self,
@@ -284,7 +292,12 @@ impl Surface {
         }
         // Activation is dispatched asynchronously. Never initialize an adapter with a delta.
         if self.accessibility_active {
-            self.adapter.update_if_active(|| frame.accessibility);
+            self.adapter.update_if_active(|| {
+                let Some((tree, scale)) = app.surface_accessibility(self.kernel.window()) else {
+                    return frame.accessibility;
+                };
+                window::accessibility::surface_update(tree, scale)
+            });
         }
         let result = (|| {
             #[cfg(feature = "render")]
@@ -587,7 +600,15 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                         return;
                     }
                     a11y::WindowEvent::ActionRequested(r) => {
-                        if let Some(d) = s.kernel.accessibility_action(&r) {
+                        let key = s.kernel.window();
+                        if let Some((tree, _)) = self.app.surface_accessibility(key) {
+                            if let Some(a) = window::accessibility::convert_accessibility_action(&r)
+                                && tree.find(a.target).is_some_and(|n| !n.disabled)
+                            {
+                                s.project = true;
+                                self.app.surface_action(key, a);
+                            }
+                        } else if let Some(d) = s.kernel.accessibility_action(&r) {
                             s.project = true;
                             self.app.accessible(&mut s.kernel, &r, d)
                         }
