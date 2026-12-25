@@ -91,6 +91,8 @@ pub fn meneau_render::GpuRenderer::blit(&self, &wgpu::api::texture_view::Texture
 pub fn meneau_render::GpuRenderer::blit_with_clear(&self, &wgpu::api::texture_view::TextureView, (u32, u32), &wgpu::api::texture_view::TextureView, wgpu_types::Color) -> core::result::Result<(), meneau_render::RenderError>
 pub fn meneau_render::GpuRenderer::draw_viewport(&mut self, u64, meneau_render::DeviceGeneration, meneau_core::geometry::Rect, f32, u64, &mut dyn meneau_render::GpuViewport) -> core::result::Result<(), meneau_render::RenderError>
 pub fn meneau_render::GpuRenderer::drop(&mut self)
+pub fn meneau_render::GpuRenderer::encode_blit(&self, &mut wgpu::api::command_encoder::CommandEncoder, &wgpu::api::texture_view::TextureView, &wgpu::api::texture_view::TextureView) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::encode_layers_damage(&mut self, &mut wgpu::api::command_encoder::CommandEncoder, &wgpu::api::texture_view::TextureView, &[meneau_render::RenderLayer<'_>], &meneau_core::damage::Damage, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::RenderStats, meneau_render::RenderError>
 pub fn meneau_render::GpuRenderer::new(wgpu_types::texture::format::TextureFormat, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
 pub fn meneau_render::GpuRenderer::new_with_device(wgpu::api::device::Device, wgpu::api::queue::Queue, wgpu_types::texture::format::TextureFormat, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
 pub fn meneau_render::GpuRenderer::new_with_device_and_samples(wgpu::api::device::Device, wgpu::api::queue::Queue, wgpu_types::texture::format::TextureFormat, u32, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>

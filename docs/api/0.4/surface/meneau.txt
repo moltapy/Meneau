@@ -2,7 +2,9 @@
 #[non_exhaustive] pub enum meneau::desktop::EditorResponse
 #[non_exhaustive] pub enum meneau::desktop::Refresh
 #[non_exhaustive] pub enum meneau::desktop::Wake
+#[non_exhaustive] pub struct meneau::desktop::PresentTimings
 impl core::clone::Clone for meneau::desktop::CloseDecision
+impl core::clone::Clone for meneau::desktop::PresentTimings
 impl core::clone::Clone for meneau::desktop::Refresh
 impl core::clone::Clone for meneau::desktop::TextInput
 impl core::clone::Clone for meneau::desktop::TrayOptions
@@ -14,14 +16,17 @@ impl core::cmp::PartialEq for meneau::desktop::Refresh
 impl core::cmp::PartialOrd for meneau::desktop::Refresh
 impl core::convert::From<accesskit_winit::Event> for meneau::desktop::Wake
 impl core::default::Default for meneau::desktop::CloseDecision
+impl core::default::Default for meneau::desktop::PresentTimings
 impl core::default::Default for meneau::desktop::Refresh
 impl core::fmt::Debug for meneau::desktop::CloseDecision
 impl core::fmt::Debug for meneau::desktop::CloseResponse
 impl core::fmt::Debug for meneau::desktop::EditorResponse
+impl core::fmt::Debug for meneau::desktop::PresentTimings
 impl core::fmt::Debug for meneau::desktop::Refresh
 impl core::fmt::Debug for meneau::desktop::TextInput
 impl core::fmt::Debug for meneau::desktop::TrayOptions
 impl core::fmt::Debug for meneau::desktop::Wake
+impl core::marker::Copy for meneau::desktop::PresentTimings
 impl core::marker::Copy for meneau::desktop::Refresh
 impl core::marker::Copy for meneau::desktop::TextInput
 impl core::marker::StructuralPartialEq for meneau::desktop::CloseDecision
@@ -85,8 +90,13 @@ pub fn meneau::desktop::Effects<'_, P>::spawn<A: core::marker::Send + 'static>(&
 pub fn meneau::desktop::Effects<'_, P>::subscribe<A: core::clone::Clone + 'static>(&mut self, meneau_core::identity::MountId, meneau_view::time::Subscription<A>, fn(&mut P, &mut meneau_kernel::tree::Kernel, A) -> meneau::desktop::Refresh)
 pub fn meneau::desktop::Graphics::info(&self) -> wgpu_types::adapter::AdapterInfo
 pub fn meneau::desktop::Graphics::new(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
+pub fn meneau::desktop::Graphics::present_timings(&self, &meneau_kernel::frame::FrameTraceRecord) -> core::option::Option<meneau::desktop::PresentTimings>
 pub fn meneau::desktop::Graphics::profiled(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
 pub fn meneau::desktop::Graphics::with_incremental_paint(self) -> Self
+pub fn meneau::desktop::Graphics::with_present_timings(self) -> Self
+pub fn meneau::desktop::PresentTimings::clone(&self) -> Self
+pub fn meneau::desktop::PresentTimings::default() -> Self
+pub fn meneau::desktop::PresentTimings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn meneau::desktop::Refresh::clone(&self) -> Self
 pub fn meneau::desktop::Refresh::cmp(&self, &Self) -> core::cmp::Ordering
 pub fn meneau::desktop::Refresh::default() -> Self
@@ -166,6 +176,16 @@ pub meneau::desktop::EditorResponse::Refresh
 pub meneau::desktop::Graphics::device: wgpu::api::device::Device
 pub meneau::desktop::Graphics::generation: meneau_render::gpu::viewport::DeviceGeneration
 pub meneau::desktop::Graphics::queue: wgpu::api::queue::Queue
+pub meneau::desktop::PresentTimings::acquire: core::time::Duration
+pub meneau::desktop::PresentTimings::blit: core::time::Duration
+pub meneau::desktop::PresentTimings::compose: core::time::Duration
+pub meneau::desktop::PresentTimings::damage: core::time::Duration
+pub meneau::desktop::PresentTimings::draw: core::time::Duration
+pub meneau::desktop::PresentTimings::finish: core::time::Duration
+pub meneau::desktop::PresentTimings::host_start: core::option::Option<std::time::Instant>
+pub meneau::desktop::PresentTimings::prepare: core::time::Duration
+pub meneau::desktop::PresentTimings::present: core::time::Duration
+pub meneau::desktop::PresentTimings::submit: core::time::Duration
 pub meneau::desktop::Refresh::Idle
 pub meneau::desktop::Refresh::Paint
 pub meneau::desktop::Refresh::Project

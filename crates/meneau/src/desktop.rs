@@ -28,7 +28,7 @@ use crate::{
 };
 pub use effects::{Effects, Refresh};
 #[cfg(feature = "render")]
-pub use graphics::Graphics;
+pub use graphics::{Graphics, PresentTimings};
 pub use single::SingleWindow;
 use std::{cell::RefCell, collections::BTreeMap, num::NonZeroU32, rc::Rc, sync::Arc};
 pub use text::TextInput;
@@ -189,6 +189,8 @@ pub trait DesktopProgram {
 struct Surface {
     #[cfg(feature = "render")]
     gpu: Option<graphics::Target>,
+    #[cfg(feature = "render")]
+    present_start: Option<std::time::Instant>,
     adapter: a11y::Adapter,
     hidden: bool,
     pending_close: lifecycle::PendingClose,
@@ -247,6 +249,8 @@ impl Surface {
         Ok(Self {
             #[cfg(feature = "render")]
             gpu: None,
+            #[cfg(feature = "render")]
+            present_start: None,
             window: w,
             adapter,
             hidden: false,
@@ -269,6 +273,10 @@ impl Surface {
         fonts: &RefCell<CosmicTextEngine>,
         _clock: effects::Clock,
     ) -> Result<bool, String> {
+        #[cfg(feature = "render")]
+        {
+            self.present_start = app.graphics().and_then(Graphics::timing_start);
+        }
         let (w, h) = self.window.inner_size().into();
         let (Some(width), Some(height)) = (NonZeroU32::new(w), NonZeroU32::new(h)) else {
             return Ok(false);
@@ -282,8 +290,7 @@ impl Surface {
             self.project = false;
         }
         if self.kernel.take_ime_reset() {
-            self.window.set_ime_allowed(false);
-            self.window.set_ime_allowed(true);
+            window::cancel_ime(&self.window);
         }
         let Some(frame) = self.kernel.prepare_frame() else {
             return Ok(false);

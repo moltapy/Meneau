@@ -1,8 +1,38 @@
 //! Windows own swapchains, while the application shares one logical device.
 use super::*;
 use crate::render::{DeviceGeneration, GpuRenderer};
+use std::time::{Duration, Instant};
+
+/// Non-overlapping host times for one successful GPU presentation.
+/// No GPU synchronization or timestamp queries are required.
+#[derive(Clone, Copy, Debug, Default)]
+#[non_exhaustive]
+pub struct PresentTimings {
+    /// Entry to the host frame, before native size checks or kernel preparation.
+    pub host_start: Option<Instant>,
+    /// From host entry to acquisition, including layout and accessibility.
+    pub prepare: Duration,
+    /// Time spent finishing the command encoder.
+    pub finish: Duration,
+    /// Swapchain acquisition, including any wait for a free texture.
+    pub acquire: Duration,
+    /// View setup, application composition, overlays and physical scaling.
+    pub compose: Duration,
+    /// Retained scene comparison.
+    pub damage: Duration,
+    /// Draw preparation, uploads and encoding, excluding queue submissions.
+    pub draw: Duration,
+    /// Retained texture copy preparation and encoding, excluding queue submission.
+    pub blit: Duration,
+    /// Draw and blit queue submission calls, excluding command encoding.
+    pub submit: Duration,
+    /// Window notification and queue presentation.
+    pub present: Duration,
+}
+
 /// A graphics device and the adapter used to configure each of its surfaces.
 pub struct Graphics {
+    timings: Option<std::sync::Mutex<Option<(WindowKey, u64, PresentTimings)>>>,
     profile: bool,
     incremental: bool,
     instance: wgpu::Instance,
@@ -59,6 +89,7 @@ impl Graphics {
         .map_err(|e| e.to_string())?;
         Ok(Self {
             profile,
+            timings: None,
             incremental: false,
             instance,
             adapter,
@@ -74,6 +105,22 @@ impl Graphics {
     pub fn with_incremental_paint(mut self) -> Self {
         self.incremental = true;
         self
+    }
+    pub(super) fn timing_start(&self) -> Option<Instant> {
+        self.timings.as_ref().map(|_| Instant::now())
+    }
+    /// Collect host-side stage timings without waiting for the GPU.
+    #[must_use]
+    pub fn with_present_timings(mut self) -> Self {
+        self.timings = Some(Default::default());
+        self
+    }
+
+    /// Return timings only for the most recently presented window and frame.
+    /// Read from the program's inspection or presentation callback.
+    pub fn present_timings(&self, trace: &FrameTraceRecord) -> Option<PresentTimings> {
+        let (key, id, value) = (*self.timings.as_ref()?.lock().ok()?)?;
+        (key == trace.window && id == trace.frame_id).then_some(value)
     }
     /// Driver and adapter diagnostics.
     pub fn info(&self) -> wgpu::AdapterInfo {
@@ -174,6 +221,19 @@ impl Target {
             t.retained = Self::color_target(gfx, &t.config);
             t.surface.configure(&gfx.device, &t.config);
         }
+        let timed = gfx.timings.is_some();
+        let mut now = timed.then(Instant::now);
+        let prepare = now
+            .zip(surface.present_start)
+            .map_or(Duration::ZERO, |(now, start)| now.duration_since(start));
+        let mut lap = || {
+            now.as_mut().map_or(Duration::ZERO, |start| {
+                let end = Instant::now();
+                let dt = end.duration_since(*start);
+                *start = end;
+                dt
+            })
+        };
         let (frame, refresh) = match t.surface.get_current_texture() {
             Acquired::Success(frame) => (frame, false),
             Acquired::Suboptimal(frame) => (frame, true),
@@ -188,6 +248,7 @@ impl Target {
             }
             Acquired::Validation => return Err("invalid presentation surface".into()),
         };
+        let acquire = lap();
         let view = frame.texture.create_view(&Default::default());
         if gfx.profile {
             t.renderer
@@ -197,30 +258,58 @@ impl Target {
         app.overlay(k, &mut scene);
         app.compose(k, &mut t.renderer, &mut scene, scale)?;
         let scene = scene.into_scaled(scale);
-        if let Some(target) = &t.retained {
-            let damage = t
-                .previous
+        let compose = lap();
+        let mut timing = PresentTimings {
+            host_start: surface.present_start,
+            prepare,
+            acquire,
+            compose,
+            ..Default::default()
+        };
+        let damage = if t.retained.is_some() {
+            t.previous
                 .take()
-                .map_or(crate::core::Damage::Full, |old| scene.damage_since(&old));
-            if !damage.is_none() {
-                t.renderer
-                    .render_layers_damage(
-                        target,
-                        &[crate::render::RenderLayer::new(&scene)],
-                        &damage,
-                        fonts,
-                    )
-                    .map_err(|e| e.to_string())?;
-            }
-            t.renderer.blit(target, &view).map_err(|e| e.to_string())?;
-            t.previous = Some(scene);
+                .map_or(crate::core::Damage::Full, |old| scene.damage_since(&old))
         } else {
+            crate::core::Damage::Full
+        };
+        timing.damage = lap();
+        let mut encoder =
             t.renderer
-                .render(&view, &scene, fonts)
+                .device()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("Meneau desktop frame"),
+                });
+        if !damage.is_none() {
+            t.renderer
+                .encode_layers_damage(
+                    &mut encoder,
+                    t.retained.as_ref().unwrap_or(&view),
+                    &[crate::render::RenderLayer::new(&scene)],
+                    &damage,
+                    fonts,
+                )
                 .map_err(|e| e.to_string())?;
         }
+        timing.draw = lap();
+        if let Some(target) = &t.retained {
+            t.renderer
+                .encode_blit(&mut encoder, target, &view)
+                .map_err(|e| e.to_string())?;
+            t.previous = Some(scene);
+        }
+        timing.blit = lap();
+        let commands = encoder.finish();
+        timing.finish = lap();
+        t.renderer.queue().submit([commands]);
+        timing.submit = lap();
         window.pre_present_notify();
         t.renderer.queue().present(frame);
+        timing.present = lap();
+        if timed && let Some(slot) = app.graphics().and_then(|g| g.timings.as_ref()) {
+            *slot.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some((trace.window, trace.frame_id, timing));
+        }
         trace.diagnostics.viewports = t.renderer.take_viewport_timings();
         if refresh {
             t.surface.configure(t.renderer.device(), &t.config)

@@ -6,6 +6,8 @@ pub mod accessibility;
 pub use raw_window_handle;
 pub use winit;
 pub mod desktop_open;
+mod ime;
+pub use ime::cancel_ime;
 pub mod dialog;
 mod locale;
 mod tray;

@@ -40,23 +40,7 @@ impl GpuRenderer {
         scene: &Scene,
         rasterizer: &mut dyn GlyphRasterizer,
     ) -> Result<RenderStats, RenderError> {
-        let mut reset_tried = self.atlas.entries.is_empty();
-        loop {
-            match self.render_impl(view, std::iter::once(scene), &Damage::Full, rasterizer) {
-                Err(RenderError::AtlasFull) => {
-                    if !reset_tried {
-                        self.atlas.reset();
-                        reset_tried = true;
-                        continue;
-                    }
-                    if self.grow_atlas() {
-                        continue;
-                    }
-                    return Err(RenderError::AtlasFull);
-                }
-                result => return result,
-            }
-        }
+        self.render_layers_damage(view, &[RenderLayer::new(scene)], &Damage::Full, rasterizer)
     }
 
     /// Renders ordered layers into `view`.
@@ -98,9 +82,35 @@ impl GpuRenderer {
         damage: &Damage,
         rasterizer: &mut dyn GlyphRasterizer,
     ) -> Result<RenderStats, RenderError> {
+        if damage.is_none() {
+            return Ok(RenderStats::default());
+        }
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("meneau frame encoder"),
+            });
+        let stats = self.encode_layers_damage(&mut encoder, view, layers, damage, rasterizer)?;
+        self.queue.submit([encoder.finish()]);
+        Ok(stats)
+    }
+
+    /// Record the same passes as [Self::render_layers_damage] without submitting.
+    /// Submit on this renderer's queue before encoding another scene or resizing:
+    /// uploads use shared instance buffers. A final [Self::encode_blit] may be
+    /// appended to the same encoder. Discard the encoder on error.
+    pub fn encode_layers_damage(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        layers: &[RenderLayer<'_>],
+        damage: &Damage,
+        rasterizer: &mut dyn GlyphRasterizer,
+    ) -> Result<RenderStats, RenderError> {
         let mut reset_tried = self.atlas.entries.is_empty();
         loop {
             match self.render_impl(
+                encoder,
                 view,
                 layers.iter().map(|layer| layer.scene),
                 damage,
@@ -142,8 +152,9 @@ impl GpuRenderer {
         self.draw_ops.clear();
     }
 
-    pub(super) fn render_impl<'scene, I>(
+    fn render_impl<'scene, I>(
         &mut self,
+        encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         layers: I,
         damage: &Damage,
@@ -998,7 +1009,7 @@ impl GpuRenderer {
             draw_calls = stats.draw_calls
         )
         .entered();
-        self.draw(view, &damage, max_opacity_depth)?;
+        self.draw(encoder, view, &damage, max_opacity_depth)?;
         Ok(stats)
     }
 

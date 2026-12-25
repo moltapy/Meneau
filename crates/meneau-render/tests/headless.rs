@@ -1587,6 +1587,66 @@ fn first_partial_render_forces_a_full_repaint() {
 }
 
 #[test]
+fn retained_damage_and_blit_share_one_submission() {
+    let _gpu = GPU_LOCK.lock();
+    let (device, queue) = shared_device();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let texture = |usage| {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | usage,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    };
+    let retained = texture(wgpu::TextureUsages::TEXTURE_BINDING);
+    let source = retained.create_view(&Default::default());
+    let mut gpu =
+        GpuRenderer::new_with_device(device.clone(), queue.clone(), format, 64, 64).unwrap();
+    for (idx, (color, damage)) in [
+        (RED, Damage::Full),
+        (BLUE, Damage::rects([Rect::new(0., 0., 16., 16.)])),
+        (RED, Damage::None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let target = texture(wgpu::TextureUsages::COPY_SRC);
+        let view = target.create_view(&Default::default());
+        let mut scene = Scene::new();
+        scene.push(SceneCommand::FillRect {
+            rect: Rect::new(0., 0., 64., 64.),
+            color,
+            radius: [0., 0.],
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        gpu.encode_layers_damage(
+            &mut encoder,
+            &source,
+            &[RenderLayer::new(&scene)],
+            &damage,
+            &mut UnusedRasterizer,
+        )
+        .unwrap();
+        gpu.encode_blit(&mut encoder, &source, &view).unwrap();
+        queue.submit([encoder.finish()]);
+        let pixels = read_texture(&device, &queue, &target, 64, 64);
+        for (i, rgba) in pixels.as_chunks::<4>().0.iter().copied().enumerate() {
+            let blue = idx > 0 && i % 64 < 16 && i / 64 < 16;
+            assert_eq!(rgba, if blue { BLUE_RGBA } else { [255, 0, 0, 255] });
+        }
+    }
+}
+#[test]
 fn blit_copies_retained_contents_to_a_new_target() {
     let _gpu = GPU_LOCK.lock();
     let (device, queue) = shared_device();
