@@ -235,6 +235,7 @@ pub fn meneau_kernel::Kernel::cancel_ime(&mut self, meneau_core::identity::Mount
 pub fn meneau_kernel::Kernel::capture(&self) -> core::option::Option<meneau_kernel::NodeId>
 pub fn meneau_kernel::Kernel::caret_rect(&self, meneau_kernel::NodeId) -> core::option::Option<meneau_core::geometry::Rect>
 pub fn meneau_kernel::Kernel::child_by_key(&self, meneau_kernel::NodeId, u64) -> core::option::Option<meneau_kernel::NodeId>
+pub fn meneau_kernel::Kernel::compose(&self, &meneau_core::scene::Scene, &[(usize, meneau_kernel::NodeId)]) -> meneau_core::scene::Scene
 pub fn meneau_kernel::Kernel::context_at(&mut self, meneau_core::geometry::Point) -> core::option::Option<meneau_kernel::Delivery>
 pub fn meneau_kernel::Kernel::context_key(&mut self) -> core::option::Option<meneau_kernel::Delivery>
 pub fn meneau_kernel::Kernel::deliver(&mut self, meneau_core::identity::MountId) -> core::option::Option<meneau_kernel::NodeId>

@@ -55,6 +55,7 @@ pub fn meneau::desktop::DesktopProgram::attached(&mut self, meneau_core::identit
 pub fn meneau::desktop::DesktopProgram::close_requested(&mut self, meneau::desktop::CloseRequest) -> meneau::desktop::CloseDecision
 pub fn meneau::desktop::DesktopProgram::commands(&mut self) -> alloc::vec::Vec<meneau_window::protocol::WindowCommand>
 pub fn meneau::desktop::DesktopProgram::compose(&mut self, &meneau_kernel::tree::Kernel, &mut meneau_render::gpu::GpuRenderer, &mut meneau_core::scene::Scene, f32) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::DesktopProgram::compose_scene(&self, &meneau_kernel::tree::Kernel) -> meneau_core::scene::Scene
 pub fn meneau::desktop::DesktopProgram::effects(&mut self, &meneau_kernel::tree::Kernel, &mut meneau::desktop::Effects<'_, Self>) where Self: core::marker::Sized
 pub fn meneau::desktop::DesktopProgram::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>
 pub fn meneau::desktop::DesktopProgram::input(&mut self, &mut meneau_kernel::tree::Kernel, &winit::event::WindowEvent, core::option::Option<meneau_kernel::input::Delivery>)
@@ -96,6 +97,7 @@ pub fn meneau::desktop::SingleWindow<P>::attached(&mut self, meneau_core::identi
 pub fn meneau::desktop::SingleWindow<P>::close_requested(&mut self, meneau::desktop::CloseRequest) -> meneau::desktop::CloseDecision
 pub fn meneau::desktop::SingleWindow<P>::commands(&mut self) -> alloc::vec::Vec<meneau_window::protocol::WindowCommand>
 pub fn meneau::desktop::SingleWindow<P>::compose(&mut self, &meneau_kernel::tree::Kernel, &mut meneau_render::gpu::GpuRenderer, &mut meneau_core::scene::Scene, f32) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::SingleWindow<P>::compose_scene(&self, &meneau_kernel::tree::Kernel) -> meneau_core::scene::Scene
 pub fn meneau::desktop::SingleWindow<P>::dynamic_theme(self, fn(&<P as meneau_view::AppProjection>::State) -> meneau_theme::palette::Theme) -> Self
 pub fn meneau::desktop::SingleWindow<P>::effects(&mut self, &meneau_kernel::tree::Kernel, &mut meneau::desktop::Effects<'_, Self>)
 pub fn meneau::desktop::SingleWindow<P>::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>

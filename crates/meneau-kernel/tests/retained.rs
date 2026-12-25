@@ -34,6 +34,43 @@ fn commit(k: &mut Kernel) -> CommittedFrame {
     f
 }
 #[test]
+fn composed_primitives_keep_canvas_order_resources_and_window_identity() {
+    use meneau_kernel::core::{Scene, SceneCommand, SceneTextRun};
+    let mut k = window();
+    let root = install(&mut k, &[1, 2], WidgetKind::Button);
+    commit(&mut k);
+    let a = k.child_by_key(root, 1).unwrap();
+    let b = k.child_by_key(root, 2).unwrap();
+    let mut other = window();
+    let foreign = install(&mut other, &[1], WidgetKind::Button);
+    commit(&mut other);
+    let mut art = Scene::new();
+    art.push_clip(Rect::new(0., 0., 100., 100.));
+    let text = art.push_text(SceneTextRun::new(
+        Rect::new(0., 0., 10., 10.),
+        "X",
+        Color::WHITE,
+    ));
+    art.pop_clip();
+    let out = k.compose(&art, &[(1, a), (1, foreign), (2, b), (9, a)]);
+    assert!(matches!(
+        out.commands(),
+        [
+            SceneCommand::PushClip { .. },
+            SceneCommand::FillRect { .. },
+            SceneCommand::Text { .. },
+            SceneCommand::FillRect { .. },
+            SceneCommand::PopClip
+        ]
+    ));
+    assert_eq!(out.text(text), art.text(text));
+    assert_eq!(art.len(), 3);
+    install(&mut k, &[1], WidgetKind::Button);
+    commit(&mut k);
+    assert_eq!(art, k.compose(&art, &[(0, b)]));
+}
+
+#[test]
 fn keyed_reorder_and_remount() {
     let mut k = window();
     let root = install(&mut k, &[1, 2, 3, 4], WidgetKind::Button);

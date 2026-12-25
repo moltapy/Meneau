@@ -449,6 +449,23 @@ impl Scene {
         }
     }
 
+    /// Interleave additional paint at command boundaries, preserving all original
+    /// resource IDs. The callback runs once before each command and once at the end.
+    /// It must leave the clip, opacity and blend stacks balanced.
+    pub fn interleave(&self, mut paint: impl FnMut(usize, &mut Scene)) -> Self {
+        let mut out = Self {
+            commands: SceneStorage::Building(Vec::with_capacity(self.len())),
+            resources: self.resources.clone(),
+            contiguous: OnceLock::new(),
+        };
+        for (i, command) in self.iter_commands().enumerate() {
+            paint(i, &mut out);
+            out.push(*command);
+        }
+        paint(self.len(), &mut out);
+        out
+    }
+
     /// Traverses shared commands in paint order without populating the contiguous cache.
     pub fn iter_commands(&self) -> impl ExactSizeIterator<Item = &SceneCommand> + '_ {
         self.commands.iter()

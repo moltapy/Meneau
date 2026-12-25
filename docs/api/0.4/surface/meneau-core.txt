@@ -1876,6 +1876,7 @@ pub fn meneau_core::Scene::gradient(&self, meneau_core::GradientId) -> core::opt
 pub fn meneau_core::Scene::gradients(&self) -> &[meneau_core::Gradient]
 pub fn meneau_core::Scene::image(&self, meneau_core::ImageId) -> core::option::Option<&meneau_core::ImageData>
 pub fn meneau_core::Scene::images(&self) -> &[meneau_core::ImageData]
+pub fn meneau_core::Scene::interleave(&self, impl core::ops::function::FnMut(usize, &mut meneau_core::Scene)) -> Self
 pub fn meneau_core::Scene::into_scaled(self, f32) -> Self
 pub fn meneau_core::Scene::is_empty(&self) -> bool
 pub fn meneau_core::Scene::iter_commands(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = &meneau_core::SceneCommand> + '_

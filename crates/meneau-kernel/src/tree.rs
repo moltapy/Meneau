@@ -860,7 +860,7 @@ impl Kernel {
         }
         self.invalidate(damage);
     }
-    fn paint(&self, id: NodeId, scene: &mut Scene) {
+    fn paint_primitive(&self, id: NodeId, scene: &mut Scene) {
         let n = &self.nodes[id.1];
         if let Some(p) = self.slots.get(id.1) {
             let props = &self.props[id.1];
@@ -938,6 +938,10 @@ impl Kernel {
                 });
             }
         }
+    }
+    fn paint(&self, id: NodeId, scene: &mut Scene) {
+        self.paint_primitive(id, scene);
+        let n = &self.nodes[id.1];
         if matches!(n.kind, WidgetKind::Scroll | WidgetKind::Editor) {
             scene.push_clip(n.bounds)
         }
@@ -957,6 +961,25 @@ impl Kernel {
             scene.pop_clip()
         }
     }
+    /// Composite committed primitives into an application's ordered drawing.
+    /// Each pair inserts a single node at a command boundary, in nondecreasing
+    /// order. The caller supplies clipping, child order and custom editor carets.
+    /// Stale mounts, foreign windows and invalid command offsets are skipped.
+    pub fn compose(&self, artwork: &Scene, slots: &[(usize, NodeId)]) -> Scene {
+        let mut pending = slots.iter().peekable();
+        artwork.interleave(|i, out| {
+            while let Some(&&(at, id)) = pending.peek() {
+                if at > i {
+                    break;
+                }
+                pending.next();
+                if at == i && self.node(id).is_some() {
+                    self.paint_primitive(id, out);
+                }
+            }
+        })
+    }
+
     /// Materialize the current display list on demand from the retained paint slots.
     pub fn scene(&self) -> Scene {
         let mut s = Scene::new();

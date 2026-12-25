@@ -162,6 +162,11 @@ pub trait DesktopProgram {
     ) -> Result<(), String> {
         Ok(())
     }
+    /// Compose the committed frame, optionally interleaving retained primitives
+    /// with a custom canvas using `Kernel::compose`. Called before `overlay`.
+    fn compose_scene(&self, k: &Kernel) -> crate::core::Scene {
+        k.scene()
+    }
     /// Append application artwork in logical coordinates before DPI scaling.
     /// This hook runs on both standard presenters.
     fn overlay(&self, _k: &Kernel, _scene: &mut crate::core::Scene) {}
@@ -315,7 +320,7 @@ impl Surface {
             let image = if let Some(custom) = app.render(&self.kernel, (w, h), scale) {
                 custom?
             } else {
-                let mut scene = self.kernel.scene();
+                let mut scene = app.compose_scene(&self.kernel);
                 app.overlay(&self.kernel, &mut scene);
                 let scene = scene.into_scaled(scale);
                 let vello =
