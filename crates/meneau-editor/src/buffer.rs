@@ -264,6 +264,58 @@ impl TextBuffer {
     pub fn insert(&mut self, t: &str) -> bool {
         self.replace(self.selection.range(), t)
     }
+    /// Commit a checked proposal against this buffer's shared history. Broadcast
+    /// the result to every view, including the origin, using ControlledEditor::observe.
+    pub fn apply_pending(
+        &mut self,
+        view: &ControlledEditor,
+        pending: PendingEdit,
+    ) -> Result<EditCommit, EditRejection> {
+        let req = pending.resolve(view, self)?;
+        let (replaced, inserted_bytes) = match &req.intent {
+            EditIntent::ReplaceRange(r, t) => (r.clone(), t.len()),
+            EditIntent::Undo | EditIntent::Redo => {
+                let undo = matches!(req.intent, EditIntent::Undo);
+                let c = if undo {
+                    self.undo.back()
+                } else {
+                    self.redo.last()
+                }
+                .ok_or(EditRejection::RejectedByOwner)?;
+                let (removed, inserted) = if undo {
+                    (c.new.len(), c.old.len())
+                } else {
+                    (c.old.len(), c.new.len())
+                };
+                (RawByteOffset(c.at)..RawByteOffset(c.at + removed), inserted)
+            }
+        };
+        let old = self.selection;
+        self.selection = view.selection();
+        let changed = match req.intent {
+            EditIntent::ReplaceRange(r, t) => self.replace(r, &t),
+            EditIntent::Undo => self.undo(),
+            EditIntent::Redo => self.redo(),
+        };
+        if !changed {
+            self.selection = old;
+            return Err(EditRejection::RejectedByOwner);
+        }
+        let first = self.starts.row(replaced.start.0);
+        let last = self.starts.row(replaced.start.0 + inserted_bytes);
+        Ok(EditCommit {
+            document: self.id,
+            old_revision: req.expected_revision,
+            new_revision: self.revision,
+            delta: TextDelta {
+                replaced,
+                inserted_bytes,
+            },
+            affected_lines: first..last + 1,
+            origin_view: req.view,
+            origin_selection: self.selection,
+        })
+    }
     /// Checked replacement for one editing transaction.
     pub fn replace(&mut self, r: Range<RawByteOffset>, t: &str) -> bool {
         if r.start > r.end

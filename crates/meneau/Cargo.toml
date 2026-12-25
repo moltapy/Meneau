@@ -52,6 +52,10 @@ name = "minimal"
 required-features = ["window"]
 
 [[example]]
+name = "guarded_editor"
+required-features = ["window", "software"]
+
+[[example]]
 name = "workbench"
 required-features = ["window", "software"]
 

@@ -13,8 +13,8 @@ use crate::{
 /// Native editing policy. Both variants operate on application-owned TextBuffer values.
 #[derive(Clone, Copy, Debug)]
 pub struct TextInput {
-    multiline: bool,
-    limit: usize,
+    pub(super) multiline: bool,
+    pub(super) limit: usize,
 }
 impl TextInput {
     /// Single-line field. Newlines in pasted text become spaces.

@@ -1,9 +1,13 @@
 //! Native host with one kernel per window and a shared application event loop.
+mod controlled;
+pub use controlled::EditorResponse;
 mod effects;
 #[cfg(feature = "render")]
 mod graphics;
 #[cfg(all(feature = "devtools", any(windows, unix)))]
 pub mod ipc;
+mod lifecycle;
+pub use lifecycle::{CloseDecision, CloseRequest, CloseResponse, TrayOptions};
 mod single;
 mod text;
 use crate::{
@@ -37,6 +41,8 @@ pub enum Wake {
     Effects,
     /// Accessibility callback.
     Access(a11y::Event),
+    /// A deferred close callback. The host verifies its window lifetime.
+    CloseResolved(CloseResponse),
     /// Notification icon.
     Tray(window::TrayEvent),
     /// Application-defined background message.
@@ -71,6 +77,17 @@ pub trait DesktopProgram {
     }
     /// Report the initial refresh rate and observed changes after moving or resizing.
     fn monitor(&mut self, _key: WindowKey, _millihertz: Option<u32>) {}
+    /// Guard a native close before it reaches observe or input. A deferred
+    /// request must be resolved with CloseRequest::resolve.
+    fn close_requested(&mut self, _request: CloseRequest) -> CloseDecision {
+        CloseDecision::Allow
+    }
+    /// Optional icon owned and cleaned up by the event loop.
+    fn tray(&self) -> Option<TrayOptions> {
+        None
+    }
+    /// Report unsupported platforms and icon creation errors before the first frame.
+    fn tray_error(&mut self, _error: window::TrayError) {}
     /// Startup hook for background or notification services.
     fn start(&mut self, _proxy: EventLoopProxy<Wake>) {}
     /// Whether a background service is available to reopen windows.
@@ -148,6 +165,8 @@ struct Surface {
     #[cfg(feature = "render")]
     gpu: Option<graphics::Target>,
     adapter: a11y::Adapter,
+    hidden: bool,
+    pending_close: lifecycle::PendingClose,
     accessibility_active: bool,
     buffer: softbuffer::Surface<Arc<Window>, Arc<Window>>,
     window: Arc<Window>,
@@ -205,6 +224,8 @@ impl Surface {
             gpu: None,
             window: w,
             adapter,
+            hidden: false,
+            pending_close: Default::default(),
             accessibility_active: false,
             buffer,
             kernel,
@@ -334,16 +355,18 @@ impl Surface {
             return Err(error);
         }
         self.kernel.acknowledge_frame(frame.token);
-        if self.window.is_visible() != Some(true) {
+        if !self.hidden && self.window.is_visible() != Some(true) {
             self.window.set_visible(true);
         }
         app.inspect(&self.kernel, &frame.trace);
         let exit = app.presented(&frame.trace);
-        self.animate = !exit && app.animate(&mut self.kernel);
+        self.animate = !self.hidden && !exit && app.animate(&mut self.kernel);
         Ok(exit)
     }
 }
 struct Host<P> {
+    tray: Option<lifecycle::ManagedTray>,
+    quitting: bool,
     app: P,
     proxy: EventLoopProxy<Wake>,
     clock: effects::Clock,
@@ -401,7 +424,9 @@ impl<P: DesktopProgram> Host<P> {
             let receipt = cmd.execute(self.surfaces.get(&cmd.1).map(|s| s.window.as_ref()));
             self.app.observe(receipt);
         }
-        if self.registry.should_exit() || (self.surfaces.is_empty() && !self.app.keep_alive()) {
+        if self.registry.should_exit()
+            || (self.surfaces.is_empty() && (self.quitting || !self.app.keep_alive()))
+        {
             el.exit()
         }
         for s in self.surfaces.values_mut() {
@@ -504,6 +529,15 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
     fn user_event(&mut self, el: &ActiveEventLoop, event: Wake) {
         match event {
             Wake::Effects => return,
+            Wake::CloseResolved(response) => self.resolved(response),
+            Wake::Tray(event) if self.tray.is_some() => {
+                let managed = self.tray.as_ref().is_some_and(|t| t.handles(event));
+                self.tray_event(event);
+                if !managed && self.app.wake(Wake::Tray(event)) {
+                    el.exit();
+                    return;
+                }
+            }
             #[cfg(feature = "render")]
             Wake::DeviceLost(generation) => {
                 if self
@@ -566,6 +600,25 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
             return;
         };
         s.adapter.process_event(&s.window, &event);
+        if matches!(event, Native::CloseRequested) {
+            if self.propose_close(key, false)
+                && let Some(s) = self.surfaces.get_mut(&key)
+            {
+                self.app.input(&mut s.kernel, &event, None);
+            }
+            self.reconcile(el);
+            return;
+        }
+        if matches!(event, Native::Destroyed) {
+            self.effects.remove(&key);
+            self.surfaces.remove(&key);
+            let destroyed = WindowEvent::Destroyed(key);
+            if self.registry.observe(&destroyed) {
+                self.app.observe(destroyed);
+            }
+            self.reconcile(el);
+            return;
+        }
         if matches!(
             event,
             Native::Moved(_) | Native::Resized(_) | Native::ScaleFactorChanged { .. }
@@ -621,7 +674,6 @@ impl<P: DesktopProgram> ApplicationHandler<Wake> for Host<P> {
                 }
                 return;
             }
-            Native::CloseRequested => self.app.observe(WindowEvent::CloseRequested(key)),
             Native::Focused(f) => {
                 if !f {
                     delivery = s.kernel.dismiss_popup();
@@ -669,6 +721,8 @@ pub fn run(mut app: impl DesktopProgram, policy: AppExitPolicy) -> Result<(), St
         g.listen(proxy.clone())
     }
     let mut host = Host {
+        quitting: false,
+        tray: lifecycle::ManagedTray::start(&mut app, proxy.clone()),
         app,
         proxy,
         clock: effects::Clock::new(std::time::Instant::now),

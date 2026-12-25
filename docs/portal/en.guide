@@ -339,6 +339,10 @@ The editor example sends run-relative selection and caret geometry to the kernel
 ## Handle long lines and syntax
 Keep a separate `CodeViewport` or `WrappedViewport` per view. Wrapping changes visual rows only. `CodeLayout::colorize` gives visible windows to a simple lexer. The default checkpoint interval is 4096 bytes. Maintain parser state for syntax spanning blocks.
 Call `mark_saved` after a successful write. `is_modified` tracks distance from the save point. The line index uses blocks but text remains contiguous. Consider a bounded `DocumentSnapshot` implementation for larger files.
+## Let the owner approve edits
+Run `cargo run --locked -p meneau --example guarded_editor`. Bind a `ControlledEditor` to each live mount. Forward keyboard, IME and blur through `TextInput::route_controlled`. Preedit changes only the display. For `EditorResponse::Edit`, call `TextBuffer::apply_pending` and send the commit to every view of the document with `observe`. If that returns true, reset native composition with `Kernel::cancel_ime`.
+For custom rope storage, check `PendingEdit::resolve` immediately before committing. Limit visible lines and bytes with `ControlledTextArea::lines`. Page very long lines using `new` with a byte range bounded by grapheme breaks. Convert local hits using `absolute`.
+@api editor-ControlledEditor editor-PendingEdit widgets-ControlledTextArea desktop-EditorResponse
 @api desktop-TextInput editor-TextBuffer widgets-TextArea widgets-WrappedViewport widgets-Highlights editor-DocumentSnapshot
 
 # regions Regions and incremental updates
@@ -352,6 +356,10 @@ Cover all visible inputs in the version, including selection, filters and locale
 ## Patch fixed geometry
 For an absolutely positioned fixed-size countdown, try `set_fixed_text`. If it returns false, project again so layout can remeasure. Acknowledge a frame after successful presentation and use `retry_frame` on failure. The desktop host manages receipts for you.
 @quiz A filter changed but the data version did not. How do you prevent stale results?|Wait a frame|*Include filters in the version or invalidate|Only scroll|The application owns the region version contract.
+## Manage several panels
+Keep plain Rust data in `Store::new(workspace)`. One `store.update([Scope::Code, Scope::Status], |s| s.save())` gives both scopes one revision. Give `store.project` a fixed set of dependencies. On a document switch, update a topology dependency or call `region.invalidate()`. An empty scope array means all.
+Capture `store.ticket(Scope::Code)` before starting work. Deliver results with `store.complete(ticket, [Scope::Status], |s| s.apply(result))`. Update the document scope on close so late results return None.
+@api view-Store view-StateTicket
 @api view-Region kernel-Kernel kernel-KernelDiagnostics
 
 # workspace Workspace and docking
@@ -372,7 +380,7 @@ Serialize the application graph and document identities. Run `validate` after lo
 # windows Windows and the host
 Detach a preview from the main workbench and bring it back. Give the document, view and native window separate lifetimes.
 ## Start with a single window
-A form or small utility can stay with `SingleWindow`. Use `DesktopProgram` for shared documents, independently refreshed windows or tray events. Keep the document and tab order in the app. Key layout, scale and focus by `WindowKey`.
+A form or small utility can stay with `SingleWindow`. Use `DesktopProgram` for shared documents, independently refreshed windows or custom tray menu events. Keep the document and tab order in the app. Key layout, scale and focus by `WindowKey`.
 ```shell
 cargo run --locked -p meneau --example workbench
 ```
@@ -383,6 +391,10 @@ Creation and focus are commands to the host. Wait for the creation event before 
 ## Closing the last window
 If the app can live in the tray, expose an explicit quit action and test waking it with zero windows. Use `--tray-smoke` on a platform with tray support. Keep an exit path on platforms without a tray.
 @example workbench
+## Guard closing and manage the tray
+Use `SingleWindow::on_close` or implement `DesktopProgram::close_requested`. Return `CloseDecision::confirm("Close", "Discard unsaved changes?")` to require an affirmative reply. To save first, retain the request, return `Defer`, verify the saved revision and call `request.resolve(allow)`. Keep the window in the desired set while waiting.
+On Windows register `TrayOptions` using `with_tray` or `DesktopProgram::tray`. Return `HideToTray` only when `request.can_hide()` is true. Icon invalidation restores hidden windows. Use ordinary closing elsewhere.
+@api desktop-CloseRequest desktop-CloseDecision desktop-TrayOptions
 @api desktop-DesktopProgram desktop-Effects desktop-Refresh
 
 # graphics Embed a GPU viewport

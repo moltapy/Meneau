@@ -8,7 +8,7 @@ The anchor is development revision `0b33446`. It covers Rust source in the 0.4 s
 
 ## 分级与审查结果 · Review scope
 
-`policy.toml` lists the Stable and Experimental declarations by path under `meneau`. All other declarations start as Advanced. Methods follow the owner. Re-exporting a name in the prelude does not promote it. The Windows reference currently documents 100 Stable, 329 Advanced and 7 Experimental declarations. A signature using a lower-level type does not freeze the internals of that type.
+`policy.toml` lists the Stable and Experimental declarations by path under `meneau`. All other declarations start as Advanced. Methods follow the owner. Re-exporting a name in the prelude does not promote it. The Windows reference currently documents 100 Stable, 339 Advanced and 7 Experimental declarations. A signature using a lower-level type does not freeze the internals of that type.
 
 | Crate | Reviewed contract | Scope and constraints |
 | --- | --- | --- |

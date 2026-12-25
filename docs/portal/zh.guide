@@ -339,6 +339,10 @@ cargo test --locked -p meneau --all-features --test route_e widget_contracts
 ## 处理长行和语法高亮
 每个视图保留独立的 `CodeViewport` 或 `WrappedViewport`。换行只改变视觉行。`CodeLayout::colorize` 将可见窗口交给简单词法函数。默认检查点间隔 4096 字节，跨块语法需要维护解析状态。
 保存成功后再调用 `mark_saved`。`is_modified` 检查是否离开保存点。缓冲区的行索引分块，正文仍使用连续内存。超大文件可通过 `DocumentSnapshot` 提供有界读取。
+## 让应用确认每次编辑
+运行 `cargo run --locked -p meneau --example guarded_editor`。按窗口挂载身份创建 `ControlledEditor`。通过 `TextInput::route_controlled` 向焦点视图发送键盘、输入法和失焦事件。预编辑只更新显示。收到 `EditorResponse::Edit` 后，由应用调用 `TextBuffer::apply_pending`，再向同文档的每个视图发送 `observe`。返回 true 时用 `Kernel::cancel_ime` 重置平台输入法。
+自有 Rope 存储可在写入前用 `PendingEdit::resolve` 校验请求，再由文档服务提交。用 `ControlledTextArea::lines` 限制可见行和总字节数。遇到超长行时用 `new` 传入两个合法字形簇边界之间的字节范围。命中位置通过 `absolute` 转回原文偏移。
+@api editor-ControlledEditor editor-PendingEdit widgets-ControlledTextArea desktop-EditorResponse
 @api desktop-TextInput editor-TextBuffer widgets-TextArea widgets-WrappedViewport widgets-Highlights editor-DocumentSnapshot
 
 # regions 区域与增量更新
@@ -352,6 +356,10 @@ cargo test --locked -p meneau --all-features --test route_e widget_contracts
 ## 更新固定几何
 倒计时文字使用固定尺寸和绝对位置时，`set_fixed_text` 可只更新局部。若它返回 false，重新投影，让内核重新测量。只有实际呈现成功时才确认帧，失败时调用 `retry_frame`。使用默认桌面宿主时由宿主处理回执。
 @quiz 筛选条件变化但数据版本未变，怎样防止显示旧结果？|等待下一帧|*版本纳入筛选条件或主动失效|只更新滚动位置|区域的版本契约由应用负责。
+## 管理多个面板
+用 `Store::new(workspace)` 保留普通 Rust 数据。一次 `store.update([Scope::Code, Scope::Status], |s| s.save())` 给两个范围分配同一版本。`store.project` 接收面板依赖的固定范围。切换文档时同时更新拓扑范围，或调用 `region.invalidate()`。空范围数组表示全部。
+异步任务启动前保存 `store.ticket(Scope::Code)`。返回后调用 `store.complete(ticket, [Scope::Status], |s| s.apply(result))`。关闭文档时更新对应范围，之后旧任务会得到 None。
+@api view-Store view-StateTicket
 @api view-Region kernel-Kernel kernel-KernelDiagnostics
 
 # workspace 工作区与停靠
@@ -372,7 +380,7 @@ cargo run --locked -p meneau --example workbench
 # windows 多窗口与宿主
 把预览从主工作台分离，再把它移回来。先确定文档、视图与原生窗口各自的生命周期。
 ## 从单窗开始
-普通表单或工具可以一直用 `SingleWindow`。当两个窗口共享文档、需要独立刷新或响应托盘事件时，改用 `DesktopProgram`。在应用中保存文档和标签顺序，按 `WindowKey` 保存每个窗口的布局、缩放和焦点。
+普通表单或工具可以一直用 `SingleWindow`。当两个窗口共享文档、需要独立刷新或处理自定义托盘菜单时，改用 `DesktopProgram`。在应用中保存文档和标签顺序，按 `WindowKey` 保存每个窗口的布局、缩放和焦点。
 ```shell
 cargo run --locked -p meneau --example workbench
 ```
@@ -383,6 +391,10 @@ cargo run --locked -p meneau --example workbench
 ## 关闭最后一个窗口
 如果允许托盘驻留，明确提供退出操作，并测试无窗口时的再次唤醒。在支持托盘的平台上用 `--tray-smoke` 走一遍这个流程。其他平台保留关闭最后一窗后退出的路径。
 @example workbench
+## 关闭确认与托盘
+单窗用 `SingleWindow::on_close`，多窗实现 `DesktopProgram::close_requested`。有未保存内容时返回 `CloseDecision::confirm("关闭", "放弃未保存的改动？")`，只有肯定答复才放行。需要先保存时持有请求并返回 `Defer`，核对保存结果和文档版本后调用 `request.resolve(allow)`。确认期间保持窗口在期望集合中。
+Windows 上通过 `with_tray` 或 `DesktopProgram::tray` 注册 `TrayOptions`。仅在 `request.can_hide()` 为真时返回 `HideToTray`。图标失效会恢复隐藏窗口。其他平台使用普通关闭路径。
+@api desktop-CloseRequest desktop-CloseDecision desktop-TrayOptions
 @api desktop-DesktopProgram desktop-Effects desktop-Refresh
 
 # graphics 嵌入 GPU 视口

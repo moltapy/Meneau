@@ -1,6 +1,8 @@
 //! Application-owned document snapshots and checked view-local editing transactions.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+mod controlled;
+pub use controlled::{ControlledEditor, PendingEdit};
 mod buffer;
 pub use buffer::*;
 mod coordinates;

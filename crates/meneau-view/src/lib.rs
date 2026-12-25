@@ -1,6 +1,8 @@
 //! Application-owned projections, actions and workspace topology.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+mod store;
+pub use store::{StateTicket, Store};
 mod time;
 pub use time::{Subscription, Timers};
 mod dock;

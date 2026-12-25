@@ -51,6 +51,9 @@ impl<A> meneau_view::Dialogs<A>
 impl<A> meneau_view::Region<A>
 impl<A> meneau_view::Subscription<A>
 impl<A> meneau_view::Timers<A>
+impl<K: core::clone::Clone> core::clone::Clone for meneau_view::StateTicket<K>
+impl<K: core::fmt::Debug> core::fmt::Debug for meneau_view::StateTicket<K>
+impl<S, K: core::cmp::Ord> meneau_view::Store<S, K>
 pub fn meneau_view::AppProjection::apply(&mut self, &mut Self::State, Self::Action, &mut meneau_view::CommandQueue<Self::Action>)
 pub fn meneau_view::AppProjection::view(&self, &Self::State, &mut meneau_view::ViewBuilder<'_, Self::Action>) -> meneau_kernel::description::Node
 pub fn meneau_view::Axis::clone(&self) -> Self
@@ -105,6 +108,16 @@ pub fn meneau_view::Region<A>::refresh<P: meneau_view::AppProjection<Action = A>
 pub fn meneau_view::Region<A>::root(&self) -> core::option::Option<meneau_kernel::tree::NodeId>
 pub fn meneau_view::Region<A>::set_theme(&mut self, meneau_theme::palette::Theme)
 pub fn meneau_view::Region<A>::take_action(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::input::Delivery) -> core::option::Option<A> where A: core::clone::Clone
+pub fn meneau_view::StateTicket<K>::clone(&self) -> Self
+pub fn meneau_view::StateTicket<K>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_view::Store<S, K>::complete<R>(&mut self, meneau_view::StateTicket<K>, impl core::iter::traits::collect::IntoIterator<Item = K>, impl core::ops::function::FnOnce(&mut S) -> R) -> core::option::Option<R>
+pub fn meneau_view::Store<S, K>::into_inner(self) -> S
+pub fn meneau_view::Store<S, K>::new(S) -> Self
+pub fn meneau_view::Store<S, K>::project<A>(&self, &mut meneau_view::Region<A>, &mut meneau_kernel::tree::Kernel, impl core::iter::traits::collect::IntoIterator<Item = K>, impl core::ops::function::FnOnce(&S, &mut meneau_view::ViewBuilder<'_, A>) -> meneau_kernel::description::Node) -> core::result::Result<meneau_kernel::tree::NodeId, meneau_kernel::description::ProjectionError>
+pub fn meneau_view::Store<S, K>::read(&self) -> &S
+pub fn meneau_view::Store<S, K>::ticket(&self, K) -> meneau_view::StateTicket<K>
+pub fn meneau_view::Store<S, K>::update<R>(&mut self, impl core::iter::traits::collect::IntoIterator<Item = K>, impl core::ops::function::FnOnce(&mut S) -> R) -> R
+pub fn meneau_view::Store<S, K>::version(&self, impl core::iter::traits::collect::IntoIterator<Item = K>) -> meneau_core::identity::DataVersion
 pub fn meneau_view::Subscription<A>::every(u64, core::time::Duration, A) -> Self
 pub fn meneau_view::Subscription<A>::map<B>(self, impl core::ops::function::FnOnce(A) -> B) -> meneau_view::Subscription<B>
 pub fn meneau_view::Subscription<A>::when(self, bool) -> Self
@@ -151,6 +164,8 @@ pub struct meneau_view::Dialogs<A>
 pub struct meneau_view::InvalidDock
 pub struct meneau_view::PaneGraph
 pub struct meneau_view::Region<A>
+pub struct meneau_view::StateTicket<K>
+pub struct meneau_view::Store<S, K>
 pub struct meneau_view::Subscription<A>
 pub struct meneau_view::TabId(pub u64)
 pub struct meneau_view::Timers<A>(_)

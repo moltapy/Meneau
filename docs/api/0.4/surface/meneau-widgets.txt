@@ -63,6 +63,7 @@ impl meneau_widgets::CodeArea
 impl meneau_widgets::CodeLayout<'_>
 impl meneau_widgets::CodeRow<'_>
 impl meneau_widgets::CodeViewport
+impl meneau_widgets::ControlledTextArea
 impl meneau_widgets::DockDrag
 impl meneau_widgets::DockResize
 impl meneau_widgets::FieldLayout
@@ -180,6 +181,13 @@ pub fn meneau_widgets::CodeViewport::hit(&self, &meneau_editor::buffer::TextBuff
 pub fn meneau_widgets::CodeViewport::layout<'a>(&self, &'a meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl core::ops::function::Fn(&str) -> f32) -> meneau_widgets::CodeLayout<'a>
 pub fn meneau_widgets::CodeViewport::reveal(&mut self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, impl core::ops::function::Fn(&str) -> f32)
 pub fn meneau_widgets::CodeViewport::scroll(&mut self, &meneau_editor::buffer::TextBuffer, meneau_widgets::CodeArea, isize)
+pub fn meneau_widgets::ControlledTextArea::absolute(&self, meneau_editor::coordinates::RawByteOffset) -> core::option::Option<meneau_editor::coordinates::RawByteOffset>
+pub fn meneau_widgets::ControlledTextArea::buffer(&self) -> &meneau_editor::buffer::TextBuffer
+pub fn meneau_widgets::ControlledTextArea::contains_caret(&self) -> bool
+pub fn meneau_widgets::ControlledTextArea::field(&self, meneau_core::geometry::Rect, f32) -> meneau_widgets::TextArea<'_>
+pub fn meneau_widgets::ControlledTextArea::hit(&self, &meneau_widgets::FieldLayout, meneau_core::geometry::Point, impl core::ops::function::Fn(&str, f32) -> meneau_editor::coordinates::RawByteOffset) -> core::option::Option<meneau_editor::transaction::RawSelection>
+pub fn meneau_widgets::ControlledTextArea::lines(&impl meneau_editor::DocumentSnapshot, &meneau_editor::controlled::ControlledEditor, core::ops::range::Range<usize>, usize) -> core::result::Result<Self, meneau_editor::transaction::EditRejection>
+pub fn meneau_widgets::ControlledTextArea::new(&impl meneau_editor::DocumentSnapshot, &meneau_editor::controlled::ControlledEditor, core::ops::range::Range<meneau_editor::coordinates::RawByteOffset>) -> core::result::Result<Self, meneau_editor::transaction::EditRejection>
 pub fn meneau_widgets::DataGrid<'u, 'v, 'a, A>::build(self, impl core::ops::function::FnMut(usize) -> u64, impl core::ops::function::FnMut(usize, usize) -> meneau_kernel::description::Node, impl core::ops::function::FnMut(meneau_widgets::GridAction) -> A) -> meneau_kernel::description::Node
 pub fn meneau_widgets::DataGrid<'u, 'v, 'a, A>::page(self, usize, usize) -> Self
 pub fn meneau_widgets::DataGrid<'u, 'v, 'a, A>::selected(self, core::option::Option<u64>) -> Self
@@ -454,6 +462,7 @@ pub struct meneau_widgets::CodeEditor<'a, S>
 pub struct meneau_widgets::CodeLayout<'a>
 pub struct meneau_widgets::CodeRow<'a>
 pub struct meneau_widgets::CodeViewport
+pub struct meneau_widgets::ControlledTextArea
 pub struct meneau_widgets::DataGrid<'u, 'v, 'a, A>
 pub struct meneau_widgets::DockDrag
 pub struct meneau_widgets::DockDrop

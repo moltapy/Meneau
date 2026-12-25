@@ -1,42 +1,46 @@
 # Meneau
 
-**0.3.1** · Rust 1.89+.
+**0.4.0 development branch** · Rust 1.92+
 
-The application facade for a modular Rust desktop UI. Import `meneau::prelude::*` for runtime entities, views and declarative elements. Default features include `window`, `render`, `ui-editing` and `theme-config`. For CPU-only work, turn defaults off and enable `software`. `TestSession` runs headlessly with `ui-testing`.
-
-Enable `devtools` for the F12 frame history and `asset-reload` for declarative asset updates. The `automation` feature requires explicit local binding. Both `automation` and `ui-testing` enable software rendering.
+Meneau is a retained desktop UI framework for Rust. The application owns its state.
+Use `AppProjection` to build controls and handle actions. The default features
+include the native host, software and GPU presentation, and theme configuration.
 
 ```toml
 [dependencies]
-meneau = "0.3.1"
+meneau = { path = "../Meneau/crates/meneau" }
 ```
 
 ```rust
-use meneau::prelude::*;
+use meneau::{desktop::SingleWindow, prelude::*};
 
-struct Hello;
+struct Counter;
 
-impl View for Hello {
-    fn view(&self, _: &Ui<Self>) -> Node {
-        div()
-            .size_full()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .p(24.0)
-            .child(text("Hello, Meneau!"))
-            .into_node()
+impl AppProjection for Counter {
+    type State = u64;
+    type Action = ();
+
+    fn view(&self, count: &u64, ui: &mut ViewBuilder<'_, ()>) -> Node {
+        ui.button(format!("Count {count}")).primary().on_click(())
+    }
+
+    fn apply(&mut self, count: &mut u64, _: (), _: &mut CommandQueue<()>) {
+        *count += 1;
     }
 }
 
-fn main() -> Result<(), meneau::window::WindowError> {
-    Application::new()
-        .title("Meneau")
-        .size(480, 240)
-        .run_view(|_, app| app.new_entity(|_| Hello))
+fn main() -> Result<(), String> {
+    SingleWindow::new("Counter", (400, 240), Counter, 0).run()
 }
 ```
 
-Direct background, border color and opacity bindings can reuse cached paint slots. Text and size bindings rebuild layout.
+## Desktop workspaces
 
-[Guide](https://github.com/moltapy/Meneau/blob/main/docs/getting-started.md) · [MIT](https://github.com/moltapy/Meneau/blob/main/LICENSE-MIT) OR [Apache-2.0](https://github.com/moltapy/Meneau/blob/main/LICENSE-APACHE)
+- Use `view::Store` to version independent regions and guard asynchronous completions.
+- Use `editor::ControlledEditor` for each view of a document. The owner approves each pending transaction. `widgets::ControlledTextArea` provides bounded text windows.
+- Use `SingleWindow::on_close` or `desktop::DesktopProgram::close_requested` for cancellation, native confirmation and asynchronous saving. A managed tray is available on Windows.
+
+Run `cargo run --locked -p meneau --example guarded_editor` from the workspace
+to try editing and close confirmation. The scratch pad never writes to disk.
+
+[Application guide](../../docs/implementation/0.4.0-authoring.en.md) · [Migration notes](../../docs/implementation/0.4.0-migration.en.md) · [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)

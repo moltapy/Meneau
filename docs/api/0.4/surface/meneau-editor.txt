@@ -78,6 +78,7 @@ impl core::fmt::Debug for meneau_editor::InvalidBoundary
 impl core::fmt::Debug for meneau_editor::LfByteOffset
 impl core::fmt::Debug for meneau_editor::LineByteOffset
 impl core::fmt::Debug for meneau_editor::Motion
+impl core::fmt::Debug for meneau_editor::PendingEdit
 impl core::fmt::Debug for meneau_editor::RawByteOffset
 impl core::fmt::Debug for meneau_editor::RawSelection
 impl core::fmt::Debug for meneau_editor::Revision
@@ -116,9 +117,11 @@ impl core::marker::StructuralPartialEq for meneau_editor::Revision
 impl core::marker::StructuralPartialEq for meneau_editor::TextDelta
 impl core::marker::StructuralPartialEq for meneau_editor::Utf16Offset
 impl core::marker::StructuralPartialEq for meneau_editor::VisualPoint
+impl meneau_editor::ControlledEditor
 impl meneau_editor::DocumentSnapshot for meneau_editor::TextBuffer
 impl meneau_editor::EditRequest
 impl meneau_editor::ImeCompositionSession
+impl meneau_editor::PendingEdit
 impl meneau_editor::PositionTransform
 impl meneau_editor::RawSelection
 impl meneau_editor::TextBuffer
@@ -132,6 +135,22 @@ impl<'a> meneau_editor::CrlfProjectionMap<'a>
 pub fn meneau_editor::A11yTextPos::clone(&self) -> Self
 pub fn meneau_editor::A11yTextPos::eq(&self, &Self) -> bool
 pub fn meneau_editor::A11yTextPos::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::ControlledEditor::cancel(&mut self)
+pub fn meneau_editor::ControlledEditor::check(&self, &impl meneau_editor::DocumentSnapshot) -> core::result::Result<(), meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::commit_ime(&mut self, &impl meneau_editor::DocumentSnapshot, meneau_core::identity::MountId, alloc::string::String) -> core::result::Result<meneau_editor::PendingEdit, meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::composition(&self) -> core::option::Option<&meneau_editor::ImeCompositionSession>
+pub fn meneau_editor::ControlledEditor::delete(&self, &impl meneau_editor::DocumentSnapshot, bool) -> core::result::Result<core::option::Option<meneau_editor::PendingEdit>, meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::enable_ime(&mut self, meneau_core::identity::MountId) -> core::result::Result<(), meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::mount(&self) -> meneau_core::identity::MountId
+pub fn meneau_editor::ControlledEditor::navigate(&mut self, &impl meneau_editor::DocumentSnapshot, meneau_editor::Motion, bool) -> core::result::Result<(), meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::new(&impl meneau_editor::DocumentSnapshot, meneau_core::identity::EditorViewId, meneau_core::identity::MountId, meneau_editor::RawSelection) -> core::result::Result<Self, meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::observe(&mut self, &impl meneau_editor::DocumentSnapshot, &meneau_editor::EditCommit) -> core::result::Result<bool, meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::preedit(&mut self, meneau_core::identity::MountId, alloc::string::String, core::option::Option<core::ops::range::Range<usize>>) -> core::result::Result<(), meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::replace(&self, &impl meneau_editor::DocumentSnapshot, impl core::convert::Into<alloc::string::String>) -> core::result::Result<meneau_editor::PendingEdit, meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::request(&self, &impl meneau_editor::DocumentSnapshot, meneau_editor::EditIntent) -> core::result::Result<meneau_editor::PendingEdit, meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::select(&mut self, &impl meneau_editor::DocumentSnapshot, meneau_editor::RawSelection) -> core::result::Result<(), meneau_editor::EditRejection>
+pub fn meneau_editor::ControlledEditor::selection(&self) -> meneau_editor::RawSelection
+pub fn meneau_editor::ControlledEditor::set_read_only(&mut self, bool)
 pub fn meneau_editor::CrlfProjectionMap<'a>::accessible(&self, meneau_core::identity::SemanticId, meneau_editor::GraphemeOffset) -> core::result::Result<meneau_editor::A11yTextPos, meneau_editor::InvalidBoundary>
 pub fn meneau_editor::CrlfProjectionMap<'a>::from_accessible(&self, meneau_core::identity::SemanticId, meneau_editor::A11yTextPos) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
 pub fn meneau_editor::CrlfProjectionMap<'a>::grapheme_to_raw(&self, meneau_editor::GraphemeOffset) -> core::result::Result<meneau_editor::RawByteOffset, meneau_editor::InvalidBoundary>
@@ -198,6 +217,9 @@ pub fn meneau_editor::LineEdit<'a>::clone(&self) -> Self
 pub fn meneau_editor::LineEdit<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn meneau_editor::Motion::clone(&self) -> Self
 pub fn meneau_editor::Motion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::PendingEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_editor::PendingEdit::request(&self) -> &meneau_editor::EditRequest
+pub fn meneau_editor::PendingEdit::resolve(self, &meneau_editor::ControlledEditor, &impl meneau_editor::DocumentSnapshot) -> core::result::Result<meneau_editor::EditRequest, meneau_editor::EditRejection>
 pub fn meneau_editor::PositionTransform::map(meneau_editor::RawByteOffset, &meneau_editor::TextDelta) -> meneau_editor::RawByteOffset
 pub fn meneau_editor::PositionTransform::map_selection(meneau_editor::RawSelection, &meneau_editor::TextDelta) -> meneau_editor::RawSelection
 pub fn meneau_editor::RawByteOffset::clone(&self) -> Self
@@ -218,6 +240,7 @@ pub fn meneau_editor::Revision::cmp(&self, &Self) -> core::cmp::Ordering
 pub fn meneau_editor::Revision::eq(&self, &Self) -> bool
 pub fn meneau_editor::Revision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn meneau_editor::Revision::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_editor::TextBuffer::apply_pending(&mut self, &meneau_editor::ControlledEditor, meneau_editor::PendingEdit) -> core::result::Result<meneau_editor::EditCommit, meneau_editor::EditRejection>
 pub fn meneau_editor::TextBuffer::byte_len(&self) -> meneau_editor::RawByteOffset
 pub fn meneau_editor::TextBuffer::default() -> Self
 pub fn meneau_editor::TextBuffer::delete(&mut self, bool) -> bool
@@ -319,6 +342,7 @@ pub meneau_editor::VisualPoint::visual_line: usize
 pub meneau_editor::VisualPoint::x_px: f32
 pub mod meneau_editor
 pub struct meneau_editor::A11yTextPos
+pub struct meneau_editor::ControlledEditor
 pub struct meneau_editor::CrlfProjectionMap<'a>
 pub struct meneau_editor::EditCommit
 pub struct meneau_editor::EditRequest
@@ -327,6 +351,7 @@ pub struct meneau_editor::ImeCompositionSession
 pub struct meneau_editor::InvalidBoundary
 pub struct meneau_editor::LfByteOffset(pub usize)
 pub struct meneau_editor::LineByteOffset(pub usize)
+pub struct meneau_editor::PendingEdit
 pub struct meneau_editor::PositionTransform
 pub struct meneau_editor::RawByteOffset(pub usize)
 pub struct meneau_editor::RawSelection
