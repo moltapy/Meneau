@@ -11,7 +11,7 @@ pub struct TextArea<'a> {
     line: f32,
     wrap: bool,
     ty: Typography,
-    ink: Color,
+    ink: Option<Color>,
     selection: Color,
 }
 /// Visible source range and position of one row.
@@ -60,7 +60,7 @@ impl<'a> TextArea<'a> {
             line: line.max(1.),
             wrap: true,
             ty: Typography::default(),
-            ink: Color::BLACK,
+            ink: None,
             selection: Color::rgba(60, 130, 230, 70),
         }
     }
@@ -79,9 +79,10 @@ impl<'a> TextArea<'a> {
         self.ty = ty;
         self
     }
-    /// Set text and selection colors.
+    /// Set text and selection colors for a transparent field on a custom surface.
+    /// By default the field paints the current theme’s panel and text together.
     pub fn colors(mut self, ink: Color, selection: Color) -> Self {
-        self.ink = ink;
+        self.ink = Some(ink);
         self.selection = selection;
         self
     }
@@ -180,11 +181,16 @@ impl<'a> TextArea<'a> {
         if !self.wrap {
             d.props.role = Some(meneau_kernel::accesskit::Role::TextInput);
         }
-        d.props.ink = self.ink;
+        let ink = self.ink.unwrap_or_else(|| {
+            let theme = ui.theme();
+            d.props.fill = theme.panel;
+            theme.text
+        });
+        d.props.ink = ink;
         let mut children = vec![];
         for row in &layout.rows {
             let mut label = NodeDesc::new(WidgetKind::Text).at(row.rect);
-            label.props.ink = self.ink;
+            label.props.ink = ink;
             label.props.text = row.text.as_str().into();
             label.props.typography = Some(self.ty.clone().into());
             label.props.highlight = row.selection.map(|r| (r, self.selection));

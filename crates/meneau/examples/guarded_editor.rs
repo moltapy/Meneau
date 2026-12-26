@@ -271,4 +271,34 @@ mod tests {
         assert_eq!(p.doc.read().text(), format!("你{old}"));
         assert!(p.doc.read().is_modified());
     }
+
+    #[test]
+    fn scratch_pad_text_survives_software_presentation() {
+        let mut k = Kernel::new(MAIN, Size::new(640., 360.));
+        let mut p = Pad::new(false);
+        p.project(&mut k).unwrap();
+        p.input(&mut k, &Native::Ime(Ime::Commit("abc".into())), None);
+        p.project(&mut k).unwrap();
+        let frame = k.prepare_frame().unwrap();
+        assert!(p.doc.read().text().starts_with("abc"));
+        let image = meneau::render::retained_image(&k.scene(), 640, 360, &mut p.fonts.borrow_mut())
+            .unwrap();
+        let bg = image.pixel(600, 330).unwrap();
+        assert_eq!(bg[3], 255, "the window needs an opaque canvas");
+        let caret = k.caret_rect(k.root().unwrap()).unwrap();
+        let visible = |x, y| {
+            let px = image.pixel(x, y).unwrap();
+            (0..3).any(|i| px[i].abs_diff(bg[i]) > 55)
+        };
+        assert!(caret.x > 10.);
+        assert!(
+            (2..caret.x as u32 - 1).any(|x| (2..20).any(|y| visible(x, y))),
+            "typed glyphs"
+        );
+        assert!(
+            (caret.x as u32..=caret.x.ceil() as u32).any(|x| visible(x, 10)),
+            "caret"
+        );
+        assert!(k.acknowledge_frame(frame.token));
+    }
 }

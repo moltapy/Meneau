@@ -25,6 +25,9 @@ const CHUNK: usize = 512;
 const INK: Color = Color::rgb(218, 233, 242);
 struct Run {
     start: RawByteOffset,
+    // A preedit can extend past the byte offset of the next document line.
+    // Only the runs of its own logical line can contain its cursor.
+    composing: bool,
     text: String,
     metrics: Arc<TextRunMetrics>,
     node: accesskit::NodeId,
@@ -90,7 +93,10 @@ impl View {
     }
     fn position(&self, p: RawByteOffset) -> Option<(usize, accesskit::TextPosition)> {
         self.runs.iter().enumerate().rev().find_map(|(i, r)| {
-            if p.0 < r.start.0 || p.0 > r.start.0 + r.text.len() {
+            if r.composing != self.ime.is_some()
+                || p.0 < r.start.0
+                || p.0 > r.start.0 + r.text.len()
+            {
                 return None;
             }
             Some((
@@ -129,9 +135,11 @@ impl View {
             };
             self.reads += 1;
             let mut text = slice.text.to_owned();
+            let mut composing = false;
             if let Some(s) = &self.ime {
                 let range = s.selection.range();
                 if range.start >= slice.start && range.end.0 <= slice.start.0 + text.len() {
+                    composing = true;
                     text.replace_range(
                         range.start.0 - slice.start.0..range.end.0 - slice.start.0,
                         &s.preedit,
@@ -166,6 +174,7 @@ impl View {
                 }
                 self.runs.push(Run {
                     start: RawByteOffset(slice.start.0 + row.range.start),
+                    composing,
                     text: t.to_owned(),
                     metrics: Arc::new(m),
                     node: accesskit::NodeId::from(0),
@@ -310,7 +319,13 @@ impl DesktopProgram for Editor {
                     .iter()
                     .map(|r| {
                         let mut d = NodeDesc::new(WidgetKind::Text);
-                        d.key = Some(r.start.0 as u64);
+                        // Composing soft wraps have virtual offsets. Keep those
+                        // keys disjoint from the following real document rows.
+                        d.key = Some(if r.composing {
+                            !(r.start.0 as u64)
+                        } else {
+                            r.start.0 as u64
+                        });
                         d.style.size.height = taffy::Dimension::length(HEIGHT);
                         d.style.flex_shrink = 0.;
                         d.props.ink = INK;
@@ -354,15 +369,20 @@ impl DesktopProgram for Editor {
         {
             run.node = accesskit::NodeId::from(k.node(id).expect("text run").semantic.0.get());
         }
-        let focus = v.ime.as_ref().map_or(v.selection.focus, |s| {
-            RawByteOffset(
-                s.selection.range().start.0 + s.cursor.as_ref().map_or(s.preedit.len(), |r| r.end),
+        let (anchor, focus) = if let Some(s) = &v.ime {
+            let start = s.selection.range().start.0;
+            let cursor = s.cursor.clone().unwrap_or(s.preedit.len()..s.preedit.len());
+            (
+                RawByteOffset(start + cursor.start),
+                RawByteOffset(start + cursor.end),
             )
-        });
+        } else {
+            (v.selection.anchor, v.selection.focus)
+        };
         let pos = v.position(focus);
         let sel = pos.and_then(|(_, focus)| {
             Some(accesskit::TextSelection {
-                anchor: v.position(v.selection.anchor)?.1,
+                anchor: v.position(anchor)?.1,
                 focus,
             })
         });
