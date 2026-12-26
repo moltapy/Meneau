@@ -474,6 +474,76 @@ impl Bounds {
     }
 }
 
+impl Scene {
+    /// Conservative physical damage for an independently composed display list.
+    /// Compare resolved resources as well as commands. Text and paths use their
+    /// enclosing clip. Structural changes to compositing scopes rebuild the target.
+    /// Viewport textures may have been written without changing their handles.
+    pub fn damage_since(&self, previous: &Self) -> Damage {
+        use SceneCommand::*;
+        let old = previous.commands();
+        let new = self.commands();
+        let scope = |c: &SceneCommand| {
+            matches!(
+                c,
+                PushClip { .. }
+                    | PushRoundedClip { .. }
+                    | PopClip
+                    | PushOpacity { .. }
+                    | PopOpacity
+                    | PushBlend { .. }
+                    | PopBlend
+            )
+        };
+        let same = |a: &SceneCommand, b: &SceneCommand| previous.command_eq(a, self, b);
+        let mut changed = Vec::new();
+        if old.len() == new.len() {
+            for (i, (a, b)) in old.iter().zip(new).enumerate() {
+                if !matches!(b, ViewportTexture { .. }) && same(a, b) {
+                    continue;
+                }
+                if (scope(a) || scope(b))
+                    && !matches!((a, b), (PushOpacity { .. }, PushOpacity { .. }))
+                {
+                    return Damage::Full;
+                }
+                changed.push(i);
+            }
+            if changed.is_empty() {
+                return Damage::None;
+            }
+            let before = slot_bounds(previous);
+            let after = slot_bounds(self);
+            return changed.into_iter().fold(Damage::None, |damage, i| {
+                damage.union(before[i].union(after[i]).damage())
+            });
+        }
+        // Inserting a hover fill or a caret shifts subsequent indices. Skip the
+        // matching suffix only when the changed spans cannot affect its state.
+        if new.iter().any(|c| matches!(c, ViewportTexture { .. })) {
+            return Damage::Full;
+        }
+        let prefix = old.iter().zip(new).take_while(|(a, b)| same(a, b)).count();
+        let suffix = old[prefix..]
+            .iter()
+            .rev()
+            .zip(new[prefix..].iter().rev())
+            .take_while(|(a, b)| same(a, b))
+            .count();
+        let mut damage = Damage::None;
+        for scene in [previous, self] {
+            let span = prefix..scene.len() - suffix;
+            if scene.commands()[span.clone()].iter().any(scope) {
+                return Damage::Full;
+            }
+            for bounds in &slot_bounds(scene)[span] {
+                damage = damage.union(bounds.damage());
+            }
+        }
+        damage
+    }
+}
+
 fn slot_bounds(scene: &Scene) -> Vec<Bounds> {
     use SceneCommand::*;
     let mut bounds = vec![Bounds::Empty; scene.len()];
@@ -507,7 +577,9 @@ fn slot_bounds(scene: &Scene) -> Vec<Bounds> {
             | StrokeRect { rect, .. }
             | StrokeEdgesRect { rect, .. }
             | GradientRect { rect, .. }
+            | ViewportTexture { rect, .. }
             | ImageRect { rect, .. } => Bounds::rect(rect),
+            FillPath { .. } | StrokePath { .. } => Bounds::Unknown,
             ShadowRect {
                 rect,
                 offset,

@@ -103,4 +103,4 @@ fn main() -> Result<(), meneau::window::WindowError> {
 将 `app.wake_handle()` 返回的 `AppWakeHandle` 交给工作线程。调用 `post` 时传入作用域、投递策略、可选截止时间和接收 `&mut AppContext` 的回调。对有序操作用 `Delivery::Critical`，遇到 `PostError::Full` 要重试或上报。进度消息可以用 `Delivery::Latest(WakeKey(7))`，让同作用域同键的新消息替换待处理旧消息。
 
 > [!TIP]
-> 消息可能在入队后过期。用 `VirtualClock::advance` 配合前台轮询或 [TestSession](../advanced/testing.md) 测试这种情况。投递计数见 [inbox.rs](../../../crates/meneau-ui/src/runtime/executor/inbox.rs)。
+> 消息可能在入队后过期。用 `VirtualClock::advance` 配合前台轮询或 [TestSession](../advanced/testing.md) 测试这种情况。投递计数见 [inbox.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/executor/inbox.rs)。

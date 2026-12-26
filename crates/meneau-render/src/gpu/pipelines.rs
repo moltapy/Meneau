@@ -164,6 +164,7 @@ pub(super) fn create_sample_target(
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     Some((texture, view))
@@ -854,7 +855,7 @@ impl GpuRenderer {
             device,
             queue,
             format,
-            linear_colors: format.is_srgb(),
+            linear_colors: format.has_srgb_suffix(),
             width,
             height,
             sample_count,
@@ -907,6 +908,8 @@ impl GpuRenderer {
             gradient_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             gradient_stops: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             image_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
+            profile: None,
+            viewports: Default::default(),
             image_slots: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             shadow_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             glyph_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),

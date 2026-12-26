@@ -1,0 +1,257 @@
+#[non_exhaustive] pub enum meneau::desktop::CloseDecision
+#[non_exhaustive] pub enum meneau::desktop::EditorResponse
+#[non_exhaustive] pub enum meneau::desktop::Refresh
+#[non_exhaustive] pub enum meneau::desktop::Wake
+#[non_exhaustive] pub struct meneau::desktop::PresentTimings
+impl core::clone::Clone for meneau::desktop::CloseDecision
+impl core::clone::Clone for meneau::desktop::PresentTimings
+impl core::clone::Clone for meneau::desktop::Refresh
+impl core::clone::Clone for meneau::desktop::TextInput
+impl core::clone::Clone for meneau::desktop::TrayOptions
+impl core::cmp::Eq for meneau::desktop::CloseDecision
+impl core::cmp::Eq for meneau::desktop::Refresh
+impl core::cmp::Ord for meneau::desktop::Refresh
+impl core::cmp::PartialEq for meneau::desktop::CloseDecision
+impl core::cmp::PartialEq for meneau::desktop::Refresh
+impl core::cmp::PartialOrd for meneau::desktop::Refresh
+impl core::convert::From<accesskit_winit::Event> for meneau::desktop::Wake
+impl core::default::Default for meneau::desktop::CloseDecision
+impl core::default::Default for meneau::desktop::PresentTimings
+impl core::default::Default for meneau::desktop::Refresh
+impl core::fmt::Debug for meneau::desktop::CloseDecision
+impl core::fmt::Debug for meneau::desktop::CloseResponse
+impl core::fmt::Debug for meneau::desktop::EditorResponse
+impl core::fmt::Debug for meneau::desktop::PresentTimings
+impl core::fmt::Debug for meneau::desktop::Refresh
+impl core::fmt::Debug for meneau::desktop::TextInput
+impl core::fmt::Debug for meneau::desktop::TrayOptions
+impl core::fmt::Debug for meneau::desktop::Wake
+impl core::marker::Copy for meneau::desktop::PresentTimings
+impl core::marker::Copy for meneau::desktop::Refresh
+impl core::marker::Copy for meneau::desktop::TextInput
+impl core::marker::StructuralPartialEq for meneau::desktop::CloseDecision
+impl core::marker::StructuralPartialEq for meneau::desktop::Refresh
+impl meneau::desktop::CloseDecision
+impl meneau::desktop::CloseRequest
+impl meneau::desktop::Graphics
+impl meneau::desktop::TextInput
+impl meneau::desktop::TrayOptions
+impl meneau::desktop::ipc::Client
+impl meneau::desktop::ipc::Server
+impl<P: 'static> meneau::desktop::Effects<'_, P>
+impl<P: meneau_view::AppProjection + 'static> meneau::desktop::DesktopProgram for meneau::desktop::SingleWindow<P> where <P as meneau_view::AppProjection>::Action: core::marker::Send + 'static
+impl<P: meneau_view::AppProjection + 'static> meneau::desktop::SingleWindow<P> where <P as meneau_view::AppProjection>::Action: core::marker::Send + 'static
+pub const fn meneau::desktop::TextInput::max_bytes(self, usize) -> Self
+pub const fn meneau::desktop::TextInput::multi_line() -> Self
+pub const fn meneau::desktop::TextInput::single_line() -> Self
+pub fn meneau::desktop::CloseDecision::clone(&self) -> Self
+pub fn meneau::desktop::CloseDecision::confirm(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn meneau::desktop::CloseDecision::default() -> Self
+pub fn meneau::desktop::CloseDecision::eq(&self, &Self) -> bool
+pub fn meneau::desktop::CloseDecision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::CloseRequest::can_hide(&self) -> bool
+pub fn meneau::desktop::CloseRequest::quitting(&self) -> bool
+pub fn meneau::desktop::CloseRequest::resolve(self, bool) -> bool
+pub fn meneau::desktop::CloseRequest::window(&self) -> meneau_core::identity::WindowKey
+pub fn meneau::desktop::CloseResponse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::DesktopProgram::accessible(&mut self, &mut meneau_kernel::tree::Kernel, &accesskit::ActionRequest, meneau_kernel::input::Delivery)
+pub fn meneau::desktop::DesktopProgram::animate(&mut self, &mut meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::DesktopProgram::attached(&mut self, meneau_core::identity::WindowKey, &alloc::rcs::arc::Arc<winit::window::Window>)
+pub fn meneau::desktop::DesktopProgram::close_requested(&mut self, meneau::desktop::CloseRequest) -> meneau::desktop::CloseDecision
+pub fn meneau::desktop::DesktopProgram::commands(&mut self) -> alloc::vec::Vec<meneau_window::protocol::WindowCommand>
+pub fn meneau::desktop::DesktopProgram::compose(&mut self, &meneau_kernel::tree::Kernel, &mut meneau_render::gpu::GpuRenderer, &mut meneau_core::scene::Scene, f32) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::DesktopProgram::compose_scene(&self, &meneau_kernel::tree::Kernel) -> meneau_core::scene::Scene
+pub fn meneau::desktop::DesktopProgram::effects(&mut self, &meneau_kernel::tree::Kernel, &mut meneau::desktop::Effects<'_, Self>) where Self: core::marker::Sized
+pub fn meneau::desktop::DesktopProgram::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>
+pub fn meneau::desktop::DesktopProgram::graphics_pending(&self) -> bool
+pub fn meneau::desktop::DesktopProgram::input(&mut self, &mut meneau_kernel::tree::Kernel, &winit::event::WindowEvent, core::option::Option<meneau_kernel::input::Delivery>)
+pub fn meneau::desktop::DesktopProgram::inspect(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau::desktop::DesktopProgram::install_fonts(&self, &mut meneau_text::cosmic::CosmicTextEngine)
+pub fn meneau::desktop::DesktopProgram::keep_alive(&self) -> bool
+pub fn meneau::desktop::DesktopProgram::monitor(&mut self, meneau_core::identity::WindowKey, core::option::Option<u32>)
+pub fn meneau::desktop::DesktopProgram::needs_update(&self, &meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::DesktopProgram::observe(&mut self, meneau_window::protocol::WindowEvent)
+pub fn meneau::desktop::DesktopProgram::overlay(&self, &meneau_kernel::tree::Kernel, &mut meneau_core::scene::Scene)
+pub fn meneau::desktop::DesktopProgram::presented(&mut self, &meneau_kernel::frame::FrameTraceRecord) -> bool
+pub fn meneau::desktop::DesktopProgram::project(&mut self, &mut meneau_kernel::tree::Kernel) -> core::result::Result<(), meneau_kernel::description::ProjectionError>
+pub fn meneau::desktop::DesktopProgram::project_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::DesktopProgram::recover(&mut self) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::DesktopProgram::redraw_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::DesktopProgram::render(&mut self, &meneau_kernel::tree::Kernel, (u32, u32), f32) -> core::option::Option<core::result::Result<meneau_render::types::Image, alloc::string::String>>
+pub fn meneau::desktop::DesktopProgram::shared_fonts(&self) -> core::option::Option<alloc::rcs::rc::Rc<core::cell::RefCell<meneau_text::cosmic::CosmicTextEngine>>>
+pub fn meneau::desktop::DesktopProgram::start(&mut self, winit::event_loop::EventLoopProxy<meneau::desktop::Wake>)
+pub fn meneau::desktop::DesktopProgram::surface_accessibility(&self, meneau_core::identity::WindowKey) -> core::option::Option<(&meneau_core::accessibility::A11yTree, f64)>
+pub fn meneau::desktop::DesktopProgram::surface_action(&mut self, meneau_core::identity::WindowKey, meneau_core::accessibility::A11yAction)
+pub fn meneau::desktop::DesktopProgram::tray(&self) -> core::option::Option<meneau::desktop::TrayOptions>
+pub fn meneau::desktop::DesktopProgram::tray_error(&mut self, meneau_window::tray::TrayError)
+pub fn meneau::desktop::DesktopProgram::wake(&mut self, meneau::desktop::Wake) -> bool
+pub fn meneau::desktop::DesktopProgram::windows(&self) -> meneau_window::protocol::WindowSet
+pub fn meneau::desktop::EditorResponse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::Effects<'_, P>::drain<A: core::marker::Send + 'static>(&mut self, &mut meneau_view::CommandQueue<A>, fn(&mut P, &mut meneau_kernel::tree::Kernel, A) -> meneau::desktop::Refresh) -> usize
+pub fn meneau::desktop::Effects<'_, P>::spawn<A: core::marker::Send + 'static>(&mut self, meneau_core::identity::MountId, impl core::ops::function::FnOnce() -> A + core::marker::Send + 'static, fn(&mut P, &mut meneau_kernel::tree::Kernel, A) -> meneau::desktop::Refresh) -> core::io::error::Result<()>
+pub fn meneau::desktop::Effects<'_, P>::subscribe<A: core::clone::Clone + 'static>(&mut self, meneau_core::identity::MountId, meneau_view::time::Subscription<A>, fn(&mut P, &mut meneau_kernel::tree::Kernel, A) -> meneau::desktop::Refresh)
+pub fn meneau::desktop::Graphics::compact(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
+pub fn meneau::desktop::Graphics::info(&self) -> wgpu_types::adapter::AdapterInfo
+pub fn meneau::desktop::Graphics::new(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
+pub fn meneau::desktop::Graphics::present_timings(&self, &meneau_kernel::frame::FrameTraceRecord) -> core::option::Option<meneau::desktop::PresentTimings>
+pub fn meneau::desktop::Graphics::profiled(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
+pub fn meneau::desktop::Graphics::with_incremental_paint(self) -> Self
+pub fn meneau::desktop::Graphics::with_present_timings(self) -> Self
+pub fn meneau::desktop::PresentTimings::clone(&self) -> Self
+pub fn meneau::desktop::PresentTimings::default() -> Self
+pub fn meneau::desktop::PresentTimings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::Refresh::clone(&self) -> Self
+pub fn meneau::desktop::Refresh::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau::desktop::Refresh::default() -> Self
+pub fn meneau::desktop::Refresh::eq(&self, &Self) -> bool
+pub fn meneau::desktop::Refresh::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::Refresh::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau::desktop::SingleWindow<P>::accessible(&mut self, &mut meneau_kernel::tree::Kernel, &accesskit::ActionRequest, meneau_kernel::input::Delivery)
+pub fn meneau::desktop::SingleWindow<P>::animate(&mut self, &mut meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::SingleWindow<P>::attached(&mut self, meneau_core::identity::WindowKey, &alloc::rcs::arc::Arc<winit::window::Window>)
+pub fn meneau::desktop::SingleWindow<P>::close_requested(&mut self, meneau::desktop::CloseRequest) -> meneau::desktop::CloseDecision
+pub fn meneau::desktop::SingleWindow<P>::commands(&mut self) -> alloc::vec::Vec<meneau_window::protocol::WindowCommand>
+pub fn meneau::desktop::SingleWindow<P>::compose(&mut self, &meneau_kernel::tree::Kernel, &mut meneau_render::gpu::GpuRenderer, &mut meneau_core::scene::Scene, f32) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::SingleWindow<P>::compose_scene(&self, &meneau_kernel::tree::Kernel) -> meneau_core::scene::Scene
+pub fn meneau::desktop::SingleWindow<P>::dynamic_theme(self, fn(&<P as meneau_view::AppProjection>::State) -> meneau_theme::palette::Theme) -> Self
+pub fn meneau::desktop::SingleWindow<P>::effects(&mut self, &meneau_kernel::tree::Kernel, &mut meneau::desktop::Effects<'_, Self>)
+pub fn meneau::desktop::SingleWindow<P>::graphics(&self) -> core::option::Option<&meneau::desktop::Graphics>
+pub fn meneau::desktop::SingleWindow<P>::graphics_pending(&self) -> bool
+pub fn meneau::desktop::SingleWindow<P>::input(&mut self, &mut meneau_kernel::tree::Kernel, &winit::event::WindowEvent, core::option::Option<meneau_kernel::input::Delivery>)
+pub fn meneau::desktop::SingleWindow<P>::inspect(&mut self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau::desktop::SingleWindow<P>::install_fonts(&self, &mut meneau_text::cosmic::CosmicTextEngine)
+pub fn meneau::desktop::SingleWindow<P>::keep_alive(&self) -> bool
+pub fn meneau::desktop::SingleWindow<P>::monitor(&mut self, meneau_core::identity::WindowKey, core::option::Option<u32>)
+pub fn meneau::desktop::SingleWindow<P>::needs_update(&self, &meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::SingleWindow<P>::new(impl core::convert::Into<alloc::string::String>, (u32, u32), P, <P as meneau_view::AppProjection>::State) -> Self
+pub fn meneau::desktop::SingleWindow<P>::observe(&mut self, meneau_window::protocol::WindowEvent)
+pub fn meneau::desktop::SingleWindow<P>::on_close(self, fn(&mut <P as meneau_view::AppProjection>::State, meneau::desktop::CloseRequest) -> meneau::desktop::CloseDecision) -> Self
+pub fn meneau::desktop::SingleWindow<P>::overlay(&self, &meneau_kernel::tree::Kernel, &mut meneau_core::scene::Scene)
+pub fn meneau::desktop::SingleWindow<P>::presented(&mut self, &meneau_kernel::frame::FrameTraceRecord) -> bool
+pub fn meneau::desktop::SingleWindow<P>::project(&mut self, &mut meneau_kernel::tree::Kernel) -> core::result::Result<(), meneau_kernel::description::ProjectionError>
+pub fn meneau::desktop::SingleWindow<P>::project_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::SingleWindow<P>::recover(&mut self) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::SingleWindow<P>::redraw_after_motion(&self, &meneau_kernel::tree::Kernel) -> bool
+pub fn meneau::desktop::SingleWindow<P>::render(&mut self, &meneau_kernel::tree::Kernel, (u32, u32), f32) -> core::option::Option<core::result::Result<meneau_render::types::Image, alloc::string::String>>
+pub fn meneau::desktop::SingleWindow<P>::run(self) -> core::result::Result<(), alloc::string::String>
+pub fn meneau::desktop::SingleWindow<P>::shared_fonts(&self) -> core::option::Option<alloc::rcs::rc::Rc<core::cell::RefCell<meneau_text::cosmic::CosmicTextEngine>>>
+pub fn meneau::desktop::SingleWindow<P>::start(&mut self, winit::event_loop::EventLoopProxy<meneau::desktop::Wake>)
+pub fn meneau::desktop::SingleWindow<P>::subscriptions(self, fn(&<P as meneau_view::AppProjection>::State) -> alloc::vec::Vec<meneau_view::time::Subscription<<P as meneau_view::AppProjection>::Action>>) -> Self
+pub fn meneau::desktop::SingleWindow<P>::surface_accessibility(&self, meneau_core::identity::WindowKey) -> core::option::Option<(&meneau_core::accessibility::A11yTree, f64)>
+pub fn meneau::desktop::SingleWindow<P>::surface_action(&mut self, meneau_core::identity::WindowKey, meneau_core::accessibility::A11yAction)
+pub fn meneau::desktop::SingleWindow<P>::theme(self, meneau_theme::palette::Theme) -> Self
+pub fn meneau::desktop::SingleWindow<P>::tray(&self) -> core::option::Option<meneau::desktop::TrayOptions>
+pub fn meneau::desktop::SingleWindow<P>::tray_error(&mut self, meneau_window::tray::TrayError)
+pub fn meneau::desktop::SingleWindow<P>::wake(&mut self, meneau::desktop::Wake) -> bool
+pub fn meneau::desktop::SingleWindow<P>::windows(&self) -> meneau_window::protocol::WindowSet
+pub fn meneau::desktop::SingleWindow<P>::with_tray(self, meneau::desktop::TrayOptions) -> Self
+pub fn meneau::desktop::TextInput::character(self, &mut meneau_editor::buffer::TextBuffer, &str, winit::keyboard::ModifiersState) -> bool
+pub fn meneau::desktop::TextInput::clone(&self) -> Self
+pub fn meneau::desktop::TextInput::commit(self, &mut meneau_editor::buffer::TextBuffer, &str) -> bool
+pub fn meneau::desktop::TextInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::TextInput::handle(self, &mut meneau_editor::buffer::TextBuffer, &winit::event::WindowEvent, winit::keyboard::ModifiersState) -> bool
+pub fn meneau::desktop::TextInput::handle_controlled(self, &mut meneau_editor::controlled::ControlledEditor, &impl meneau_editor::DocumentSnapshot, meneau_core::identity::MountId, &winit::event::WindowEvent, winit::keyboard::ModifiersState) -> core::result::Result<meneau::desktop::EditorResponse, meneau_editor::transaction::EditRejection>
+pub fn meneau::desktop::TextInput::key(self, &mut meneau_editor::buffer::TextBuffer, winit::keyboard::NamedKey, winit::keyboard::ModifiersState) -> bool
+pub fn meneau::desktop::TextInput::route_controlled(self, &mut meneau_kernel::tree::Kernel, &mut meneau_editor::controlled::ControlledEditor, &impl meneau_editor::DocumentSnapshot, &winit::event::WindowEvent, winit::keyboard::ModifiersState) -> core::result::Result<meneau::desktop::EditorResponse, meneau_editor::transaction::EditRejection>
+pub fn meneau::desktop::TrayOptions::clone(&self) -> Self
+pub fn meneau::desktop::TrayOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::TrayOptions::menu(self, u32, u32) -> Self
+pub fn meneau::desktop::TrayOptions::new(meneau_window::tray::TrayConfig) -> Self
+pub fn meneau::desktop::Wake::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau::desktop::Wake::from(accesskit_winit::Event) -> Self
+pub fn meneau::desktop::ipc::Client::connect(&str, usize) -> core::io::error::Result<Self>
+pub fn meneau::desktop::ipc::Client::disconnected(&self) -> bool
+pub fn meneau::desktop::ipc::Client::dropped(&self) -> u64
+pub fn meneau::desktop::ipc::Client::try_next(&self) -> core::option::Option<meneau_devtools::Sample>
+pub fn meneau::desktop::ipc::Client::try_tree(&self) -> core::option::Option<meneau_devtools::topology::TreeSnapshot>
+pub fn meneau::desktop::ipc::Server::dropped(&self) -> u64
+pub fn meneau::desktop::ipc::Server::listen(&str, usize) -> core::io::error::Result<Self>
+pub fn meneau::desktop::ipc::Server::observe(&self, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau::desktop::ipc::Server::observe_tree(&self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau::desktop::ipc::Server::observe_workspace(&self, &meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau::desktop::run(impl meneau::desktop::DesktopProgram, meneau_window::protocol::AppExitPolicy) -> core::result::Result<(), alloc::string::String>
+pub meneau::desktop::CloseDecision::Allow
+pub meneau::desktop::CloseDecision::Confirm(meneau_core::desktop::MessageDialogRequest)
+pub meneau::desktop::CloseDecision::Defer
+pub meneau::desktop::CloseDecision::HideToTray
+pub meneau::desktop::CloseDecision::KeepOpen
+pub meneau::desktop::EditorResponse::Edit(meneau_editor::controlled::PendingEdit)
+pub meneau::desktop::EditorResponse::Ignored
+pub meneau::desktop::EditorResponse::Refresh
+pub meneau::desktop::Graphics::device: wgpu::api::device::Device
+pub meneau::desktop::Graphics::generation: meneau_render::gpu::viewport::DeviceGeneration
+pub meneau::desktop::Graphics::queue: wgpu::api::queue::Queue
+pub meneau::desktop::PresentTimings::acquire: core::time::Duration
+pub meneau::desktop::PresentTimings::background_acquire: core::option::Option<core::time::Duration>
+pub meneau::desktop::PresentTimings::blit: core::time::Duration
+pub meneau::desktop::PresentTimings::compose: core::time::Duration
+pub meneau::desktop::PresentTimings::damage: core::time::Duration
+pub meneau::desktop::PresentTimings::draw: core::time::Duration
+pub meneau::desktop::PresentTimings::finish: core::time::Duration
+pub meneau::desktop::PresentTimings::host_start: core::option::Option<std::time::Instant>
+pub meneau::desktop::PresentTimings::prepare: core::time::Duration
+pub meneau::desktop::PresentTimings::present: core::time::Duration
+pub meneau::desktop::PresentTimings::submit: core::time::Duration
+pub meneau::desktop::Refresh::Idle
+pub meneau::desktop::Refresh::Paint
+pub meneau::desktop::Refresh::Project
+pub meneau::desktop::Refresh::Windows
+pub meneau::desktop::Wake::Access(accesskit_winit::Event)
+pub meneau::desktop::Wake::CloseResolved(meneau::desktop::CloseResponse)
+pub meneau::desktop::Wake::DeviceLost(meneau_render::gpu::viewport::DeviceGeneration)
+pub meneau::desktop::Wake::Effects
+pub meneau::desktop::Wake::RequestClose(winit::window::WindowId, bool)
+pub meneau::desktop::Wake::Tray(meneau_window::tray::TrayEvent)
+pub meneau::desktop::Wake::User(u64)
+pub mod meneau
+pub mod meneau::desktop
+pub mod meneau::desktop::ipc
+pub mod meneau::prelude
+pub struct meneau::desktop::CloseRequest
+pub struct meneau::desktop::CloseResponse
+pub struct meneau::desktop::Effects<'a, P>
+pub struct meneau::desktop::Graphics
+pub struct meneau::desktop::SingleWindow<P: meneau_view::AppProjection>
+pub struct meneau::desktop::TextInput
+pub struct meneau::desktop::TrayOptions
+pub struct meneau::desktop::ipc::Client
+pub struct meneau::desktop::ipc::Server
+pub trait meneau::desktop::DesktopProgram
+pub use meneau::Point
+pub use meneau::Rect
+pub use meneau::Size
+pub use meneau::config
+pub use meneau::core
+pub use meneau::desktop::ipc::Sample
+pub use meneau::devtools
+pub use meneau::editor
+pub use meneau::i18n
+pub use meneau::kernel
+pub use meneau::prelude::AppProjection
+pub use meneau::prelude::Command
+pub use meneau::prelude::CommandQueue
+pub use meneau::prelude::CommandQueueExt
+pub use meneau::prelude::DataVersion
+pub use meneau::prelude::Icon
+pub use meneau::prelude::Kernel
+pub use meneau::prelude::Node
+pub use meneau::prelude::Point
+pub use meneau::prelude::Rect
+pub use meneau::prelude::Region
+pub use meneau::prelude::RegionId
+pub use meneau::prelude::RichText
+pub use meneau::prelude::Size
+pub use meneau::prelude::SpanStyle
+pub use meneau::prelude::SurfaceHost
+pub use meneau::prelude::ViewBuilder
+pub use meneau::prelude::WidgetExt
+pub use meneau::prelude::WindowError
+pub use meneau::prelude::WindowKey
+pub use meneau::prelude::rich
+pub use meneau::render
+pub use meneau::test
+pub use meneau::text
+pub use meneau::theme
+pub use meneau::view
+pub use meneau::widgets
+pub use meneau::window

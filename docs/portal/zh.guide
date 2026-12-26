@@ -1,0 +1,561 @@
+# intro 认识 Meneau
+你会用 Rust 写一个能点击、能测试、能在桌面运行的应用。准备好 Rust 基础即可，第一节不需要了解渲染器。
+## 一次点击如何改变界面
+试着勾选第二项。计数、文字和进度条应该同时变化。现在点重置。你只需要保存三个任务的完成状态，进度条的值可以从它们算出来。
+@demo checklist
+在原生应用中，`view` 读取状态，创建一棵控件描述树。点击后，框架把绑定的动作交给 `apply`。它修改数据。下一次投影时，内核会复用仍然存在的节点。
+@slice checklist 36 43
+## 选择一条学习路径
+第一次做桌面应用，从[安装](install)和[第一个窗口](first)开始。学完[任务清单](checklist)后，你就能把显示、输入和数据修改分开。
+想先做一个漂亮的按钮，可以打开[按钮实验室](controls-guide#s2)。正在做工具类应用，直接查看[表格与树](tables)、[代码编辑](editing)和[多窗口](windows)。已有 0.3.1 项目，请先读[迁移指南](migration)。
+## 使用这份文档
+按 `Ctrl K` 或 `/` 搜索标题、类型和方法。输入 `on_value_change` 可直达方法签名。右上角切换语言会保留当前位置。代码块顶部带行号的是摘录，完整程序在[示例库](examples)。
+> 本站对应 0.4.0 开发版。正式项目请核对[平台状态](status)。已发布版本的文档在[稳定版官网](stable)。
+
+# install 安装与快速开始
+用本地工作区运行示例，再创建一个独立工程。完成后你将拥有一套能从命令行重复验证的开发环境。
+## 准备本地源码
+需要 Rust 1.92 或更新版本、Cargo 和系统链接器。Windows 使用 MSVC 工具链时需要 C++ 生成工具，macOS 需要命令行开发工具。在 Linux 上用图形桌面会话运行窗口，纯终端可以先运行无头测试。
+取得包含这份文档的 `dev/0.4` 工作区，目录名设为 `Meneau`。以下命令从仓库根目录执行。首轮构建会下载依赖。
+```shell
+rustc --version
+cargo run --locked -p meneau --no-default-features --features window,software --example controls
+```
+点击 Start。拖动滑杆观察计时间隔变化。按 Pause 暂停。若能看到这个窗口，原生事件和软件渲染都已接通。
+@image timer Controls
+## 创建独立应用
+[下载入门工程](starter)，将 `meneau-lab` 与 `Meneau` 放在同一个父目录。也可以把仓库的 `docs/portal/programs` 目录中的清单复制到同级新目录，再把所有 Rust 文件放入其 `src/bin`。
+@manifest
+`path` 指向门面 crate 的目录。若工作区放在别处，只改这一项。`ui-testing` 供快照程序使用，普通桌面程序可以只保留 `window` 和 `software`。
+```shell
+cd ../meneau-lab
+cargo run --bin hello
+cargo test --bins
+```
+## 检查结果
+关闭计数器后，测试命令会验证八个行为，包括稳定键、撤销、命令和键盘焦点。若 Cargo 找不到 `meneau`，先检查两个目录是否同级。若 `desktop` 无法导入，查看[功能开关](features)。
+> 本地路径依赖是开发预览的安装方式。入门包包含示例源代码，编译时仍需要本地 Meneau 工作区及依赖。
+
+# first 第一个窗口
+从空白文件写出一个计数器。观察一个数值如何决定文本和按钮是否可用。
+## 先试一下
+点击 Add 两次，再点击 Reset。原生版初始值为零，Reset 在此时禁用。网页演示只模拟计数逻辑。
+@demo hello
+## 复制完整程序
+在入门工程中打开 `src/bin/hello.rs`。下面是整个文件。保存后执行 `cargo run --bin hello`。
+@program hello
+## 顺着事件读一遍
+`SingleWindow::new` 把标题、初始尺寸、应用和初始状态组合起来。`Counter` 自身没有字段。`type State = u32` 让计数值作为独立数据传入。
+`ui.row` 按从左到右的顺序排列子节点。`on_click` 绑定动作并结束构建，文字则调用 `build`。`apply` 使用可变引用修改计数。下次投影会重新计算 Reset 的禁用状态。
+## 动手改一处
+把 `saturating_add(1)` 改为 `saturating_add(5)`。连续按两次 Add，应该看到 10。用 Tab 移到 Reset，按空格，计数应回到零。
+@quiz 如果把加法放进 view，最容易出现什么问题？|按钮自动变宽|*重新投影时也可能改变数据|每次绘制都需要新窗口|投影可能因为主题、布局或其他状态变化再次执行。
+@api view-AppProjection desktop-SingleWindow widgets-Button
+
+# checklist 动手做任务清单
+给一个列表添加完成状态、进度条和重置操作。接着把项目顺序颠倒，验证动作仍然命中正确的任务。
+## 设计最少的状态
+每个任务只保存 `id`、标题和完成标记。已完成数量与总进度每次都可以直接算出。删除最后一项时，用 `max(1)` 保护分母。
+@slice checklist 3 13
+@demo checklist
+## 把身份和事件连接起来
+`key` 告诉框架哪一行值得复用。`Action::Toggle` 则告诉应用要更新哪条记录。两者都使用业务 ID。一个用于协调节点，一个用于查找数据。
+@slice checklist 35 54
+## 验证排序之后的行为
+先运行 `cargo run --bin checklist`。点击任意一项，观察进度。然后运行下面的测试。它把列表反转，再切换原先第一项。若动作保存的是下标，测试就会失败。
+```shell
+cargo test --bin checklist identity_survives_reordering
+```
+@slice checklist 72 78
+## 练习 · 隐藏已完成任务
+给状态加一个 `hide_done` 布尔值，只在生成行时过滤。用全量数据计算进度。切换筛选条件后，进度应保持不变。数据增至数万行时改用[虚拟列表](lists)。
+@quiz 对于允许排序的清单，哪个值适合作为键？|当前索引|标题的长度|*持久的任务 ID|兄弟节点的键需要唯一，并在重排后指向同一条记录。
+
+# thinking 心智模型与生命周期
+先分清应用状态、一次视图描述和跨帧节点。这样就能判断该保存什么，以及什么时候需要重新投影。
+## 沿一次更新追踪数据
+`view` 借用状态，返回短期 `Node`。容器确认子节点顺序后，内核用类型和同级键匹配旧节点。匹配成功可以复用身份和部分布局结果。
+鼠标按下时，内核持有捕获和按压状态。释放时若满足激活条件，会生成带挂载身份的 `Delivery`。区域检查绑定是否仍有效，再交给应用。
+## 选择正确的身份
+| 标识 | 有效范围 | 典型用法 |
+| --- | --- | --- |
+| `Node` | 一次描述构建 | 将子节点传给父节点 |
+| 业务键 | 同一父节点 | 排序后保留行身份 |
+| `NodeId` | 当前内核的存活节点 | 查询边界或焦点 |
+| `MountId` | 一次挂载 | 过滤过期后台结果 |
+| `DataVersion` | 一个投影区域 | 跳过未改变的输入 |
+
+## 先用默认更新策略
+单窗口表单从 `SingleWindow` 起步。仅当检查器发现一次动作把无关面板也带入投影时，再给它们划分[独立区域](regions)。不要把 `Node` 放到业务模型或异步消息里。
+@api kernel-Delivery view-Region kernel-MountId
+
+
+# composition 控件与组件组合
+把一个页面拆成可独立阅读的小块。组件接收明确的数据，返回可以放进任意布局的 Node。
+## 选择构建器
+通过 `meneau::prelude::*` 引入 `WidgetExt`。可点击控件通常以 `on_click` 结束，纯展示控件以 `build` 结束。两者都返回 `Node`，可以放在同一个数组里。
+@slice hello 14 29
+## 抽取一行
+在清单程序中，把创建复选框的表达式移到一个名为 `task_row` 的函数。参数只需 `&Task` 和 `&ViewBuilder<'_, Action>`，返回 `Node`。传进任务的引用就能显示标题，动作里只携带 ID。
+@slice checklist 37 41
+子组件有自己的动作枚举时，先在边界映射成父动作。底层绑定可用 `map_action`。同一行的标题、图标、进度不需要各自保存一份业务状态。
+## 避免失去身份
+复用一个构建函数时，每次都重新调用它。不要把同一个 `Node` 同时挂到两个父节点。相邻项目的键重复会产生 `DuplicateKey`，上一次成功投影的动作表仍然有效。
+@api widgets-WidgetExt view-ViewBuilder kernel-ProjectionError
+
+# controls-guide 控件速查
+按任务查阅构建方法、参数与返回值。
+打开[控件图鉴](catalog)，按外观选择控件。
+## 按钮与命令
+在 `view` 中用一条调用链创建主按钮。状态同时决定文字和图标。将下方片段放回计时器，修改高度和水平内边距，检查暂停时是否仍能容纳文字。
+@slice controls 24 31
+`on_click` 返回可放进布局的节点。需要修改字体、圆角、状态颜色或禁用条件时，先调用这些方法。查阅 [Button 全部方法](ref-widgets-Button)和[外观指南](style)。
+@controls button icon_button toolbar link
+## 按钮实验室
+切换变体、图标与圆角，点击 Add 验证计数。勾选禁用，确认点击不再改变数字。下方代码随设置实时更新。
+@playground
+勾选完整程序，复制代码到[入门工程](install)的 `src/bin/hello.rs`，运行 `cargo run --bin hello`。实际窗口中的 Reset 按钮仍由计数状态控制。试着为 Add 也加上 `.disabled(*count >= 5)`，验证上限。
+## 表单与导航
+[表单](forms)讲解应用如何接收并保存提议值。
+@controls checkbox switch radio_group radio slider tabs tab
+## 布局与间距
+先用 [row 和 column](layout) 确定方向，再设置子项间距与内边距。
+@controls row column grid layers panel spacer divider
+## 文字、图像与反馈
+编辑文字需要保存光标与组合状态，请转到[文本编辑](editing)。
+@controls text rich_text markdown icon image badge progress tooltip toast
+## 列表、表格与树
+只有部分行可见时，参考[虚拟列表](lists)和[排序](tables)。
+@controls list list_item virtual_list tree_view tree_item table data_grid
+## 菜单与浮层
+查看[菜单示例](menus)中的完整触发、确认与取消流程。
+@controls menu_button menu menu_item select list_box option popover backdrop dialog
+
+# layout 布局与尺寸
+让标题靠左、操作靠右，并让中间的内容在调整窗口大小时自然伸缩。
+## 分配剩余空间
+Controls 的标题行使用 `spacer` 吸收空白。滑杆所在行则把 `grow` 给了滑杆本身。缩窄窗口，观察标题间距和滑杆轨道长度的变化。
+@slice controls 39 54
+@slice controls 69 95
+## 区分间距与对齐
+| 目标 | 写法 | 检查点 |
+| --- | --- | --- |
+| 子节点之间留白 | `gap(12)` | 不增加最外侧边距 |
+| 内容远离边缘 | `padding_x(16)` | 内边距计入布局 |
+| 同行垂直居中 | `align_center()` | 对齐交叉轴 |
+| 主轴居中 | `justify_center()` | 需要剩余空间 |
+| 多列布局 | `grid(3, children)` | 检查窄屏下的文字 |
+
+## 处理超长内容
+给父级一个可确定的宽度。单行说明用 `ellipsis`，连续按钮可在容器上用 `wrap`。`clip` 限制溢出的绘制。只有画布、选区或已经算好坐标的控件才需要 `at(Rect)`。
+@quiz 想让滑杆随窗口加宽，应该把 grow 放在哪里？|旁边的空白占位|*滑杆本身|固定宽度的标签上|剩余空间分配给带有拉伸权重的元素。
+@api widgets-Stack widgets-Text kernel-Rect
+
+# style 主题、文字与图标
+把视觉决策集中到主题里，保留控件的悬停、按压、焦点与禁用反馈。
+## 选择语义颜色
+优先搭配 `accent` 和 `on_accent`，或 `selected` 和 `on_selected`。为背景选 `background`，为辅助说明选 `muted`。如果固定了按钮填充色，也要在两种主题中检查前景色和禁用态。
+@slice settings 47 57
+`dynamic_theme` 从应用状态读取配色。只想改变一个面板时，用 `ViewBuilder::themed` 限定作用域。密度变化会影响高度、间距和布局缓存。
+## 文字与图标
+`font_size`、`line_height` 和 `weight` 一起确定文本测量。保留足够行高容纳中文和重音符号。一个词上色只需调用一次 `accent`，详见[富文本与 Markdown](rich)。图标按钮要传入说明用途的名称。
+@slice controls 55 67
+## 定义控件外观
+主操作用 `primary`，次要操作用 `ghost`。`rounded_full` 从最终尺寸计算圆角。需要渐变或阴影时使用 `gradient` 和 `shadow`。用键盘聚焦一次，检查阴影边缘和焦点边框是否被裁剪。
+@image gallery Gallery
+@api theme-Theme theme-Metrics widgets-Icon widgets-Button
+
+# rich 富文本与 Markdown
+给标题中的一个词上色，只需追加一次强调色。下面用一张构建报告卡片演示四种写法。
+@slice rich 11 11
+@image rich 构建报告
+## 1　指定片段颜色
+前缀直接交给 `ui.text`，它会继承主题文字颜色。只有颜色不同的片段才需要 `span`。已有的 `ui.rich_text()` 仍可用，适合从空内容开始逐段追加。
+@slice rich 10 13
+## 2　用主题表达意图
+`accent` 追加强调色，`muted` 追加辅助色，`append` 回到当前正文样式。比如 `ui.text("共找到 ").accent(128).append(" 个文件，耗时 ").muted("0.32s").build()`。数字可以直接传入。
+`title()` 与 `h2()` 等效。`h1()`、`body()`、`caption()` 分别适合主标题、正文和注释。它们一起设置字号、行高和字重，需要微调时把 `font_size` 等覆盖项写在预设后面。整行使用辅助色可调用 `secondary()`。
+## 3　组合动态数据
+`use meneau::prelude::*;` 会导入 `rich!`。宏按书写顺序借用并拼接可显示的值，保留 UTF-8 范围。可以直接传入状态里的字符串字段。同一份富文本可用 `ui.text(&label)` 重复展示。变量里的星号、方括号会原样显示。聊天消息、文件名和搜索结果都适合这种写法。
+@slice rich 15 17
+可用的行内标记有 `bold`、`italic`、`accent`、`muted`、`underline` 和 `strike`。一个片段需要多种样式时，在 `styled` 中传入 `SpanStyle`。下例只绘制快捷键提示，实际响应需另行绑定。
+@slice rich 23 29
+按钮、复选框、标签页、树项、徽标和消息提示也接受同一个 `rich!` 值。例如 `ui.button(rich!("保存 ", bold(2), " 项")).on_click(Action::Save)`。控件默认用拼接后的纯文字作为无障碍名称。禁用按钮会保留禁用配色。
+编辑器已经有分词结果时，直接写 `ui.rich_text().spans(tokens).build()`。迭代器每项可以是 `(&str, Color)` 或 `(&str, SpanStyle)`，无需手动循环重绑构建器。
+## 4　显示 Markdown 文档
+`ui.markdown` 将段落、标题、列表、引用和代码块排成一列，每段沿用同一套富文本测量和绘制。双星号表示局部粗体。强调色请用 `accent`。链接只展示文字，图片只展示替代文字，不打开网址、不下载资源、不执行 HTML。任务列表的勾选状态仅供展示。
+@slice rich 19 21
+## 让文字适应窗口
+在有宽度约束的容器中，`wrap()` 允许换行，`ellipsis()` 保持单行并在末尾省略，同时调用时以最后一次为准。Markdown 默认换行。`card()` 提供主题面板、圆角、内边距和间距，后续调用可以逐项覆盖。
+@slice rich 31 42
+在[入门工程](starter)目录运行 `cargo run --locked --bin rich`。把 `128` 换成更大的数字，缩窄卡片，再给文件数量那一行加上 `wrap()` 观察变化。
+@api widgets-Text widgets-rich widgets-RichText widgets-SpanStyle widgets-Stack
+@quiz 用户名里可能有一对星号，怎样让它原样显示并带有强调色？|拼入 Markdown 源码|*用 accent 追加用户名|为整行设置 bold|accent 接收普通显示值，星号不会被解析。
+
+# locale 本地化与语言切换
+让同一条消息在不同语言下选用正确的文案、数字和复数形式。
+## 注册消息目录
+在入门工程执行 `cargo run --bin locale`。应用选择 `zh-CN`，消息来自 `zh`。中文目录没有撤销操作的翻译，因此使用英语回退。切到英语后再检查 1 和 2 的词形。
+@program locale
+中文只有一种形式，直接写 `{count} 个文件`。只有至少两个非空行均带合法的复数类别、且含 `other` 时，目录才按复数表解析。单行中的 `other:` 会原样显示。
+## 将语言放进应用状态
+把语言偏好保存在应用中。处理语言变更动作时更新 `Localizer`，推进包含可见文案的区域版本。在 `view` 里按键取出译文。用业务 ID 标记菜单、标签和行，避免切换语言使焦点丢失。
+示例用 `unwrap` 把缺少预期翻译变成测试失败。加载用户提供的目录时应处理非法标签和缺失键，例如显示原始键并记录缺失的语言。
+## 验证不同长度和方向
+分别检查短标签、长标签和中英文混排。更新控件的可访问名称，检查截断、弹出菜单和快捷键提示。读取 `Localizer::direction` 后，在目标语言下实际验证阅读顺序与布局。
+@api i18n-Locale i18n-Catalog i18n-Localizer i18n-PluralRule
+
+# actions 事件与动作
+从指针、键盘和辅助技术接收同一类业务动作。将输入来源和状态变更分开，便于直接测试。
+## 绑定与应用
+`Action` 可以携带类型化数据。下面的滑杆提供新值，主题开关只提供切换意图。复制按钮将系统剪贴板操作放入队列。
+@slice settings 16 45
+## 确定真正的点击目标
+点击按钮图标时，几何命中可能是子节点，激活动作属于按钮。嵌套布局中的独立按钮仍然拥有自己的动作。若外层行要响应空白区域的点击，在行上绑定动作。
+拖动由捕获者处理。普通按钮在外部释放不会激活。受控滑杆拖出轨道后按端点限制新值。窗口失去焦点时要放弃临时拖动状态。
+## 防止旧动作误投
+自定义宿主把 `Delivery` 交给所属区域的 `take_action` 或 `dispatch`。挂载相同但投影已替换时，旧的动作编号可能指向完全不同的记录。先取出应用动作，再开始异步任务。
+@api kernel-Delivery view-Region view-Command
+
+# forms 表单与受控值
+实现一个设置面板，在同一份状态上支持鼠标、键盘、主题切换和辅助输入。
+## 哪个值由谁保存
+复选框、开关、单选和标签的当前值由应用保存。按下、悬停、焦点由内核维护。比如两种密度只需要一个布尔值，避免两个单选项同时为真。
+@slice gallery 182 195
+## 实现可调范围
+拖动下方滑杆，再用键盘方向键调节。网页演示按照百分比给出读数，原生例子传入归一化的 `f32`。
+@demo settings
+@slice settings 22 29
+`step(0.05)` 控制键盘和辅助技术每次增减的幅度，拖动仍然连续。Home 和 End 到达两端。PageUp 和 PageDown 每次跳十步。若业务只允许整数百分比，在 `apply` 中舍入后写回。
+## 排查值跳回
+将新值写进下一次 `view` 读取的字段。如果忘了写回，每次投影都会重新显示旧值。`on_change` 是自定义宿主的静态绑定，`SingleWindow` 接收连续数值用 `on_value_change`。
+@quiz 如果应用拒绝某个数值，下一次投影该传什么？|滑杆刚提出的数值|*应用最后接受的数值|由应用决定合法值，控件负责输入换算。
+@api widgets-Slider widgets-WidgetExt
+
+# menus 菜单、选择器与对话框
+让浮层贴着触发控件出现，限制交互范围，关闭后把焦点交还给用户。
+## 打开与定位
+在状态里记录当前打开的菜单。将浮层追加到根容器末尾，使它覆盖原内容。`PopupAnchor::Opener` 跟随触发控件，`Context` 可以使用右键位置。
+@slice gallery 303 315
+@image menus Gallery · Actions
+## 移动焦点与提交
+`select` 搭配 `list_box` 和 `option`。上下键移动焦点，Enter 或空格提交选择。Esc 或外部点击关闭浮层。处理选项动作时同时修改值和打开状态。
+@slice gallery 273 281
+## 确认破坏性操作
+对话框通过 `backdrop` 居中。把取消操作放在首位，并让 `on_dismiss` 与取消按钮使用同一个动作。存在输入法组合时，先取消预编辑，再关闭对话框。
+@slice gallery 318 336
+@api widgets-PopupAnchor widgets-Stack kernel-Kernel
+
+# keyboard 键盘与无障碍
+用键盘完成一遍整个流程，然后验证辅助技术看到的名称、角色、值和可执行动作。
+## 用一个 Tab 停靠点表示一组动作
+用 `toolbar` 包裹直接子按钮。Tab 进入后使用方向键、Home 或 End。离开再返回时恢复上一个可用按钮。混合工具栏里的输入框和滑杆需要独立的 Tab 停靠点。
+@slice controls 55 67
+## 设计可朗读的名称
+`icon_button(Icon::Minus, "Slower")` 说明动作含义。`name` 可以覆盖可见文字的朗读名称。把重复图形标为 `decorative`，避免隐藏整个可交互子树。`toast` 使用礼貌级别的状态通知。
+## 做一次键盘审查
+打开 Gallery，按 Tab 找到密度选择器，向下打开并选择，Esc 取消。再打开 Reset settings，反复按 Tab，确认焦点留在对话框。关闭对话框后检查焦点是否返回。
+```shell
+cargo test --locked -p meneau --all-features --test route_e widget_contracts
+```
+无头测试可以断言角色、命名、值、焦点和动作。真实读屏器的朗读顺序以及系统 IME 候选窗需要[独立实机验证](status)。
+@api kernel-Kernel kernel-Props test-Session
+
+
+# state 应用状态与派生值
+决定哪些值需要长期保存，哪些值在投影时计算，以及什么时候应该抽出一个独立的区域。
+## 用数据描述界面
+计时器只有运行状态、计数和速度三个字段。按钮文字取决于运行状态，计时间隔取决于速度。若额外存一份按钮标题，在暂停和重置时都要保持它同步。
+@slice controls 24 31
+## 在一个地方处理写入
+把重置、时间到达与速度变更放进同一个动作枚举。在更新函数里限制数值范围，在纯函数里计算时间间隔。这样即使将来从配置文件导入速度，也能复用同一条规则。
+@slice controls 97 104
+@slice controls 106 108
+## 大数据和短期状态
+大文档或图片可以由应用共享。每个视图各自保存滚动锚点。焦点、悬停和捕获随挂载生命周期变化，持久化配置时不要序列化这些身份。
+当后台任务完成后，先核对文档版本再写入。若一个标签更新频繁且拖慢其他区域，查看[区域版本](regions)。
+@quiz 该把“已完成任务数”保存在何处？|每行各存一份|*从任务集合计算|交给按钮保存|它能由任务列表得到，大规模数据可按版本缓存计算结果。
+@api view-AppProjection view-Region kernel-DataVersion
+
+# effects 订阅、异步任务与副作用
+让宿主管理唤醒与结果递交。先实现一个可以随时暂停的定时器，再处理一次性命令和后台任务。
+## 声明定时器
+运行 `cargo run --locked -p meneau --example controls`。先暂停，再快速切换速度。暂停时计数保持不变，再次启动后按新间隔计数。
+@slice controls 135 138
+同一挂载内的订阅键必须稳定且唯一。键与周期不变时保留原截止时间。`when(false)` 或省略声明会取消，重新启用后从新周期开始。迟到的定时器只递交一次。
+## 把系统操作变成可测试的命令
+`apply` 向 `CommandQueue` 追加命令。测试可以直接读取队列。以下测试不会修改系统剪贴板。
+`q.copy_text(value)` 负责复制文字，`q.after(mount, delay, action)` 安排单次定时，`q.spawn(mount, future)` 让后台任务返回动作，`q.request_focus(window)` 请求窗口焦点。通过 `prelude` 导入这些方法。
+原生对话框使用 `q.dialog(window, mount, id, request, reply)`，最后一个参数把对话框结果转换成动作。
+@slice settings 59 66
+## 后台任务返回时
+自定义 `DesktopProgram` 可以在 `effects` 里调用 `Effects::spawn`，传入存活的 `MountId`、拥有输入数据的工作函数和结果处理函数。只在有新请求时提交，先取走待办项，避免每帧重复启动。
+卸载后结果会被丢弃，已经开始的工作可能仍在运行。取消昂贵任务时，在工作函数内检查应用的取消标记。同一挂载内还需要请求序号，防止旧搜索结果覆盖新搜索。
+| 返回值 | 使用时机 |
+| --- | --- |
+| `Idle` | 结果已过期，不改变界面 |
+| `Paint` | 已通过内核更新固定几何的绘制属性 |
+| `Project` | 当前窗口的应用输入改变 |
+| `Windows` | 重新核对窗口集合和共享状态 |
+
+@api view-Subscription view-Command desktop-Effects desktop-Refresh
+
+# lists 百万行虚拟列表
+只为当前可见的数据创建节点。用一个分页文件列表，观察总行数、显示范围和稳定身份之间的关系。
+## 提供只读数据源
+入门工程的 `rows` 程序按需生成文件名，因此不需要先分配一百万个字符串。例子中的记录顺序不变，编号就能充当 ID。有排序的真实文件列表请读取记录自带的 ID。
+@slice rows 16 34
+## 指定挂载范围
+`ui.virtual_list(files, first, PAGE, 0)` 创建当前页。最后一个参数是前后预取行数。每页六行时，预取两行会让页中间的位置最多挂载十行。控件不会主动下载下一页。
+@slice rows 39 58
+## 使用可变行高
+聊天消息长度不同，可用 `RowHeights::sync` 建立累计高度，再用 `visible(y, height)` 二分查找视口范围。只追加消息时沿用布局版本，修改早期消息时调用 `invalidate_from`，窗口宽度或字体改变时更新版本。
+> 键冲突会中止当前投影。先打印发生冲突的同级记录 ID。用随机数当键会让每次刷新都重新挂载。
+@api widgets-VirtualListSource widgets-RowHeights widgets-project_rows
+
+# tables 树、表格与排序
+做一个项目浏览器。左侧树选择目录，右侧表格按列排序，翻页之后仍能定位选中的记录。
+## 展平树的可见部分
+应用根据展开状态计算行顺序。`tree_item` 的深度从零开始。叶子用 `None`，可展开分支用 `Some(open)`。向右展开分支或进入子级，向左收起或回到父级。
+@slice gallery 142 152
+@image collections Gallery · Collections
+## 让表格读取排序结果
+`page(first, size)` 使用行偏移，第一行从零开始。键回调和单元格回调都接收绝对行索引。两者必须查同一个排列数组，否则选中项会与画面错位。
+@slice gallery 159 175
+## 应用请求的排序
+点击表头会发送 `GridAction::Sort`。应用重建排序索引并回到第一页。若使用服务端分页，在响应到达后检查排序字段和请求序号，再替换当前页数据。
+@slice gallery 357 370
+@api widgets-DataGrid widgets-GridAction widgets-GridSort
+
+# editing 文本输入与代码编辑
+先验证预编辑和撤销，再把缓冲区接到文本框或代码视图。应用保存文字，视图负责测量和命中。
+## 理解预编辑
+在入门工程里运行 `cargo run --bin edit`。第一次断言检查多行注释后是否保留 CRLF。第二次在选区上显示“中文”，提交前读取原文依然得到旧值。
+@program edit
+## 接入桌面输入
+普通字段通过 `TextInput::single_line` 或 `multi_line` 处理获得焦点后的原生事件。使用 `TextArea::layout` 测量，与绘制共享字体和缩放。将字段内光标矩形交给 `Kernel::set_caret`。输入法组合期间不要把临时文字的位置写回原文。
+编辑器示例把文本运行片段的选区和光标几何同步到内核。AccessKit 位置使用片段内的字符序号。源文档使用原始 UTF-8 字节偏移。遇到 CRLF、表情或组合字符时先通过坐标映射转换。
+@slice editor 369 377
+## 处理长行和语法高亮
+每个视图保留独立的 `CodeViewport` 或 `WrappedViewport`。换行只改变视觉行。`CodeLayout::colorize` 将可见窗口交给简单词法函数。默认检查点间隔 4096 字节，跨块语法需要维护解析状态。
+保存成功后再调用 `mark_saved`。`is_modified` 检查是否离开保存点。缓冲区的行索引分块，正文仍使用连续内存。超大文件可通过 `DocumentSnapshot` 提供有界读取。
+## 让应用确认每次编辑
+运行 `cargo run --locked -p meneau --example guarded_editor`。按窗口挂载身份创建 `ControlledEditor`。通过 `TextInput::route_controlled` 向焦点视图发送键盘、输入法和失焦事件。预编辑只更新显示。收到 `EditorResponse::Edit` 后，由应用调用 `TextBuffer::apply_pending`，再向同文档的每个视图发送 `observe`。返回 true 时用 `Kernel::cancel_ime` 重置平台输入法。
+自有 Rope 存储可在写入前用 `PendingEdit::resolve` 校验请求，再由文档服务提交。用 `ControlledTextArea::lines` 限制可见行和总字节数。遇到超长行时用 `new` 传入两个合法字形簇边界之间的字节范围。命中位置通过 `absolute` 转回原文偏移。
+@api editor-ControlledEditor editor-PendingEdit widgets-ControlledTextArea desktop-EditorResponse
+@api desktop-TextInput editor-TextBuffer widgets-TextArea widgets-WrappedViewport widgets-Highlights editor-DocumentSnapshot
+
+# regions 区域与增量更新
+通过一个无窗口实验，区分执行投影、协调节点、计算布局和生成像素的成本。
+## 在相同版本上跳过投影
+在入门工程执行 `cargo run --bin regions`。三次请求的版本分别是 1、1、2。第二次不进入闭包。试着把最后的 2 改成 1，预测断言会怎样。
+@program regions
+## 划分更新边界
+先把稳定工具栏、编辑区、状态栏分别视为候选区域。检查器里观察一次输入导致的 `regions_reprojected`。只有当区域输入可以独立追踪时，才把它拆出。
+版本要覆盖数据、选择、筛选、语言等所有可见输入。若回调捕获的业务身份改变，也要让绑定重新生成。`invalidate` 可以显式要求重建。
+## 更新固定几何
+倒计时文字使用固定尺寸和绝对位置时，`set_fixed_text` 可只更新局部。若它返回 false，重新投影，让内核重新测量。只有实际呈现成功时才确认帧，失败时调用 `retry_frame`。使用默认桌面宿主时由宿主处理回执。
+@quiz 筛选条件变化但数据版本未变，怎样防止显示旧结果？|等待下一帧|*版本纳入筛选条件或主动失效|只更新滚动位置|区域的版本契约由应用负责。
+## 管理多个面板
+用 `Store::new(workspace)` 保留普通 Rust 数据。一次 `store.update([Scope::Code, Scope::Status], |s| s.save())` 给两个范围分配同一版本。`store.project` 接收面板依赖的固定范围。切换文档时同时更新拓扑范围，或调用 `region.invalidate()`。空范围数组表示全部。
+异步任务启动前保存 `store.ticket(Scope::Code)`。返回后调用 `store.complete(ticket, [Scope::Status], |s| s.apply(result))`。关闭文档时更新对应范围，之后旧任务会得到 None。
+@api view-Store view-StateTicket
+@api view-Region kernel-Kernel kernel-KernelDiagnostics
+
+# workspace 工作区与停靠
+把窗口中的面板关系作为可验证的数据保存。拖动时预览，松手时提交一次操作。
+## 先操作数据
+`PaneGraph` 用稳定 ID 记录分组和分割比例。`apply` 验证操作后修改图，返回修改前的快照。下面的程序先做一次水平拆分，再模拟目标面板已经关闭。
+@program panes
+## 在 Workbench 中验证
+```shell
+cargo run --locked -p meneau --example workbench
+```
+拖动分隔条后按 Escape 取消。把标签移动到相邻面板，或在标签获得焦点时按 Ctrl+Shift+PageDown。图结构未继续变化且没有待确认窗口时，Ctrl+Z 可撤销最近一次移动。
+@image dock Workbench
+## 持久化与恢复
+只序列化应用的图和文档身份。读取保存文件后先调用 `validate`，检查无效引用、环和重复身份。验证失败时回退到一个单面板工作区。跨窗口拖出还需要等窗口创建结果。
+@api view-PaneGraph view-DockOp widgets-DockDrag widgets-DockResize
+
+# windows 多窗口与宿主
+把预览从主工作台分离，再把它移回来。先确定文档、视图与原生窗口各自的生命周期。
+## 从单窗开始
+普通表单或工具可以一直用 `SingleWindow`。当两个窗口共享文档、需要独立刷新或处理自定义托盘菜单时，改用 `DesktopProgram`。在应用中保存文档和标签顺序，按 `WindowKey` 保存每个窗口的布局、缩放和焦点。
+```shell
+cargo run --locked -p meneau --example workbench
+```
+按 F4 打开预览。移动窗口，关闭它，再次按 F4。检查内容是否仍属于同一份文档。若有两台不同缩放的显示器，跨屏移动并观察拖动目标的位置。
+## 请求与回执
+创建和聚焦是发给宿主的命令。等创建事件确认窗口存在，再提交停靠变更。窗口销毁时释放对应视图。示例用 `mem::take` 一次取走所有待处理命令。
+@slice workbench 465 493
+## 关闭最后一个窗口
+如果允许托盘驻留，明确提供退出操作，并测试无窗口时的再次唤醒。在支持托盘的平台上用 `--tray-smoke` 走一遍这个流程。其他平台保留关闭最后一窗后退出的路径。
+@example workbench
+## 关闭确认与托盘
+单窗用 `SingleWindow::on_close`，多窗实现 `DesktopProgram::close_requested`。有未保存内容时返回 `CloseDecision::confirm("关闭", "放弃未保存的改动？")`，只有肯定答复才放行。需要先保存时持有请求并返回 `Defer`，核对保存结果和文档版本后调用 `request.resolve(allow)`。确认期间保持窗口在期望集合中。
+Windows 上通过 `with_tray` 或 `DesktopProgram::tray` 注册 `TrayOptions`。仅在 `request.can_hide()` 为真时返回 `HideToTray`。图标失效会恢复隐藏窗口。其他平台使用普通关闭路径。
+@api desktop-CloseRequest desktop-CloseDecision desktop-TrayOptions
+@api desktop-DesktopProgram desktop-Effects desktop-Refresh
+
+# graphics 嵌入 GPU 视口
+在普通控件中显示实时绘图。让布局提供绘制边界，把图形资源交给视口管理。
+## 运行双窗示例
+```shell
+cargo run --locked -p meneau --example gpu_studio -- --smoke
+```
+需要图形会话和可用的 GPU 适配器。去掉 `--smoke` 可以持续运行。分别拖动两个窗口中的模型，调整一个窗口的尺寸，检查另一个窗口的内容是否保持独立。
+## 从布局拿到绘制边界
+每次合成从当前内核读取已挂载节点的边界。将边界、缩放和设备代数一起传给 `draw_viewport`。绘制完网格，再叠加标记。动画只改变视口时，无须每帧重建整棵控件树。
+@slice gpu_studio 374 393
+## 从设备丢失中恢复
+先通知所有网格丢弃旧资源，递增代数，然后用新设备恢复每个网格并让相关区域失效。让应用状态保留模型和相机参数，避免把 GPU 缓冲区作为唯一数据源。
+@slice gpu_studio 245 265
+@example mesh
+@api desktop-Graphics render-GpuViewport render-GpuRenderer render-DeviceGeneration
+
+# performance 测量与优化
+先区分视图重建、绘制成本和呈现间隔，再选择优化点。
+## 建立可复现的样本
+```shell
+cargo run --release --locked -p meneau --example gpu_studio -- --measure
+```
+记录提交、后端、显示器刷新率和每个窗口的位置。先让两个窗口位于同一屏，再跨屏测量。保持窗口可见，关闭分析器。每窗预热 30 帧，等两窗各自至少采集 240 个间隔后输出微秒值。
+@slice gpu_studio 418 445
+## 读懂 P99
+将微秒除以 1000 得到毫秒。120 Hz 的一帧约为 8.33 ms。若按 60 Hz 垂直同步，刷新周期已约为 16.67 ms，错过一次刷新就可能接近 33 ms。单看间隔无法判断 GPU 花了多久。
+指定的 Windows DX12 基准机使用 RTX 5080、200 Hz 主屏和 144 Hz 副屏。下表是一次回归记录，测量宿主呈现回调之间的时间。实际显示延迟需另行测量。
+
+| 窗口位置 | 窗口一 P99 | 窗口二 P99 |
+| --- | --- | --- |
+| 主屏 | 4.352 ms | 4.192 ms |
+| 跨屏 | 4.457 ms | 3.940 ms |
+| 副屏 | 5.503 ms | 6.226 ms |
+
+## 从哪个指标开始
+静止界面仍有视图调用，先看[区域版本](regions)和[定时订阅](effects)。视图调用已经为零，检查资源是否重复准备。只有跨屏变慢时，分开记录刷新率和呈现模式，再用[诊断工具](inspector)分析异常帧。
+@quiz 副屏上的一个间隔达到 9.696 ms，P99 为 5.503 ms。是否满足 8.33 ms 的 P99 预算？|*满足|不满足|P99 衡量分布的百分位。最大值需要单独跟踪。
+@api kernel-KernelDiagnostics
+
+# testing 无头测试与快照
+不打开原生窗口，用一次键盘操作同时验证业务动作、焦点语义和画面。
+## 复现用户操作
+在入门工程中运行 `cargo test --bin snapshot`。创建固定尺寸的会话，投影一个按钮。先拍一张快照，再按 Tab 和 Enter。按钮应返回动作 1，焦点环应当可见。
+@program snapshot
+## 选择断言
+先验证动作归属，再看语义中是否有焦点，最后比较像素。删除 Tab 再运行，测试应在找不到焦点时失败。恢复 Tab，然后将按钮设为禁用，改写测试以断言它不会触发。
+## 稳定回归
+跨机器比较图片时固定字体、语言、缩放和窗口尺寸。像素变化只说明画面有变化，无法证明所有控件的位置都正确。另用真实窗口测试输入法候选框、辅助技术和多屏缩放。
+@api test-Session view-Region
+
+# inspector 使用检查器
+在另一个终端观察运行中的应用。沿着窗口、节点和帧找到一次更新的来源。
+## 连接两个进程
+先在工作区根目录启动应用，保持窗口打开。`local` 是双方约定的会话名。
+```shell
+cargo run --locked -p meneau --features devtools --example workbench -- --inspect=local
+```
+在第二个终端中查看节点树。去掉 `--tree` 查看默认输出。
+```shell
+cargo run --locked -p meneau --features devtools --bin meneau-inspector -- local --tree
+```
+按 F4 打开预览，再次查看节点树。先按窗口区分内容，再找同一个控件的边界与状态。如果连接失败，核对会话名、编译功能和应用是否仍在运行。
+## 接入自己的宿主
+启用功能后还要让应用创建服务，并在 `inspect` 中提交观察结果。下面是 GPU 示例的回调。仅为本地调试启用观察，分享诊断记录前检查其中的应用信息。
+@slice gpu_studio 394 399
+## 分析 GPU
+```shell
+cargo run --locked -p meneau --example gpu_studio -- --profile --smoke
+```
+单独运行分析模式，检查当前适配器实际提供的计时。`--measure` 会关闭分析，便于用相同条件比较呈现间隔。
+@api devtools-Timeline desktop-ipc-Server
+
+# features 功能开关与依赖
+只启用程序需要的宿主和后端。通过独立应用检查最终解析的功能。
+## 选择功能
+默认启用 `window`、`render`、`software` 和 `theme-config`。下表针对门面 crate `meneau`。
+
+| 功能 | 用途 |
+| --- | --- |
+| `window` | 原生窗口与事件循环 |
+| `software` | CPU 绘制 |
+| `render` | wgpu 后端和自定义 GPU 视口 |
+| `theme-config` | 主题配置支持 |
+| `ui-testing` | 无头测试，同时启用软件渲染 |
+| `devtools` | 诊断与检查器连接 |
+| `asset-reload` | 为已启用的渲染或窗口依赖转发资源重载功能 |
+
+## 验证最小构建
+在工作区根目录分别检查纯门面和桌面组合。依赖 Cargo 的功能合并规则，同一次构建中其他包也可能打开功能。
+```shell
+cargo check --locked -p meneau --lib --no-default-features
+cargo check --locked -p meneau --lib --no-default-features --features window,software
+cargo tree --locked -p meneau --no-default-features --features window,software -e features
+```
+## 读 API 参考
+本站的 [API](api) 基于全部功能构建。如果找不到某项，先查它的模块和功能开关，再用应用自己的 `Cargo.toml` 运行 `cargo tree -e features`。
+@manifest
+
+# stability API 稳定性与升级
+选择接口时，先看参考页上的稳定等级。这里说明 0.4 系列的源码兼容约定、适用范围和升级方法。
+## 看懂三个等级
+| 等级 | 适用场景 | 升级约定 |
+| --- | --- | --- |
+| 稳定 Stable | 常规控件、应用投影、订阅和单窗口入口 | 0.4.x 保留已有调用和约定行为。后续次版本优先新增入口，迁移前提供替代方案。 |
+| 高级 Advanced | 自定义宿主、底层节点、渲染和输入适配 | 0.4.x 也做兼容检查。跨次版本升级时检查迁移说明和平台差异。 |
+| 实验 Experimental | 运行时着色器重载、Inspector 的 IPC 客户端与服务端 | 接口可能演进。集中封装，固定经验证的版本并检查变更记录。 |
+
+等级对应具体声明。方法沿用所属类型或 trait 的等级。`prelude` 只提供导入便利，例如 `Kernel` 属于高级接口。公开的 `meneau-devtools/v1` 协议标识与连接工具分别管理。平台支持状态见[版本与平台](status)。
+@api desktop-SingleWindow view-AppProjection view-CommandQueueExt widgets-WidgetExt kernel-Kernel desktop-ipc-Client
+## 选择长期可维护的写法
+大多数窗口从 `SingleWindow` 和 `AppProjection` 开始。控件输入交给 `view`，业务更新放到 `apply`，副作用加入队列。
+@slice hello 14 29
+文字和按钮支持字符串、数字和富文本。对于 `String`，推荐 `ui.text(&title)` 或 `ui.text(title.as_str())`。已有 `&mut String` 还要继续使用时，传入 `title.as_str()` 重新借用。
+早期开发版的 `ui.text(title.as_ref())` 依赖参数固定为 `&str`。支持富文本后，Rust 可能报告 E0283。改用 `title.as_str()`，或先写 `let label: &str = title.as_ref();`。同一规则适用于按钮等标签。三参数按钮见[迁移清单](migration)。
+## 发现废弃提示后
+先看提示中的起始版本和迁移说明，采用替代入口，再运行应用自己的测试。0.4.x 保留已废弃的稳定接口。计划移除时应提前至少一个次版本公告，提供中英文迁移示例。
+按钮和容器都能用 `background` 设置背景。按钮保留等价的 `fill`，最后一次设置生效。
+`center()` 沿交叉轴居中，与 `align_center()` 相同。`centered()` 同时居中两个轴。滑杆的 `on_value_change` 传出新值，`on_change` 绑定固定动作，供自行读取拖动位置的宿主使用。两组接口都保留。
+## 升级前怎样验证
+在相同的功能开关和目标平台下编译应用，检查键盘操作、焦点和明暗主题。仓库内的 `python scripts/api_compat.py consumers` 会运行历史示例和独立调用方。完整步骤见源码目录 `docs/api/0.4/README.md`。
+这份约定从 0.4 开发基线开始，适用于 Rust 源码。二进制 ABI、第三方类型的独立版本、平台驱动行为和所有设备的逐像素输出不在保证范围内。0.3.1 使用者请先阅读[迁移指南](migration)。
+
+# migration 从 0.3.1 迁移
+在独立分支试迁移一个窗口。先记录旧版首帧和交互结果，保留可运行的旧版。
+## 先让一个窗口工作
+按[安装说明](install)设置本地路径依赖。把原窗口拆成初始状态、`view` 和 `apply`，用 `SingleWindow::new` 启动。先用软件渲染显示标题和一个按钮。
+@example hello
+## 按职责逐项替换
+
+| 迁移对象 | 0.4 写法 | 回归操作 |
+| --- | --- | --- |
+| 手工节点与回调 | `ui.button(...).on_click(...)` | Tab 后按 Enter |
+| 列表索引 | 稳定业务键 | 按下后排序再松开 |
+| 输入框内容 | `TextBuffer` 或 `DocumentSnapshot` | 中文组合、撤销和换行 |
+| 刷新线程 | `Subscription::every` 和 `when` | 暂停后检查唤醒 |
+| 整窗重建 | 带数据版本的 `Region` | 静置后看调用计数 |
+
+若在早期开发分支用过三参数按钮，改用 `keyed_button`。跨投影保存业务 ID。不要缓存 `Node` 或动作表下标。保留原始 UTF-8 字节偏移，和平台交换位置时再转换。
+## 切换前检查
+对照旧版在相同尺寸下的快照。复测弹窗关闭后的焦点、多屏缩放、迟到的异步结果和窗口重开。检查[平台状态](status)后再决定部署时间。
+@api widgets-WidgetExt desktop-SingleWindow editor-TextBuffer
+
+# troubleshooting 常见问题与排查
+从症状出发，每次只改变一个条件。先用最小程序复现，再回到应用。
+## 找不到依赖或模块
+`failed to load source for dependency` 时，从入门工程的 `Cargo.toml` 所在目录解析相对路径。确认目标文件为 `Meneau/crates/meneau/Cargo.toml`。如果找不到 `meneau::test`，启用 `ui-testing`。找不到 `ui.button` 时检查是否导入 `meneau::prelude::*`。
+## 点击后画面没变
+在 `apply` 记录收到的动作。没有动作时检查禁用状态、覆盖层和挂载身份。收到动作时检查状态是否更新、刷新范围是否包含目标、区域版本是否变化。用[区域示例](example-regions)观察被跳过的闭包。
+## 文字截断或光标错位
+检查父容器宽度和行高，再用含表情、组合字符和 CRLF 的文本复现。选区需要对应原文的有效字节边界。用[编辑示例](example-edit)区分预编辑和最终提交。
+## 空白窗口或帧间隔过长
+先运行[无头测试](testing)，然后用软件后端运行 `controls`。只有 GPU 示例失败时，记录适配器、后端和设备恢复日志。若只在跨屏时变慢，按[性能指南](performance)分窗测量。
+## 提供最小复现
+记录 `rustc -Vv`、提交号、操作系统、功能组合、复现命令、预期与实际结果。附上去除私人数据的最小源码和截图。
+
+# status 版本与平台状态
+本手册描述 0.4.0 开发版本。公开稳定版为 0.3.1。
+## 选择版本
+使用已发布依赖的项目请查阅[稳定版文档](stable)。体验新接口时使用同一检出的源码、示例和本地生成的参考。入门工程的路径依赖指向本地工作区。
+## 验证范围
+开发基准已覆盖指定 Windows 机器上的双窗呈现。其他设备、操作系统和原生辅助技术需要各自验证。平台矩阵和发布签核仍在进行，当前发布状态为 `NO-GO`。
+在仓库中查阅 `docs/verification/0.4.0-matrix.md` 和 `docs/verification/0.4.0-gate-signoff.md`。规划升级时从[迁移清单](migration)开始。

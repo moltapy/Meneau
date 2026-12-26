@@ -152,6 +152,7 @@ impl GpuRenderer {
             format: self.image_format(),
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let premultiplied = premultiply_image_rgba8(data.pixels(), self.linear_colors);
         let upload_pixels = premultiplied.as_deref().unwrap_or(data.pixels());
@@ -256,8 +257,8 @@ impl GpuRenderer {
             self.image_index.remove(moved_fingerprint, last as u32);
             self.image_index.insert(moved_fingerprint, slot as u32);
             for entry in &mut self.image_slots {
-                if *entry == last as u32 {
-                    *entry = slot as u32;
+                if *entry == super::TextureSlot::Image(last as u32) {
+                    *entry = super::TextureSlot::Image(slot as u32);
                 }
             }
         }

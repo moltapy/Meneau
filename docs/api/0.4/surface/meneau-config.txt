@@ -1,0 +1,106 @@
+#[non_exhaustive] pub enum meneau_config::ConfigError
+#[non_exhaustive] pub enum meneau_config::FontFamily
+#[non_exhaustive] pub enum meneau_config::prelude::ConfigError
+#[non_exhaustive] pub enum meneau_config::prelude::FontFamily
+#[non_exhaustive] pub struct meneau_config::TextConfig
+#[non_exhaustive] pub struct meneau_config::prelude::TextConfig
+impl core::clone::Clone for meneau_config::ConfigError
+impl core::clone::Clone for meneau_config::FontFamily
+impl core::clone::Clone for meneau_config::TextConfig
+impl core::cmp::Eq for meneau_config::ConfigError
+impl core::cmp::Eq for meneau_config::FontFamily
+impl core::cmp::PartialEq for meneau_config::ConfigError
+impl core::cmp::PartialEq for meneau_config::FontFamily
+impl core::cmp::PartialEq for meneau_config::TextConfig
+impl core::default::Default for meneau_config::TextConfig
+impl core::error::Error for meneau_config::ConfigError
+impl core::fmt::Debug for meneau_config::ConfigError
+impl core::fmt::Debug for meneau_config::FontFamily
+impl core::fmt::Debug for meneau_config::TextConfig
+impl core::fmt::Display for meneau_config::ConfigError
+impl core::marker::Copy for meneau_config::ConfigError
+impl core::marker::StructuralPartialEq for meneau_config::ConfigError
+impl core::marker::StructuralPartialEq for meneau_config::FontFamily
+impl core::marker::StructuralPartialEq for meneau_config::TextConfig
+impl meneau_config::FontFamily
+impl meneau_config::TextConfig
+pub const meneau_config::DEFAULT_CODE_FONT_SIZE: f32
+pub const meneau_config::DEFAULT_CODE_LINE_HEIGHT: f32
+pub const meneau_config::DEFAULT_FONT_SIZE: f32
+pub const meneau_config::DEFAULT_LINE_HEIGHT: f32
+pub const meneau_config::DEFAULT_TAB_WIDTH: u16
+pub const meneau_config::MAX_TEXT_SIZE: f32
+pub const meneau_config::prelude::DEFAULT_CODE_FONT_SIZE: f32
+pub const meneau_config::prelude::DEFAULT_CODE_LINE_HEIGHT: f32
+pub const meneau_config::prelude::DEFAULT_FONT_SIZE: f32
+pub const meneau_config::prelude::DEFAULT_LINE_HEIGHT: f32
+pub const meneau_config::prelude::DEFAULT_TAB_WIDTH: u16
+pub const meneau_config::prelude::MAX_TEXT_SIZE: f32
+pub fn meneau_config::ConfigError::clone(&self) -> Self
+pub fn meneau_config::ConfigError::eq(&self, &Self) -> bool
+pub fn meneau_config::ConfigError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_config::FontFamily::clone(&self) -> Self
+pub fn meneau_config::FontFamily::eq(&self, &Self) -> bool
+pub fn meneau_config::FontFamily::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_config::FontFamily::from_name(&str) -> Self
+pub fn meneau_config::FontFamily::name(&self) -> &str
+pub fn meneau_config::TextConfig::clone(&self) -> Self
+pub fn meneau_config::TextConfig::code() -> Self
+pub fn meneau_config::TextConfig::default() -> Self
+pub fn meneau_config::TextConfig::eq(&self, &Self) -> bool
+pub fn meneau_config::TextConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_config::TextConfig::from_toml_table(&toml::table::Table) -> core::result::Result<Self, meneau_config::ConfigError>
+pub fn meneau_config::TextConfig::to_toml_table(&self) -> toml::table::Table
+pub fn meneau_config::TextConfig::ui() -> Self
+pub fn meneau_config::TextConfig::validate(&self) -> core::result::Result<(), meneau_config::ConfigError>
+pub fn meneau_config::TextConfig::with_family(self, meneau_config::FontFamily) -> Self
+pub fn meneau_config::TextConfig::with_font_size(self, f32) -> Self
+pub fn meneau_config::TextConfig::with_letter_spacing(self, f32) -> Self
+pub fn meneau_config::TextConfig::with_line_height(self, f32) -> Self
+pub fn meneau_config::TextConfig::with_tab_width(self, u16) -> Self
+pub fn meneau_config::app_data_dir(&str) -> std::path::PathBuf
+pub fn meneau_config::app_logs_dir(&str) -> std::path::PathBuf
+pub fn meneau_config::prelude::app_data_dir(&str) -> std::path::PathBuf
+pub fn meneau_config::prelude::app_logs_dir(&str) -> std::path::PathBuf
+pub meneau_config::ConfigError::EmptyFamily
+pub meneau_config::ConfigError::InvalidField
+pub meneau_config::ConfigError::InvalidField::field: &'static str
+pub meneau_config::ConfigError::InvalidField::reason: &'static str
+pub meneau_config::ConfigError::NonFinite(&'static str)
+pub meneau_config::ConfigError::NonPositive(&'static str)
+pub meneau_config::ConfigError::TooLarge
+pub meneau_config::ConfigError::TooLarge::field: &'static str
+pub meneau_config::ConfigError::TooLarge::max: u16
+pub meneau_config::FontFamily::Cursive
+pub meneau_config::FontFamily::Fantasy
+pub meneau_config::FontFamily::Monospace
+pub meneau_config::FontFamily::Named(alloc::string::String)
+pub meneau_config::FontFamily::SansSerif
+pub meneau_config::FontFamily::Serif
+pub meneau_config::TextConfig::family: meneau_config::FontFamily
+pub meneau_config::TextConfig::font_size: f32
+pub meneau_config::TextConfig::letter_spacing: f32
+pub meneau_config::TextConfig::line_height: f32
+pub meneau_config::TextConfig::tab_width: u16
+pub meneau_config::prelude::ConfigError::EmptyFamily
+pub meneau_config::prelude::ConfigError::InvalidField
+pub meneau_config::prelude::ConfigError::InvalidField::field: &'static str
+pub meneau_config::prelude::ConfigError::InvalidField::reason: &'static str
+pub meneau_config::prelude::ConfigError::NonFinite(&'static str)
+pub meneau_config::prelude::ConfigError::NonPositive(&'static str)
+pub meneau_config::prelude::ConfigError::TooLarge
+pub meneau_config::prelude::ConfigError::TooLarge::field: &'static str
+pub meneau_config::prelude::ConfigError::TooLarge::max: u16
+pub meneau_config::prelude::FontFamily::Cursive
+pub meneau_config::prelude::FontFamily::Fantasy
+pub meneau_config::prelude::FontFamily::Monospace
+pub meneau_config::prelude::FontFamily::Named(alloc::string::String)
+pub meneau_config::prelude::FontFamily::SansSerif
+pub meneau_config::prelude::FontFamily::Serif
+pub meneau_config::prelude::TextConfig::family: meneau_config::FontFamily
+pub meneau_config::prelude::TextConfig::font_size: f32
+pub meneau_config::prelude::TextConfig::letter_spacing: f32
+pub meneau_config::prelude::TextConfig::line_height: f32
+pub meneau_config::prelude::TextConfig::tab_width: u16
+pub mod meneau_config
+pub mod meneau_config::prelude

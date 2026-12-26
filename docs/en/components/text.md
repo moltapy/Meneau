@@ -30,7 +30,7 @@ fn main() {
 }
 ```
 
-Source · [element.rs](../../../crates/meneau-ui/src/runtime/element.rs)
+Source · [element.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element.rs)
 
 <!-- anchor: rich-text -->
 ## rich_text · RichText · RichSpan
@@ -52,7 +52,7 @@ fn main() {
 }
 ```
 
-Source · [rich_text.rs](../../../crates/meneau-ui/src/runtime/widgets/rich_text.rs)
+Source · [rich_text.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/rich_text.rs)
 
 <!-- anchor: markdown -->
 ## markdown · Markdown
@@ -76,7 +76,7 @@ fn main() {
 }
 ```
 
-Source · [markdown.rs](../../../crates/meneau-ui/src/runtime/widgets/markdown.rs)
+Source · [markdown.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/markdown.rs)
 
 <!-- anchor: text-field -->
 ## text_field · TextFieldModel
@@ -103,7 +103,7 @@ fn main() {
 
 During IME composition let the field handle input. Replacing the buffer on every key press interferes with composition and resets horizontal scroll.
 
-Source · [text_field.rs](../../../crates/meneau-ui/src/runtime/widgets/text_field.rs)
+Source · [text_field.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_field.rs)
 
 <!-- anchor: text-area -->
 ## text_area · TextAreaModel
@@ -130,7 +130,7 @@ fn main() {
 
 Calling `set_text` resets scroll and cancels preedit. Reserve it for intentional replacement such as opening a new file.
 
-Source · [text_area.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area.rs)
+Source · [text_area.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area.rs)
 
 <!-- anchor: controlled-text-area -->
 ## ControlledTextArea
@@ -170,4 +170,4 @@ fn main() {
 
 This mounts the initial projection only. Before accepting input, handle `EditRequested` in the document owner and resolve each ticket. Follow the [controlled document protocol](../advanced/controlled-document.md) for conflicts and updates across views.
 
-Source · [projection.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) · [controlled.rs](../../../crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs)
+Source · [projection.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs) · [controlled.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs)

@@ -126,6 +126,8 @@ mod golden_tests;
 mod clip;
 mod text_layout;
 mod types;
+#[cfg(any(feature = "gpu", feature = "software"))]
+mod vector;
 
 #[cfg(feature = "gpu")]
 mod atlas;
@@ -149,6 +151,11 @@ pub(crate) use text_layout::{
 };
 
 #[cfg(feature = "gpu")]
-pub use gpu::{GpuRenderer, Renderer};
+pub use gpu::{GpuRenderer, Renderer, viewport::*};
 #[cfg(all(feature = "gpu", feature = "asset-reload"))]
 pub(crate) use gpu::{TARGET_FORMAT, create_target, read_back};
+
+#[cfg(feature = "software")]
+mod reference;
+#[cfg(feature = "software")]
+pub use reference::{ReferenceError, reference_image, retained_image};

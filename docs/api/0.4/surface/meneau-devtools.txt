@@ -1,0 +1,107 @@
+impl core::clone::Clone for meneau_devtools::Detail
+impl core::clone::Clone for meneau_devtools::NodeBox
+impl core::clone::Clone for meneau_devtools::Sample
+impl core::clone::Clone for meneau_devtools::TreeRow
+impl core::clone::Clone for meneau_devtools::TreeSnapshot
+impl core::fmt::Debug for meneau_devtools::Detail
+impl core::fmt::Debug for meneau_devtools::NodeBox
+impl core::fmt::Debug for meneau_devtools::Sample
+impl core::fmt::Debug for meneau_devtools::TreeRow
+impl core::fmt::Debug for meneau_devtools::TreeSnapshot
+impl meneau_devtools::Detail
+impl meneau_devtools::Timeline
+impl meneau_devtools::TreeRow
+impl meneau_devtools::TreeSnapshot
+impl serde_core::ser::Serialize for meneau_devtools::Detail
+impl serde_core::ser::Serialize for meneau_devtools::NodeBox
+impl serde_core::ser::Serialize for meneau_devtools::Sample
+impl serde_core::ser::Serialize for meneau_devtools::TreeRow
+impl serde_core::ser::Serialize for meneau_devtools::TreeSnapshot
+impl<'de> serde_core::de::Deserialize<'de> for meneau_devtools::Detail
+impl<'de> serde_core::de::Deserialize<'de> for meneau_devtools::NodeBox
+impl<'de> serde_core::de::Deserialize<'de> for meneau_devtools::Sample
+impl<'de> serde_core::de::Deserialize<'de> for meneau_devtools::TreeRow
+impl<'de> serde_core::de::Deserialize<'de> for meneau_devtools::TreeSnapshot
+pub const meneau_devtools::PAGE_LIMIT: usize
+pub const meneau_devtools::PROTOCOL: &str
+pub const meneau_devtools::TREE_LIMIT: usize
+pub fn meneau_devtools::Detail::capture(&meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord) -> core::option::Option<Self>
+pub fn meneau_devtools::Detail::clone(&self) -> Self
+pub fn meneau_devtools::Detail::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_devtools::Detail::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_devtools::Detail::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_devtools::NodeBox::clone(&self) -> Self
+pub fn meneau_devtools::NodeBox::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_devtools::NodeBox::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_devtools::NodeBox::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_devtools::Sample::clone(&self) -> Self
+pub fn meneau_devtools::Sample::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_devtools::Sample::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_devtools::Sample::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_devtools::Timeline::chrome_trace(&self) -> core::result::Result<alloc::string::String, serde_json::error::Error>
+pub fn meneau_devtools::Timeline::dropped(&self) -> u64
+pub fn meneau_devtools::Timeline::export(&self) -> core::result::Result<alloc::string::String, serde_json::error::Error>
+pub fn meneau_devtools::Timeline::new(usize) -> Self
+pub fn meneau_devtools::Timeline::observe(&mut self, &meneau_kernel::frame::FrameTraceRecord)
+pub fn meneau_devtools::Timeline::records(&self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = &meneau_kernel::frame::FrameTraceRecord>
+pub fn meneau_devtools::TreeRow::clone(&self) -> Self
+pub fn meneau_devtools::TreeRow::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_devtools::TreeRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_devtools::TreeRow::label(&self) -> &'static str
+pub fn meneau_devtools::TreeRow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn meneau_devtools::TreeSnapshot::capture(&meneau_kernel::tree::Kernel, &meneau_kernel::frame::FrameTraceRecord) -> core::option::Option<Self>
+pub fn meneau_devtools::TreeSnapshot::clone(&self) -> Self
+pub fn meneau_devtools::TreeSnapshot::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn meneau_devtools::TreeSnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_devtools::TreeSnapshot::pages(&self) -> impl core::iter::traits::iterator::Iterator<Item = Self> + '_
+pub fn meneau_devtools::TreeSnapshot::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub meneau_devtools::Detail::damage: u8
+pub meneau_devtools::Detail::nodes: alloc::vec::Vec<meneau_devtools::NodeBox>
+pub meneau_devtools::Detail::owners: [core::option::Option<u64>; 3]
+pub meneau_devtools::Detail::regions: alloc::vec::Vec<meneau_kernel::frame::RegionTrace>
+pub meneau_devtools::Detail::rejected: core::option::Option<u64>
+pub meneau_devtools::Detail::size: [u32; 2]
+pub meneau_devtools::Detail::total: usize
+pub meneau_devtools::NodeBox::id: u64
+pub meneau_devtools::NodeBox::layout: bool
+pub meneau_devtools::NodeBox::paint: bool
+pub meneau_devtools::NodeBox::parent: core::option::Option<u64>
+pub meneau_devtools::NodeBox::rect: [i32; 4]
+pub meneau_devtools::Sample::detail: core::option::Option<meneau_devtools::Detail>
+pub meneau_devtools::Sample::dropped: u64
+pub meneau_devtools::Sample::frame: u64
+pub meneau_devtools::Sample::layout: u32
+pub meneau_devtools::Sample::painted: u32
+pub meneau_devtools::Sample::projections: u32
+pub meneau_devtools::Sample::reconciled: u32
+pub meneau_devtools::Sample::rejected: usize
+pub meneau_devtools::Sample::timings: meneau_kernel::frame::FrameTimingsUs
+pub meneau_devtools::Sample::viewports: alloc::vec::Vec<meneau_core::frame_report::ViewportTiming>
+pub meneau_devtools::Sample::window: meneau_core::identity::WindowKey
+pub meneau_devtools::TreeRow::absolute: bool
+pub meneau_devtools::TreeRow::bounds: [i32; 4]
+pub meneau_devtools::TreeRow::children: usize
+pub meneau_devtools::TreeRow::constraints: [[meneau_kernel::constraints::LayoutConstraint; 2]; 3]
+pub meneau_devtools::TreeRow::depth: u16
+pub meneau_devtools::TreeRow::id: u64
+pub meneau_devtools::TreeRow::kind: u8
+pub meneau_devtools::TreeRow::mount: u64
+pub meneau_devtools::TreeRow::parent: core::option::Option<u64>
+pub meneau_devtools::TreeRow::visible: [i32; 4]
+pub meneau_devtools::TreeSnapshot::frame: u64
+pub meneau_devtools::TreeSnapshot::rows: alloc::vec::Vec<meneau_devtools::TreeRow>
+pub meneau_devtools::TreeSnapshot::size: [u32; 2]
+pub meneau_devtools::TreeSnapshot::start: usize
+pub meneau_devtools::TreeSnapshot::total: usize
+pub meneau_devtools::TreeSnapshot::window: meneau_core::identity::WindowKey
+pub mod meneau_devtools
+pub struct meneau_devtools::Detail
+pub struct meneau_devtools::NodeBox
+pub struct meneau_devtools::Sample
+pub struct meneau_devtools::Timeline
+pub struct meneau_devtools::TreeRow
+pub struct meneau_devtools::TreeSnapshot
+pub use meneau_devtools::Constraint
+pub use meneau_devtools::FrameTraceRecord
+pub use meneau_devtools::KernelDiagnostics
+pub use meneau_devtools::RegionTrace

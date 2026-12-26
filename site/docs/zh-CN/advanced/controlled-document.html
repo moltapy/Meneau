@@ -109,7 +109,7 @@ resync if revisions were coalesced</code></pre></figure>
 <li>输入法 preedit 只作临时显示。空 preedit 后可能紧跟最终 commit。底层修订变化时处理拒绝并刷新投影。最终文本只提交一次，走与键盘编辑相同的校验。</li>
 </ol>
 <h2 id="large-file">复现双视图场景<a class="permalink" href="#large-file" aria-label="链接 · 复现双视图场景">#</a></h2>
-<p>在工作区根目录执行下列命令。<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/controlled_document.rs">十万行示例</a>每次投影 256 行，用逆向补丁维护撤销和重做，分别进行确认与发布。重复或乱序回复的处理见<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/tests/controlled_document.rs">协议测试</a>。</p>
+<p>在工作区根目录执行下列命令。<a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/controlled_document.rs">十万行示例</a>每次投影 256 行，用逆向补丁维护撤销和重做，分别进行确认与发布。重复或乱序回复的处理见<a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/tests/controlled_document.rs">协议测试</a>。</p>
 <figure><figcaption>bash<button class="copy" aria-live="polite">复制</button></figcaption><pre tabindex="0"><code>cargo run --locked -p meneau --example controlled_document -- --verify-json</code></pre></figure>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/advanced/controlled-document.md">在 GitHub 查看 Markdown 源文 ↗</a>

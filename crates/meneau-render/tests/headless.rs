@@ -1,16 +1,14 @@
 use std::sync::{Arc, LazyLock};
 
 use meneau_core::{
-    BlendMode, BoxShadow, Color, ConicGradient, Corners, Damage, Edges, ImageData, ImageFit,
-    LinearGradient, Point, QuarterTurn, RadialGradient, Rect, Scene, SceneCommand, SceneTextRun,
-    Size, TextStyleSpan,
+    BlendMode, Color, ConicGradient, Corners, Damage, Edges, ImageData, ImageFit, LinearGradient,
+    Point, QuarterTurn, RadialGradient, Rect, Scene, SceneCommand, SceneTextRun, TextStyleSpan,
 };
 use meneau_render::{CpuRenderer, GpuRenderer, Image, RenderLayer, Renderer};
 use meneau_text::{
     CosmicTextEngine, FontWeight, GlyphContent, GlyphImage, GlyphRasterizer, LineLayout,
     ShapedGlyph, ShapedLine, TextEngine, TextError, TextStyle,
 };
-use meneau_ui::runtime::{IntoNode, div};
 use parking_lot::Mutex;
 
 fn push_shaped_line(
@@ -226,6 +224,7 @@ fn render_pixel(format: wgpu::TextureFormat, scene: &Scene, x: u32, y: u32) -> [
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let mut rasterizer = UnusedRasterizer;
@@ -290,24 +289,20 @@ fn render_pixel(format: wgpu::TextureFormat, scene: &Scene, x: u32, y: u32) -> [
     pixel
 }
 
-struct SceneView<F>(F);
-
-impl<F: Fn() -> meneau_ui::runtime::Node + 'static> meneau_ui::runtime::View for SceneView<F> {
-    fn view(&self, _: &meneau_ui::runtime::Ui<Self>) -> meneau_ui::runtime::Node {
-        (self.0)()
+fn fixture(commands: impl IntoIterator<Item = SceneCommand>) -> Scene {
+    let mut scene = Scene::new();
+    for command in commands {
+        scene.push(command);
     }
+    scene
 }
 
-fn paint_scene(
-    width: u32,
-    height: u32,
-    build: impl Fn() -> meneau_ui::runtime::Node + 'static,
-) -> Scene {
-    use meneau_ui::runtime::{AnyView, AppContext, MonospaceEstimateMeasurer, WindowContext};
-    let mut app = AppContext::new();
-    let root = AnyView::from_view(app.new_entity(|_| SceneView(build)));
-    let mut window = WindowContext::new(Size::new(width as f32, height as f32), 1.0);
-    window.render_root(&root, &mut app, &mut MonospaceEstimateMeasurer)
+fn solid(w: f32, h: f32, color: Color) -> SceneCommand {
+    SceneCommand::FillRect {
+        rect: Rect::new(0., 0., w, h),
+        color,
+        radius: [0.; 2],
+    }
 }
 
 fn assert_pixel(image: &Image, x: u32, y: u32, expected: [u8; 4]) {
@@ -337,14 +332,7 @@ fn assert_close(image: &Image, x: u32, y: u32, expected: [u8; 4]) {
 fn paints_rectangles_in_scene_order() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(64, 64);
-    let scene = paint_scene(64, 64, || {
-        div()
-            .w(64.0)
-            .h(64.0)
-            .bg(WHITE)
-            .child(div().w(16.0).h(16.0).bg(RED))
-            .into_node()
-    });
+    let scene = fixture([solid(64., 64., WHITE), solid(16., 16., RED)]);
     let mut rasterizer = UnusedRasterizer;
 
     let image = renderer.render(&scene, &mut rasterizer).unwrap();
@@ -357,14 +345,12 @@ fn paints_rectangles_in_scene_order() {
 fn border_strokes_only_the_inside_ring() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(32, 32);
-    let scene = paint_scene(32, 32, || {
-        div()
-            .w(32.0)
-            .h(32.0)
-            .rounded(8.0)
-            .border(4.0, WHITE)
-            .into_node()
-    });
+    let scene = fixture([SceneCommand::StrokeRect {
+        rect: Rect::new(0., 0., 32., 32.),
+        radius: [8.; 2],
+        width: 4.,
+        color: WHITE,
+    }]);
     let mut rasterizer = UnusedRasterizer;
 
     let image = renderer.render(&scene, &mut rasterizer).unwrap();
@@ -667,18 +653,17 @@ fn the_image_cache_survives_an_eviction() {
 fn shadow_is_offset_behind_the_box() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(24, 24);
-    let scene = paint_scene(24, 24, || {
-        div()
-            .w(24.0)
-            .h(24.0)
-            .child(div().w(8.0).h(8.0).bg(RED).shadow(BoxShadow::new(
-                WHITE,
-                Point::new(4.0, 0.0),
-                0.0,
-                0.0,
-            )))
-            .into_node()
-    });
+    let scene = fixture([
+        SceneCommand::ShadowRect {
+            rect: Rect::new(0., 0., 8., 8.),
+            radius: [0.; 2],
+            offset: Point::new(4., 0.),
+            color: WHITE,
+            spread: 0.,
+            blur: 0.,
+        },
+        solid(8., 8., RED),
+    ]);
     let mut rasterizer = UnusedRasterizer;
 
     let image = renderer.render(&scene, &mut rasterizer).unwrap();
@@ -720,14 +705,7 @@ fn shadow_composites_inside_an_opacity_group() {
 fn later_scene_commands_paint_over_earlier_ones() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(32, 32);
-    let scene = paint_scene(32, 32, || {
-        div()
-            .w(32.0)
-            .h(32.0)
-            .bg(RED)
-            .child(div().w(8.0).h(8.0).bg(BLUE))
-            .into_node()
-    });
+    let scene = fixture([solid(32., 32., RED), solid(8., 8., BLUE)]);
     let mut rasterizer = UnusedRasterizer;
 
     let image = renderer.render(&scene, &mut rasterizer).unwrap();
@@ -740,15 +718,14 @@ fn later_scene_commands_paint_over_earlier_ones() {
 fn rounded_rectangles_have_transparent_corners() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(64, 64);
-    let scene = paint_scene(64, 64, || {
-        div()
-            .w(64.0)
-            .h(64.0)
-            .p(10.0)
-            .bg(WHITE)
-            .child(div().w(40.0).h(40.0).bg(RED).rounded(20.0))
-            .into_node()
-    });
+    let scene = fixture([
+        solid(64., 64., WHITE),
+        SceneCommand::FillRect {
+            rect: Rect::new(10., 10., 40., 40.),
+            radius: [20.; 2],
+            color: RED,
+        },
+    ]);
     let mut rasterizer = UnusedRasterizer;
 
     let image = renderer.render(&scene, &mut rasterizer).unwrap();
@@ -1098,7 +1075,7 @@ fn reuses_cached_glyphs_across_frames() {
 fn resize_discards_the_previous_frame() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(32, 32);
-    let scene = paint_scene(32, 32, || div().w(32.0).h(32.0).bg(WHITE).into_node());
+    let scene = fixture([solid(32., 32., WHITE)]);
     let mut rasterizer = UnusedRasterizer;
     renderer.render(&scene, &mut rasterizer).unwrap();
 
@@ -1610,6 +1587,66 @@ fn first_partial_render_forces_a_full_repaint() {
 }
 
 #[test]
+fn retained_damage_and_blit_share_one_submission() {
+    let _gpu = GPU_LOCK.lock();
+    let (device, queue) = shared_device();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let texture = |usage| {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | usage,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    };
+    let retained = texture(wgpu::TextureUsages::TEXTURE_BINDING);
+    let source = retained.create_view(&Default::default());
+    let mut gpu =
+        GpuRenderer::new_with_device(device.clone(), queue.clone(), format, 64, 64).unwrap();
+    for (idx, (color, damage)) in [
+        (RED, Damage::Full),
+        (BLUE, Damage::rects([Rect::new(0., 0., 16., 16.)])),
+        (RED, Damage::None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let target = texture(wgpu::TextureUsages::COPY_SRC);
+        let view = target.create_view(&Default::default());
+        let mut scene = Scene::new();
+        scene.push(SceneCommand::FillRect {
+            rect: Rect::new(0., 0., 64., 64.),
+            color,
+            radius: [0., 0.],
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        gpu.encode_layers_damage(
+            &mut encoder,
+            &source,
+            &[RenderLayer::new(&scene)],
+            &damage,
+            &mut UnusedRasterizer,
+        )
+        .unwrap();
+        gpu.encode_blit(&mut encoder, &source, &view).unwrap();
+        queue.submit([encoder.finish()]);
+        let pixels = read_texture(&device, &queue, &target, 64, 64);
+        for (i, rgba) in pixels.as_chunks::<4>().0.iter().copied().enumerate() {
+            let blue = idx > 0 && i % 64 < 16 && i / 64 < 16;
+            assert_eq!(rgba, if blue { BLUE_RGBA } else { [255, 0, 0, 255] });
+        }
+    }
+}
+#[test]
 fn blit_copies_retained_contents_to_a_new_target() {
     let _gpu = GPU_LOCK.lock();
     let (device, queue) = shared_device();
@@ -1628,6 +1665,7 @@ fn blit_copies_retained_contents_to_a_new_target() {
         format,
         usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let pixels = [BLUE_RGBA; 64 * 64].concat();
     queue.write_texture(
@@ -1663,6 +1701,7 @@ fn blit_copies_retained_contents_to_a_new_target() {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let gpu =
@@ -1743,17 +1782,29 @@ fn only_changed_instance_spans_are_uploaded() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(64, 64);
     let make_scene = |last: Color| {
-        paint_scene(64, 64, move || {
-            div()
-                .w(64.0)
-                .h(64.0)
-                .bg(WHITE)
-                .child(div().w(16.0).h(16.0).bg(RED))
-                .child(div().w(16.0).h(16.0).bg(GREEN))
-                .child(div().w(16.0).h(16.0).bg(BLUE))
-                .child(div().w(16.0).h(16.0).bg(last))
-                .into_node()
-        })
+        fixture([
+            solid(64., 64., WHITE),
+            SceneCommand::FillRect {
+                rect: Rect::new(0., 0., 16., 16.),
+                radius: [0.; 2],
+                color: RED,
+            },
+            SceneCommand::FillRect {
+                rect: Rect::new(0., 16., 16., 16.),
+                radius: [0.; 2],
+                color: GREEN,
+            },
+            SceneCommand::FillRect {
+                rect: Rect::new(0., 32., 16., 16.),
+                radius: [0.; 2],
+                color: BLUE,
+            },
+            SceneCommand::FillRect {
+                rect: Rect::new(0., 48., 16., 16.),
+                radius: [0.; 2],
+                color: last,
+            },
+        ])
     };
     let scene = make_scene(RED);
     let mut rasterizer = UnusedRasterizer;
@@ -1797,17 +1848,12 @@ fn srgb_targets_receive_linearized_scene_colors() {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let mut gpu =
         GpuRenderer::new_with_device(device.clone(), queue.clone(), format, size, size).unwrap();
-    let scene = paint_scene(size, size, move || {
-        div()
-            .w(size as f32)
-            .h(size as f32)
-            .bg(Color::rgb(128, 128, 128))
-            .into_node()
-    });
+    let scene = fixture([solid(size as f32, size as f32, Color::rgb(128, 128, 128))]);
     gpu.render(&target_view, &scene, &mut UnusedRasterizer)
         .unwrap();
 
@@ -1840,6 +1886,7 @@ fn srgb_targets_decode_color_glyphs_before_blending() {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let mut gpu =
@@ -1902,7 +1949,7 @@ impl GlyphRasterizer for TranslucentColorRasterizer {
 #[test]
 fn translucent_color_glyphs_blend_as_straight_sources() {
     let _gpu = GPU_LOCK.lock();
-    let scene = paint_scene(32, 32, || div().w(32.0).h(32.0).bg(WHITE).into_node());
+    let scene = fixture([solid(32., 32., WHITE)]);
     let mut fonts = FONTS.lock();
     let line = fonts.shape_line("A", &TextStyle::default()).unwrap();
     let mut scene_with_text = scene.clone();
@@ -1950,26 +1997,24 @@ fn opacity_groups_honor_partial_damage() {
     let mut rasterizer = UnusedRasterizer;
 
     // The first scene paints a marker far away from the translucent group.
-    let first_scene = paint_scene(32, 32, || {
-        div()
-            .flex_col()
-            .w(32.0)
-            .h(32.0)
-            .bg(WHITE)
-            .child(div().w(16.0).h(16.0).opacity(0.5).bg(RED))
-            .child(div().w(4.0).h(4.0).bg(GREEN))
-            .into_node()
-    });
+    let first_scene = fixture([
+        solid(32., 32., WHITE),
+        SceneCommand::PushOpacity { alpha: 0.5 },
+        solid(16., 16., RED),
+        SceneCommand::PopOpacity,
+        SceneCommand::FillRect {
+            rect: Rect::new(0., 16., 4., 4.),
+            radius: [0.; 2],
+            color: GREEN,
+        },
+    ]);
     // The second scene changes only the translucent group.
-    let second_scene = paint_scene(32, 32, || {
-        div()
-            .flex_col()
-            .w(32.0)
-            .h(32.0)
-            .bg(WHITE)
-            .child(div().w(16.0).h(16.0).opacity(0.5).bg(BLUE))
-            .into_node()
-    });
+    let second_scene = fixture([
+        solid(32., 32., WHITE),
+        SceneCommand::PushOpacity { alpha: 0.5 },
+        solid(16., 16., BLUE),
+        SceneCommand::PopOpacity,
+    ]);
 
     // Partial repaint: only the group changed, so only its rectangle is
     // damaged. The marker outside that rectangle must survive.
@@ -2025,14 +2070,7 @@ fn opacity_groups_honor_partial_damage() {
 fn reports_frame_work_and_atlas_reuse() {
     let _gpu = GPU_LOCK.lock();
     let mut renderer = renderer(64, 48);
-    let mut scene = paint_scene(64, 48, || {
-        div()
-            .w(64.0)
-            .h(48.0)
-            .bg(WHITE)
-            .child(div().w(8.0).h(8.0).bg(RED))
-            .into_node()
-    });
+    let mut scene = fixture([solid(64., 48., WHITE), solid(8., 8., RED)]);
     let mut fonts = FONTS.lock();
     let line = fonts.shape_line("M", &TextStyle::default()).unwrap();
     push_shaped_line(
@@ -2950,6 +2988,32 @@ fn the_cpu_and_gpu_agree_on_a_text_run_with_a_coloured_span() {
     assert!(saw_span, "the CPU frame does not contain the red span");
 }
 
+#[test]
+fn styled_multiline_text_matches_on_cpu_and_gpu() {
+    let _gpu = GPU_LOCK.lock();
+    let mut fonts = FONTS.lock();
+    let text = "note\r\none two three four";
+    let mut run = scene_text_run(Rect::new(0., 0., 80., 128.), text);
+    run.wrap = true;
+    run.spans = vec![TextStyleSpan {
+        range: text.find("two").unwrap()..text.len(),
+        color: Some(RED),
+        weight: Some(700),
+        italic: Some(true),
+        underline: Some(true),
+        strikethrough: Some(true),
+        background: Some(Color::rgb(240, 240, 255)),
+    }];
+    let mut scene = Scene::new();
+    scene.push(SceneCommand::FillRect {
+        rect: run.bounds,
+        color: WHITE,
+        radius: [0.; 2],
+    });
+    scene.push_text(run);
+    assert_backends_agree(80, 128, &scene, &mut *fonts, "styled multiline text");
+}
+
 /// A wrapped run breaks the same rows on both backends.
 #[test]
 fn the_cpu_and_gpu_agree_on_a_wrapped_text_run() {
@@ -3223,82 +3287,6 @@ fn g14_wavy_decoration_preserves_retained_breaks_and_paints_on_both_backends() {
     let b = gpu.render(&decorated, &mut fonts).unwrap();
     assert!(a.pixels() != b.pixels());
     assert_eq!(misses, fonts.shape_cache_stats().misses);
-}
-
-#[test]
-fn g18_direct_updates_preserve_click_listeners_and_match_pixels() {
-    use meneau_core::{
-        ClickCount, DevicePixels, DevicePoint, InputEvent, PointerButton, PointerContact,
-        PointerEvent, PointerId,
-    };
-    use meneau_ui::runtime::{
-        AnyView, AppContext, IntoNode, Node, Signal, Ui, View, WindowContext, div,
-    };
-    use std::{cell::Cell, rc::Rc};
-    struct Bound {
-        alpha: Signal<f32>,
-        bg: Signal<Color>,
-        clicks: Rc<Cell<u32>>,
-    }
-    impl View for Bound {
-        fn view(&self, ui: &Ui<Self>) -> Node {
-            div()
-                .size_full()
-                .opacity(self.alpha.clone())
-                .bg(self.bg.clone())
-                .border(2., RED)
-                .border_color(self.bg.clone())
-                .on_activate(ui.action(|this, _| this.clicks.set(this.clicks.get() + 1)))
-                .into_node()
-        }
-    }
-    let mut cx = AppContext::new();
-    let mut win = WindowContext::new(Size::new(40., 40.), 1.);
-    let alpha = cx.signal(1f32);
-    let bg = cx.signal(Color::TRANSPARENT);
-    let clicks = Rc::new(Cell::new(0));
-    let root = AnyView::from_view(cx.new_entity(|_| Bound {
-        alpha: alpha.clone(),
-        bg: bg.clone(),
-        clicks: clicks.clone(),
-    }));
-    let mut fonts = CosmicTextEngine::new();
-    let mut cpu = CpuRenderer::new(40, 40).unwrap();
-    let _ = win.render_root(&root, &mut cx, &mut fonts);
-    for (value, color, expected) in [(0.5, RED, [255, 0, 0, 128]), (1., BLUE, [0, 0, 255, 255])] {
-        alpha.set(value, &mut cx);
-        bg.set(color, &mut cx);
-        cx.clear_frame_dirty();
-        let scene = win.render_root(&root, &mut cx, &mut fonts);
-        let image = cpu.render(&scene, &mut fonts).unwrap();
-        for x in [1, 20] {
-            assert_eq!(
-                image.pixel_at(DevicePoint(DevicePixels(x), DevicePixels(20))),
-                Some(expected)
-            );
-        }
-    }
-    assert_eq!(win.layout_frames(), 1);
-    let position = Point::new(20., 20.);
-    for pointer in [
-        PointerEvent::Pressed {
-            position,
-            pointer_id: PointerId::MOUSE,
-            button: PointerButton::Left,
-            click_count: ClickCount::SINGLE,
-            contact: PointerContact::NONE,
-        },
-        PointerEvent::Released {
-            position,
-            pointer_id: PointerId::MOUSE,
-            button: PointerButton::Left,
-            click_count: ClickCount::SINGLE,
-            contact: PointerContact::NONE,
-        },
-    ] {
-        win.dispatch_input(InputEvent::Pointer(pointer), &mut cx);
-    }
-    assert_eq!(clicks.get(), 1);
 }
 
 #[test]

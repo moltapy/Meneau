@@ -66,7 +66,7 @@
         app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Workspace</span> { bar })
     })
 }</code></pre></figure>
-<p><a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/view.rs">视图契约</a>只在一次构建期间借用 <code>self</code> 和 <code>Ui</code>。返回的 <code>Node</code> 拥有子树。<code>into_node()</code> 擦除具体构建器类型，因此不同分支可以分别返回标签或面板。<code>ui.child</code> 已返回独立挂载的节点。</p>
+<p><a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/view.rs">视图契约</a>只在一次构建期间借用 <code>self</code> 和 <code>Ui</code>。返回的 <code>Node</code> 拥有子树。<code>into_node()</code> 擦除具体构建器类型，因此不同分支可以分别返回标签或面板。<code>ui.child</code> 已返回独立挂载的节点。</p>
 <h2 id="read">只读取父级需要的数据<a class="permalink" href="#read" aria-label="链接 · 只读取父级需要的数据">#</a></h2>
 <p>如果窗口标题也需要文件名，<code>ui.read(&amp;self.bar)</code> 借用成功时会登记父视图为读者。实体来自其他应用或正被独占借用时，请处理 <code>None</code>。若只有子级需要文件名，让它读取自己的字段，父级就无需参与这条依赖。</p>
 <h2 id="lifetime">区分挂载与模型生命周期<a class="permalink" href="#lifetime" aria-label="链接 · 区分挂载与模型生命周期">#</a></h2>

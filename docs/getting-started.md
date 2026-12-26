@@ -217,7 +217,7 @@ mode = "dark"
 accent = "#3366ff"
 ```
 
-- **Keymap**. Load this separate file with `Keymap::from_toml(source, |name| (name == "save").then_some(Save))` for your own unit action `Save`. Resolve against the active context stack. In runtime views, use `.key_context("editor")`, `window.bind_key` and `.on_action::<Save>` for typed dispatch. See the [loader tests](../crates/meneau-ui/src/input/keymap_config.rs).
+- **Keymap**. Load this separate file with `Keymap::from_toml(source, |name| (name == "save").then_some(Save))` for your own unit action `Save`. Resolve against the active context stack. In runtime views, use `.key_context("editor")`, `window.bind_key` and `.on_action::<Save>` for typed dispatch. See the [loader tests](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/input/keymap_config.rs).
 
 ```toml
 [[bindings]]

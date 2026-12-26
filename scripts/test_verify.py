@@ -40,7 +40,7 @@ def with_development_changelog_if_pending():
 
 class WorkspaceCommonTests(unittest.TestCase):
     def test_release_order_matches_crates(self):
-        self.assertEqual(len(common.CRATES), 9)
+        self.assertEqual(len(common.CRATES), 14)
         self.assertEqual(common.RELEASE_ORDER, common.CRATES)
         self.assertEqual(common.RELEASE_ORDER[0], "meneau-config")
         self.assertEqual(common.RELEASE_ORDER[-1], "meneau")
@@ -284,7 +284,6 @@ class DocumentationTests(unittest.TestCase):
                 ("README.md", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
                 ("README.md", f"`v{pub_ver}`", f"`v{pub_ver}` NO-GO"),
                 ("README.zh-CN.md", f"`v{pub_ver}`", f"`v{pub_ver}` 未发布候选版"),
-                ("crates/meneau/README.md", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
                 ("docs/getting-started.md", f'meneau = "{pub_ver}"', 'meneau = { path = "../Meneau/crates/meneau" }'),
                 ("CITATION.cff", f'date-released: "{pub_date}"\n', ""),
                 ("CITATION.cff", f"version: {pub_ver}", f"version: {unreleased_ver}"),
@@ -295,6 +294,12 @@ class DocumentationTests(unittest.TestCase):
                 with self.subTest(path=path, after=after), replace_text(path, before, after):
                     with self.assertRaises(ValueError):
                         verify.verify_public_portal()
+
+    def test_released_readme_cannot_refer_to_candidate(self):
+        source = verify.public_crate_file("meneau", "README.md")
+        with patch.object(verify, "public_crate_file", return_value=source.replace(verify.PUBLIC_VERSION, "9.9.9")):
+            with self.assertRaisesRegex(ValueError, "stale README"):
+                verify.verify_public_portal()
 
     def test_docs_guard_public_version_and_registry_blocks(self):
         pub_ver = common.public_version()
@@ -324,8 +329,19 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("node scripts/site-test.cjs --public", pages_yml)
         self.assertIn('git worktree add --detach "$PUBLIC_TREE" "$PUBLIC_COMMIT"', pages_yml)
         self.assertIn('test "$(git rev-parse "${PUBLIC_TAG}^{commit}")" = "$PUBLIC_COMMIT"', pages_yml)
+        consumer = 'MENEAU_DOC_SOURCE="$PUBLIC_TREE" python3 scripts/docs_consumer.py'
+        self.assertEqual(pages_yml.count("python3 scripts/docs_consumer.py"), 1)
+        self.assertLess(pages_yml.index('cd "$PUBLIC_TREE"'), pages_yml.index(consumer))
         self.assertIn('cp -R "$PUBLIC_TREE/target/doc" target/pages/api', pages_yml)
         self.assertIn('<span class=\\"version\\">$PUBLIC_VERSION</span>', pages_yml)
+
+    def test_release_order_covers_dispatch_and_dependencies(self):
+        with replace_text(".github/workflows/release.yml", "          - meneau-editor", "          - meneau-ui"):
+            with self.assertRaisesRegex(ValueError, "workflow crate choices"):
+                verify.verify_workspace_contract()
+        with patch.object(verify, "RELEASE_ORDER", list(reversed(common.RELEASE_ORDER))):
+            with self.assertRaisesRegex(ValueError, "must publish"):
+                verify.workspace_dependencies()
 
     def test_workflow_release_inputs(self):
         ci = verify.read(".github/workflows/ci.yml")
@@ -350,9 +366,14 @@ class DocumentationTests(unittest.TestCase):
         for mode, expect_path in [("development", True), ("candidate", True), ("release", False)]:
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
-                with patch.object(verify.subprocess, "run") as mocked_run, patch("builtins.print"):
+                released = {name: verify.public_crate_file(name, "README.md") for name in common.PUBLIC_CRATES}
+                with patch.object(verify, "public_crate_file", side_effect=lambda n, _: released[n]), \
+                        patch.object(verify.subprocess, "run") as mocked_run, patch("builtins.print"):
                     verify.readme_examples(folder, mode)
-                    self.assertEqual(mocked_run.call_count, 9)
+                    expected = len(common.PUBLIC_CRATES)
+                    if verify.PUBLIC_VERSION != verify.WORKSPACE_VERSION:
+                        expected += len(common.CRATES)
+                    self.assertEqual(mocked_run.call_count, expected)
                 facade_toml = (folder / "meneau/Cargo.toml").read_text(encoding="utf-8")
                 import tomllib
 
@@ -422,9 +443,9 @@ class DocumentationTests(unittest.TestCase):
             bundle(Path(ev_dir), rows)
             with patch.object(verify, "read", side_effect=fixture):
                 self.assertEqual(verify.documentation_mode(), "release")
-                with patch.dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir):
+                with patch.object(os, "environ", dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir)):
                     checked_release()
-                with patch.dict(os.environ, GITHUB_SHA="0" * 40, MENEAU_EVIDENCE_DIR=ev_dir):
+                with patch.object(os, "environ", dict(os.environ, GITHUB_SHA="0" * 40, MENEAU_EVIDENCE_DIR=ev_dir)):
                     with self.assertRaisesRegex(ValueError, "commit drift"):
                         checked_release()
             # Unreleased marker in CHANGELOG.md must fail in release mode.
@@ -434,13 +455,13 @@ class DocumentationTests(unittest.TestCase):
                 "read",
                 side_effect=lambda p: unreleased_cl if Path(p) == Path("CHANGELOG.md") else fixture(p),
             ):
-                with patch.dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir):
+                with patch.object(os, "environ", dict(os.environ, GITHUB_SHA=sha, MENEAU_EVIDENCE_DIR=ev_dir)):
                     with self.assertRaisesRegex(ValueError, "Unreleased"):
                         checked_release()
         # Missing external expected_sha / CANDIDATE must be rejected in release mode.
         with patch.object(verify, "read", side_effect=fixture), \
              patch.object(verify, "record", side_effect=[signed, [{"result": "PASS"}]]), \
-             patch.dict(verify.os.environ, {}, clear=True):
+             patch.object(verify.os, "environ", {}):
             with self.assertRaisesRegex(ValueError, "expected_sha"):
                 verify.release_documentation()
         # Wrong production_fingerprint must be rejected.
@@ -455,12 +476,12 @@ class DocumentationTests(unittest.TestCase):
         manifest = {f"{name}@{verify.WORKSPACE_VERSION}": sha for name in verify.CRATES}
         with patch.object(verify, "published_revision", return_value=sha) as published:
             verify.release_identity("meneau", manifest, sha)
-            self.assertEqual(published.call_count, 8)
+            self.assertEqual(published.call_count, len(verify.CRATES)-1)
             published.return_value = "b" * 40
             with self.assertRaisesRegex(ValueError, "registry SHA"):
                 verify.release_identity("meneau-core", manifest, sha)
         manifest[f"meneau@{verify.WORKSPACE_VERSION}"] = "b" * 40
-        with self.assertRaisesRegex(ValueError, "nine-package"):
+        with self.assertRaisesRegex(ValueError, "workspace SHA"):
             verify.release_identity("meneau-config", manifest, sha)
 
     def test_no_release_promotion_in_development_mode(self):
@@ -502,7 +523,7 @@ class DocumentationTests(unittest.TestCase):
             ("README.md", "Linux Wayland", "Linux desktop"),
             ("README.md", "`editing`, `testing`", "`editing`"),
             ("CITATION.cff", f'date-released: "{pub_date}"', 'date-released: "2020-01-01"'),
-            ("crates/meneau-ui/README.md", pub_ver, "0.2.0"),
+            ("crates/meneau/README.md", verify.WORKSPACE_VERSION, "0.2.0"),
             ("docs/RELEASING.md", "1. `meneau-config`", "1. `meneau-ui`"),
         ]:
             source = original(path)
@@ -525,8 +546,8 @@ class DocumentationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify.documentation()
 
-    def test_macos_desktop_commands_cover_native_checks(self):
-        rows = verify.record(verify.MATRIX, "matrix")
+    def test_published_macos_desktop_commands_cover_native_checks(self):
+        rows = verify.record(Path(f"docs/verification/{verify.PUBLIC_VERSION}-matrix.md"), "matrix")
         mac = next(row for row in rows if row["platform"] == "macOS"
                    and row["check"] == "Desktop session")
         commands = [part.strip().split() for part in mac["command"].split("&&")]
@@ -536,6 +557,19 @@ class DocumentationTests(unittest.TestCase):
                 self.assertIn(["cargo", "run", "--locked", "--offline", "-p", package,
                                "--example", example], commands)
                 self.assertTrue((Path("crates") / package / "examples" / f"{example}.rs").is_file())
+
+    def test_partial_bundle_checks_completed_records_only_before_release(self):
+        rows = completed_rows()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            bundle(folder, rows)
+            rows[3].update(result="PENDING")
+            verify.validate_matrix(rows, folder, candidate_bundle=True)
+            with self.assertRaisesRegex(ValueError, "unresolved"):
+                verify.validate_matrix(rows, folder, require_evidence_files=True)
+            (folder / "evidence-0.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                verify.validate_matrix(rows, folder, candidate_bundle=True)
 
     def test_duplicate_or_missing_matrix_fields(self):
         rows = verify.record(verify.MATRIX, "matrix")

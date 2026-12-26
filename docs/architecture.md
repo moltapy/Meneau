@@ -98,7 +98,7 @@ a contiguous copy. On supported paint-only updates after mount, `FrameReport`
 should show zero rebuilt views, layout passes, laid-out nodes, full scene clones
 and copied scene bytes. Equal outputs also leave the slot count and damage at
 zero. A text, dimension or structure change can require a full pass. Inspect
-`fallback` for the reason. [Incremental frame tests](../crates/meneau-ui/tests/incremental_frame.rs)
+`fallback` for the reason. [Incremental frame tests](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/tests/incremental_frame.rs)
 cover the contract.
 
 ## Document ownership, tasks and verification

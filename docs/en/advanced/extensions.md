@@ -62,4 +62,4 @@ fn main() {
 
 1. Keep data in the view. Use `Surface::State` for caches tied to the key, type and owner. A change of identity can discard them.
 2. In `prepare` inspect `SurfaceContext::bounds` and `clip`, register unique `HitRegion` keys and prepare per-pass data. Route input back through typed actions.
-3. In `draw` record commands using that data. Returning `SurfaceError` discards staged drawing and registrations together. Check [surface.rs](../../../crates/meneau-ui/src/runtime/surface.rs) for focus, IME and accessibility constraints.
+3. In `draw` record commands using that data. Returning `SurfaceError` discards staged drawing and registrations together. Check [surface.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/surface.rs) for focus, IME and accessibility constraints.

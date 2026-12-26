@@ -33,7 +33,7 @@ use crate::Color;
 use crate::frame_report::copies;
 use crate::{Corners, Gradient, ImageData, ImageFit, Point, QuarterTurn, Rect, SceneTextRun, Size};
 
-pub use command::{GradientId, ImageId, SceneCommand, TextId};
+pub use command::{GradientId, ImageId, PathId, SceneCommand, TextId};
 use command::{NEXT_GRADIENT_NAMESPACE, NEXT_IMAGE_NAMESPACE, NEXT_TEXT_NAMESPACE, next_namespace};
 pub use committed::CommittedScene;
 use committed::SceneStorage;
@@ -58,6 +58,7 @@ pub struct Scene {
 
 #[derive(Clone, Debug)]
 struct SceneResources {
+    paths: Vec<kurbo::BezPath>,
     gradients: Vec<Gradient>,
     images: Vec<ImageData>,
     texts: Vec<SceneTextRun>,
@@ -76,6 +77,7 @@ impl Default for Scene {
             commands: SceneStorage::Building(Vec::new()),
             contiguous: OnceLock::new(),
             resources: Arc::new(SceneResources {
+                paths: vec![],
                 gradients: Vec::new(),
                 images: Vec::new(),
                 texts: Vec::new(),
@@ -97,6 +99,9 @@ impl SceneResources {
         let mut bytes = size_of_val(self.gradients.as_slice())
             + size_of_val(self.images.as_slice())
             + size_of_val(self.texts.as_slice());
+        for path in &self.paths {
+            bytes += size_of_val(path.elements());
+        }
         for g in &self.gradients {
             bytes += size_of_val(g.stops());
         }
@@ -157,6 +162,23 @@ impl Scene {
         Self::default()
     }
 
+    /// Store logical vector geometry without choosing a raster backend.
+    pub fn add_path(&mut self, path: kurbo::BezPath) -> PathId {
+        let table = self.resources_mut();
+        let id = PathId {
+            namespace: table.text_namespace,
+            index: table.paths.len() as u32,
+        };
+        table.paths.push(path);
+        id
+    }
+    /// Resolve a path only within the scene that supplied it.
+    pub fn path(&self, id: PathId) -> Option<&kurbo::BezPath> {
+        if id.namespace != self.resources.text_namespace {
+            return None;
+        }
+        self.resources.paths.get(id.index as usize)
+    }
     /// Appends a command.
     pub fn push(&mut self, command: SceneCommand) {
         self.contiguous.take();
@@ -427,6 +449,23 @@ impl Scene {
         }
     }
 
+    /// Interleave additional paint at command boundaries, preserving all original
+    /// resource IDs. The callback runs once before each command and once at the end.
+    /// It must leave the clip, opacity and blend stacks balanced.
+    pub fn interleave(&self, mut paint: impl FnMut(usize, &mut Scene)) -> Self {
+        let mut out = Self {
+            commands: SceneStorage::Building(Vec::with_capacity(self.len())),
+            resources: self.resources.clone(),
+            contiguous: OnceLock::new(),
+        };
+        for (i, command) in self.iter_commands().enumerate() {
+            paint(i, &mut out);
+            out.push(*command);
+        }
+        paint(self.len(), &mut out);
+        out
+    }
+
     /// Traverses shared commands in paint order without populating the contiguous cache.
     pub fn iter_commands(&self) -> impl ExactSizeIterator<Item = &SceneCommand> + '_ {
         self.commands.iter()
@@ -456,6 +495,11 @@ impl Scene {
             return false;
         }
         match (left, right) {
+            (SceneCommand::FillPath { path: a, .. }, SceneCommand::FillPath { path: b, .. })
+            | (
+                SceneCommand::StrokePath { path: a, .. },
+                SceneCommand::StrokePath { path: b, .. },
+            ) => self.path(*a) == other.path(*b),
             (
                 SceneCommand::GradientRect {
                     gradient: left_gradient,
@@ -527,6 +571,12 @@ impl Scene {
         });
         let mut out = Self::new();
         let table = out.resources_mut();
+        table.paths = self
+            .resources
+            .paths
+            .iter()
+            .map(|p| kurbo::Affine::scale(factor as f64) * p)
+            .collect();
         table.gradients = self
             .resources
             .gradients
@@ -606,6 +656,32 @@ impl Scene {
                             namespace: table.gradient_namespace,
                             index: gradient.index,
                         },
+                    },
+                    SceneCommand::FillPath { path, color } => SceneCommand::FillPath {
+                        path: PathId {
+                            namespace: table.text_namespace,
+                            index: path.index,
+                        },
+                        color: *color,
+                    },
+                    SceneCommand::StrokePath { path, color, width } => SceneCommand::StrokePath {
+                        path: PathId {
+                            namespace: table.text_namespace,
+                            index: path.index,
+                        },
+                        color: *color,
+                        width: width * factor,
+                    },
+                    SceneCommand::ViewportTexture {
+                        rect,
+                        radius,
+                        viewport,
+                        generation,
+                    } => SceneCommand::ViewportTexture {
+                        rect: rect.scale(factor),
+                        radius: [radius[0] * factor, radius[1] * factor],
+                        viewport: *viewport,
+                        generation: *generation,
                     },
                     SceneCommand::ImageRect {
                         rect,

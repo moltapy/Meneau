@@ -981,6 +981,11 @@ pub enum InputEvent {
     FileDrop(FileDropEvent),
 }
 
+/// Correlates the key and direct text produced by one native keyboard event.
+/// IME commits are independent of keyboard batches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct InputBatchId(pub u64);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1252,8 +1257,3 @@ mod tests {
         assert!(FileDropEvent::Cancelled.is_cancelled());
     }
 }
-
-/// Correlates the key and direct text produced by one native keyboard event.
-/// IME commits are independent of keyboard batches.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct InputBatchId(pub u64);

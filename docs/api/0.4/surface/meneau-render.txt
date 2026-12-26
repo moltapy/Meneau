@@ -1,0 +1,238 @@
+#[non_exhaustive] pub enum meneau_render::ReferenceError
+#[non_exhaustive] pub enum meneau_render::RenderError
+#[non_exhaustive] pub enum meneau_render::RepaintReason
+#[non_exhaustive] pub enum meneau_render::ShaderError
+#[non_exhaustive] pub struct meneau_render::RenderStats
+impl core::clone::Clone for meneau_render::DeviceGeneration
+impl core::clone::Clone for meneau_render::Image
+impl core::clone::Clone for meneau_render::RenderStats
+impl core::clone::Clone for meneau_render::RepaintReason
+impl core::clone::Clone for meneau_render::ShaderDevice
+impl core::clone::Clone for meneau_render::ViewportHandle
+impl core::cmp::Eq for meneau_render::DeviceGeneration
+impl core::cmp::Eq for meneau_render::Image
+impl core::cmp::Eq for meneau_render::ReferenceError
+impl core::cmp::Eq for meneau_render::RenderStats
+impl core::cmp::Eq for meneau_render::RepaintReason
+impl core::cmp::Ord for meneau_render::DeviceGeneration
+impl core::cmp::PartialEq for meneau_render::DeviceGeneration
+impl core::cmp::PartialEq for meneau_render::Image
+impl core::cmp::PartialEq for meneau_render::ReferenceError
+impl core::cmp::PartialEq for meneau_render::RenderStats
+impl core::cmp::PartialEq for meneau_render::RepaintReason
+impl core::cmp::PartialOrd for meneau_render::DeviceGeneration
+impl core::convert::From<meneau_render::RenderError> for meneau_render::ShaderError
+impl core::convert::From<meneau_text::font::TextError> for meneau_render::RenderError
+impl core::default::Default for meneau_render::RenderStats
+impl core::default::Default for meneau_render::ShaderSlot
+impl core::default::Default for meneau_render::ViewportHandle
+impl core::error::Error for meneau_render::ReferenceError
+impl core::error::Error for meneau_render::RenderError
+impl core::error::Error for meneau_render::ShaderError
+impl core::fmt::Debug for meneau_render::DeviceGeneration
+impl core::fmt::Debug for meneau_render::Image
+impl core::fmt::Debug for meneau_render::ReferenceError
+impl core::fmt::Debug for meneau_render::RenderError
+impl core::fmt::Debug for meneau_render::RenderStats
+impl core::fmt::Debug for meneau_render::RepaintReason
+impl core::fmt::Debug for meneau_render::ShaderDevice
+impl core::fmt::Debug for meneau_render::ShaderError
+impl core::fmt::Display for meneau_render::ReferenceError
+impl core::fmt::Display for meneau_render::RenderError
+impl core::fmt::Display for meneau_render::ShaderError
+impl core::marker::Copy for meneau_render::DeviceGeneration
+impl core::marker::Copy for meneau_render::RenderStats
+impl core::marker::Copy for meneau_render::RepaintReason
+impl core::marker::StructuralPartialEq for meneau_render::DeviceGeneration
+impl core::marker::StructuralPartialEq for meneau_render::Image
+impl core::marker::StructuralPartialEq for meneau_render::ReferenceError
+impl core::marker::StructuralPartialEq for meneau_render::RenderStats
+impl core::marker::StructuralPartialEq for meneau_render::RepaintReason
+impl core::ops::drop::Drop for meneau_render::GpuRenderer
+impl meneau_render::GpuRenderer
+impl meneau_render::Image
+impl meneau_render::Renderer
+impl meneau_render::ShaderDevice
+impl meneau_render::ShaderRequest
+impl meneau_render::ShaderSlot
+impl meneau_render::ViewportHandle
+impl meneau_render::software::CpuRenderer
+impl<'a> meneau_render::RenderLayer<'a>
+pub async fn meneau_render::ShaderRequest::compile(self) -> core::result::Result<meneau_render::ShaderCandidate, meneau_render::ShaderError>
+pub const fn meneau_render::GpuRenderer::atlas_evictions(&self) -> u32
+pub const fn meneau_render::GpuRenderer::composite_bind_group_allocations(&self) -> u32
+pub const fn meneau_render::GpuRenderer::composite_uniform_allocations(&self) -> u32
+pub const fn meneau_render::GpuRenderer::device(&self) -> &wgpu::api::device::Device
+pub const fn meneau_render::GpuRenderer::height(&self) -> u32
+pub const fn meneau_render::GpuRenderer::opacity_layer_allocations(&self) -> u32
+pub const fn meneau_render::GpuRenderer::queue(&self) -> &wgpu::api::queue::Queue
+pub const fn meneau_render::GpuRenderer::sample_count(&self) -> u32
+pub const fn meneau_render::GpuRenderer::width(&self) -> u32
+pub const fn meneau_render::Image::height(&self) -> u32
+pub const fn meneau_render::Image::width(&self) -> u32
+pub const fn meneau_render::Renderer::atlas_evictions(&self) -> u32
+pub const fn meneau_render::Renderer::composite_bind_group_allocations(&self) -> u32
+pub const fn meneau_render::Renderer::composite_uniform_allocations(&self) -> u32
+pub const fn meneau_render::Renderer::height(&self) -> u32
+pub const fn meneau_render::Renderer::opacity_layer_allocations(&self) -> u32
+pub const fn meneau_render::Renderer::width(&self) -> u32
+pub const fn meneau_render::software::CpuRenderer::height(&self) -> u32
+pub const fn meneau_render::software::CpuRenderer::linear_colors(&self) -> bool
+pub const fn meneau_render::software::CpuRenderer::pixel_buffer_allocations(&self) -> u32
+pub const fn meneau_render::software::CpuRenderer::width(&self) -> u32
+pub const meneau_render::software::GLYPH_CACHE_CAPACITY: usize
+pub fn meneau_render::DeviceGeneration::clone(&self) -> Self
+pub fn meneau_render::DeviceGeneration::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_render::DeviceGeneration::eq(&self, &Self) -> bool
+pub fn meneau_render::DeviceGeneration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::DeviceGeneration::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_render::GpuRenderer::begin_viewport_trace(&mut self, u64, impl core::ops::function::Fn() -> core::time::Duration + core::marker::Send + core::marker::Sync + 'static)
+pub fn meneau_render::GpuRenderer::blit(&self, &wgpu::api::texture_view::TextureView, &wgpu::api::texture_view::TextureView) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::blit_with_clear(&self, &wgpu::api::texture_view::TextureView, (u32, u32), &wgpu::api::texture_view::TextureView, wgpu_types::Color) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::draw_viewport(&mut self, u64, meneau_render::DeviceGeneration, meneau_core::geometry::Rect, f32, u64, &mut dyn meneau_render::GpuViewport) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::drop(&mut self)
+pub fn meneau_render::GpuRenderer::encode_blit(&self, &mut wgpu::api::command_encoder::CommandEncoder, &wgpu::api::texture_view::TextureView, &wgpu::api::texture_view::TextureView) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::encode_layers_damage(&mut self, &mut wgpu::api::command_encoder::CommandEncoder, &wgpu::api::texture_view::TextureView, &[meneau_render::RenderLayer<'_>], &meneau_core::damage::Damage, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::RenderStats, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::new(wgpu_types::texture::format::TextureFormat, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::new_with_device(wgpu::api::device::Device, wgpu::api::queue::Queue, wgpu_types::texture::format::TextureFormat, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::new_with_device_and_samples(wgpu::api::device::Device, wgpu::api::queue::Queue, wgpu_types::texture::format::TextureFormat, u32, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::new_with_samples(wgpu_types::texture::format::TextureFormat, u32, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::remove_viewport(&mut self, u64)
+pub fn meneau_render::GpuRenderer::render(&mut self, &wgpu::api::texture_view::TextureView, &meneau_core::scene::Scene, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::RenderStats, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::render_layers(&mut self, &wgpu::api::texture_view::TextureView, &[meneau_render::RenderLayer<'_>], &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::RenderStats, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::render_layers_damage(&mut self, &wgpu::api::texture_view::TextureView, &[meneau_render::RenderLayer<'_>], &meneau_core::damage::Damage, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::RenderStats, meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::resize(&mut self, u32, u32) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::GpuRenderer::shader_device(&self, u64) -> meneau_render::ShaderDevice
+pub fn meneau_render::GpuRenderer::take_viewport_timings(&mut self) -> alloc::vec::Vec<meneau_core::frame_report::ViewportTiming>
+pub fn meneau_render::GpuRenderer::timestamp_features() -> wgpu_types::features::Features
+pub fn meneau_render::GpuViewport::device_lost(&mut self)
+pub fn meneau_render::GpuViewport::device_restored(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, meneau_render::DeviceGeneration)
+pub fn meneau_render::GpuViewport::encode(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wgpu::api::command_encoder::CommandEncoder, meneau_render::ViewportTarget<'_>)
+pub fn meneau_render::GpuViewport::prepare(&mut self, &meneau_render::ViewportPrepareContext<'_>)
+pub fn meneau_render::Image::clone(&self) -> Self
+pub fn meneau_render::Image::eq(&self, &Self) -> bool
+pub fn meneau_render::Image::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::Image::pixel(&self, u32, u32) -> core::option::Option<[u8; 4]>
+pub fn meneau_render::Image::pixel_at(&self, meneau_core::units::DevicePoint) -> core::option::Option<[u8; 4]>
+pub fn meneau_render::Image::pixels(&self) -> &[u8]
+pub fn meneau_render::ReferenceError::eq(&self, &Self) -> bool
+pub fn meneau_render::ReferenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::RenderError::from(meneau_text::font::TextError) -> Self
+pub fn meneau_render::RenderError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+pub fn meneau_render::RenderLayer<'a>::new(&'a meneau_core::scene::Scene) -> Self
+pub fn meneau_render::RenderStats::clone(&self) -> Self
+pub fn meneau_render::RenderStats::default() -> Self
+pub fn meneau_render::RenderStats::eq(&self, &Self) -> bool
+pub fn meneau_render::RenderStats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::Renderer::compositor_mut(&mut self) -> &mut meneau_render::GpuRenderer
+pub fn meneau_render::Renderer::new(u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::Renderer::new_with_device(wgpu::api::device::Device, wgpu::api::queue::Queue, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::Renderer::new_with_device_and_samples(wgpu::api::device::Device, wgpu::api::queue::Queue, u32, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::Renderer::new_with_samples(u32, u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::Renderer::render(&mut self, &meneau_core::scene::Scene, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::Image, meneau_render::RenderError>
+pub fn meneau_render::Renderer::render_layers(&mut self, &[meneau_render::RenderLayer<'_>], &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::Image, meneau_render::RenderError>
+pub fn meneau_render::Renderer::render_layers_damage(&mut self, &[meneau_render::RenderLayer<'_>], &meneau_core::damage::Damage, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<(meneau_render::Image, meneau_render::RenderStats), meneau_render::RenderError>
+pub fn meneau_render::Renderer::render_layers_with_stats(&mut self, &[meneau_render::RenderLayer<'_>], &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<(meneau_render::Image, meneau_render::RenderStats), meneau_render::RenderError>
+pub fn meneau_render::Renderer::render_with_stats(&mut self, &meneau_core::scene::Scene, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<(meneau_render::Image, meneau_render::RenderStats), meneau_render::RenderError>
+pub fn meneau_render::Renderer::resize(&mut self, u32, u32) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::Renderer::shader_device(&self, u64) -> meneau_render::ShaderDevice
+pub fn meneau_render::RepaintReason::clone(&self) -> Self
+pub fn meneau_render::RepaintReason::eq(&self, &Self) -> bool
+pub fn meneau_render::RepaintReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::ShaderDevice::clone(&self) -> Self
+pub fn meneau_render::ShaderDevice::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::ShaderDevice::generation(&self) -> u64
+pub fn meneau_render::ShaderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_render::ShaderError::from(meneau_render::RenderError) -> Self
+pub fn meneau_render::ShaderError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+pub fn meneau_render::ShaderSlot::default() -> Self
+pub fn meneau_render::ShaderSlot::install(&mut self, meneau_render::ShaderCandidate) -> core::result::Result<(), meneau_render::ShaderError>
+pub fn meneau_render::ShaderSlot::new(meneau_render::ShaderDevice) -> Self
+pub fn meneau_render::ShaderSlot::reload(&mut self, impl core::convert::Into<alloc::rcs::arc::Arc<str>>) -> core::result::Result<(), meneau_render::ShaderError>
+pub fn meneau_render::ShaderSlot::render(&self, u32, u32) -> core::result::Result<meneau_render::Image, meneau_render::ShaderError>
+pub fn meneau_render::ShaderSlot::request(&mut self, impl core::convert::Into<alloc::rcs::arc::Arc<str>>) -> core::result::Result<meneau_render::ShaderRequest, meneau_render::ShaderError>
+pub fn meneau_render::ShaderSlot::set_device(&mut self, core::option::Option<meneau_render::ShaderDevice>) -> core::result::Result<(), meneau_render::ShaderError>
+pub fn meneau_render::ViewportHandle::clone(&self) -> Self
+pub fn meneau_render::ViewportHandle::default() -> Self
+pub fn meneau_render::ViewportHandle::request_frame(&self) -> bool
+pub fn meneau_render::ViewportHandle::take_frame(&self) -> bool
+pub fn meneau_render::reference_image(&meneau_core::scene::Scene, u16, u16, &'static [u8]) -> core::result::Result<meneau_render::Image, meneau_render::ReferenceError>
+pub fn meneau_render::retained_image(&meneau_core::scene::Scene, u16, u16, &mut meneau_text::cosmic::CosmicTextEngine) -> core::result::Result<meneau_render::Image, meneau_render::ReferenceError>
+pub fn meneau_render::software::CpuRenderer::cached_glyph_count(&self) -> usize
+pub fn meneau_render::software::CpuRenderer::image(&self) -> meneau_render::Image
+pub fn meneau_render::software::CpuRenderer::new(u32, u32) -> core::result::Result<Self, meneau_render::RenderError>
+pub fn meneau_render::software::CpuRenderer::render(&mut self, &meneau_core::scene::Scene, &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<meneau_render::Image, meneau_render::RenderError>
+pub fn meneau_render::software::CpuRenderer::render_layers(&mut self, &[meneau_render::RenderLayer<'_>], &mut dyn meneau_text::raster::GlyphRasterizer) -> core::result::Result<(), meneau_render::RenderError>
+pub fn meneau_render::software::CpuRenderer::with_glyph_cache_capacity(self, usize) -> Self
+pub fn meneau_render::software::CpuRenderer::with_linear_colors(self, bool) -> Self
+pub meneau_render::ReferenceError::Font
+pub meneau_render::ReferenceError::Scene
+pub meneau_render::ReferenceError::Surface
+pub meneau_render::ReferenceError::Unsupported
+pub meneau_render::RenderError::AtlasFull
+pub meneau_render::RenderError::Device(alloc::string::String)
+pub meneau_render::RenderError::InvalidGlyphImage(&'static str)
+pub meneau_render::RenderError::InvalidSampleCount(u32)
+pub meneau_render::RenderError::InvalidSize
+pub meneau_render::RenderError::NoAdapter(alloc::string::String)
+pub meneau_render::RenderError::Readback(alloc::string::String)
+pub meneau_render::RenderError::Text(meneau_text::font::TextError)
+pub meneau_render::RenderError::UnbalancedOpacity
+pub meneau_render::RenderError::Unsupported(&'static str)
+pub meneau_render::RenderError::UnsupportedSize
+pub meneau_render::RenderError::UnsupportedSize::limit: u32
+pub meneau_render::RenderError::UnsupportedSize::requested: u32
+pub meneau_render::RenderLayer::scene: &'a meneau_core::scene::Scene
+pub meneau_render::RenderStats::atlas_capacity_pixels: u64
+pub meneau_render::RenderStats::atlas_entries: u32
+pub meneau_render::RenderStats::atlas_pixels: u64
+pub meneau_render::RenderStats::atlas_upload_bytes: u64
+pub meneau_render::RenderStats::atlas_uploads: u32
+pub meneau_render::RenderStats::damage_pixels: u64
+pub meneau_render::RenderStats::damage_rects: u32
+pub meneau_render::RenderStats::draw_calls: u32
+pub meneau_render::RenderStats::glyph_cache_hits: u32
+pub meneau_render::RenderStats::glyphs: u32
+pub meneau_render::RenderStats::instance_upload_bytes: u64
+pub meneau_render::RenderStats::rects: u32
+pub meneau_render::RenderStats::repaint_reason: core::option::Option<meneau_render::RepaintReason>
+pub meneau_render::RepaintReason::ConservativeBounds
+pub meneau_render::RepaintReason::DamageThreshold
+pub meneau_render::RepaintReason::Multisampling
+pub meneau_render::RepaintReason::TargetNotReady
+pub meneau_render::ShaderError::DeviceChanged
+pub meneau_render::ShaderError::Empty
+pub meneau_render::ShaderError::PipelineCreation(alloc::string::String)
+pub meneau_render::ShaderError::Render(meneau_render::RenderError)
+pub meneau_render::ShaderError::ShaderValidation(alloc::string::String)
+pub meneau_render::ShaderError::StaleCandidate
+pub meneau_render::ViewportPrepareContext::device: &'a wgpu::api::device::Device
+pub meneau_render::ViewportPrepareContext::generation: meneau_render::DeviceGeneration
+pub meneau_render::ViewportPrepareContext::logical_bounds: meneau_core::geometry::Rect
+pub meneau_render::ViewportPrepareContext::physical_size: (u32, u32)
+pub meneau_render::ViewportPrepareContext::queue: &'a wgpu::api::queue::Queue
+pub meneau_render::ViewportPrepareContext::scale_factor: f32
+pub meneau_render::ViewportTarget::color_space: color::colorspace::Srgb
+pub meneau_render::ViewportTarget::format: wgpu_types::texture::format::TextureFormat
+pub meneau_render::ViewportTarget::generation: meneau_render::DeviceGeneration
+pub meneau_render::ViewportTarget::physical_size: (u32, u32)
+pub meneau_render::ViewportTarget::scale_factor: f32
+pub meneau_render::ViewportTarget::texture_view: &'a wgpu::api::texture_view::TextureView
+pub mod meneau_render
+pub mod meneau_render::software
+pub struct meneau_render::CpuRenderer
+pub struct meneau_render::DeviceGeneration(pub u64)
+pub struct meneau_render::GpuRenderer
+pub struct meneau_render::Image
+pub struct meneau_render::RenderLayer<'a>
+pub struct meneau_render::Renderer
+pub struct meneau_render::ShaderCandidate
+pub struct meneau_render::ShaderDevice
+pub struct meneau_render::ShaderRequest
+pub struct meneau_render::ShaderSlot
+pub struct meneau_render::ViewportHandle(_)
+pub struct meneau_render::ViewportPrepareContext<'a>
+pub struct meneau_render::ViewportTarget<'a>
+pub struct meneau_render::software::CpuRenderer
+pub trait meneau_render::GpuViewport: 'static

@@ -40,23 +40,7 @@ impl GpuRenderer {
         scene: &Scene,
         rasterizer: &mut dyn GlyphRasterizer,
     ) -> Result<RenderStats, RenderError> {
-        let mut reset_tried = self.atlas.entries.is_empty();
-        loop {
-            match self.render_impl(view, std::iter::once(scene), &Damage::Full, rasterizer) {
-                Err(RenderError::AtlasFull) => {
-                    if !reset_tried {
-                        self.atlas.reset();
-                        reset_tried = true;
-                        continue;
-                    }
-                    if self.grow_atlas() {
-                        continue;
-                    }
-                    return Err(RenderError::AtlasFull);
-                }
-                result => return result,
-            }
-        }
+        self.render_layers_damage(view, &[RenderLayer::new(scene)], &Damage::Full, rasterizer)
     }
 
     /// Renders ordered layers into `view`.
@@ -98,9 +82,35 @@ impl GpuRenderer {
         damage: &Damage,
         rasterizer: &mut dyn GlyphRasterizer,
     ) -> Result<RenderStats, RenderError> {
+        if damage.is_none() {
+            return Ok(RenderStats::default());
+        }
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("meneau frame encoder"),
+            });
+        let stats = self.encode_layers_damage(&mut encoder, view, layers, damage, rasterizer)?;
+        self.queue.submit([encoder.finish()]);
+        Ok(stats)
+    }
+
+    /// Record the same passes as [Self::render_layers_damage] without submitting.
+    /// Submit on this renderer's queue before encoding another scene or resizing:
+    /// uploads use shared instance buffers. A final [Self::encode_blit] may be
+    /// appended to the same encoder. Discard the encoder on error.
+    pub fn encode_layers_damage(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        layers: &[RenderLayer<'_>],
+        damage: &Damage,
+        rasterizer: &mut dyn GlyphRasterizer,
+    ) -> Result<RenderStats, RenderError> {
         let mut reset_tried = self.atlas.entries.is_empty();
         loop {
             match self.render_impl(
+                encoder,
                 view,
                 layers.iter().map(|layer| layer.scene),
                 damage,
@@ -142,8 +152,9 @@ impl GpuRenderer {
         self.draw_ops.clear();
     }
 
-    pub(super) fn render_impl<'scene, I>(
+    fn render_impl<'scene, I>(
         &mut self,
+        encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         layers: I,
         damage: &Damage,
@@ -595,14 +606,67 @@ impl GpuRenderer {
                             stop_count: definition.stops().len() as u32,
                         });
                     }
-                    SceneCommand::ImageRect {
-                        rect,
-                        radius,
-                        image,
-                        uv_origin,
-                        uv_x,
-                        uv_y,
-                    } => {
+                    SceneCommand::ImageRect { .. }
+                    | SceneCommand::ViewportTexture { .. }
+                    | SceneCommand::FillPath { .. }
+                    | SceneCommand::StrokePath { .. } => {
+                        use super::TextureSlot;
+                        let raster;
+                        let (rect, radius, image, uv_origin, uv_x, uv_y, viewport) = match command {
+                            SceneCommand::ImageRect {
+                                rect,
+                                radius,
+                                image,
+                                uv_origin,
+                                uv_x,
+                                uv_y,
+                            } => {
+                                let Some(data) = scene.image(image) else {
+                                    continue;
+                                };
+                                (rect, radius, Some(data), uv_origin, uv_x, uv_y, None)
+                            }
+                            SceneCommand::ViewportTexture {
+                                rect,
+                                radius,
+                                viewport,
+                                generation,
+                            } => {
+                                if self
+                                    .viewports
+                                    .get(&viewport)
+                                    .is_none_or(|v| v.generation.0 != generation)
+                                {
+                                    continue;
+                                }
+                                (
+                                    rect,
+                                    radius,
+                                    None,
+                                    [0., 0.],
+                                    [1., 0.],
+                                    [0., 1.],
+                                    Some(viewport),
+                                )
+                            }
+                            _ => {
+                                let Some((rect, pixels)) =
+                                    crate::vector::rasterize(scene, command, clip)
+                                else {
+                                    continue;
+                                };
+                                raster = pixels;
+                                (
+                                    rect,
+                                    [0.; 2],
+                                    Some(&raster),
+                                    [0., 0.],
+                                    [1., 0.],
+                                    [0., 1.],
+                                    None,
+                                )
+                            }
+                        };
                         let aa_rect = Rect::new(
                             rect.x - 1.0,
                             rect.y - 1.0,
@@ -618,14 +682,6 @@ impl GpuRenderer {
                         {
                             continue;
                         }
-                        let Some(definition) = scene.image(image) else {
-                            tracing::warn!(
-                                target: "meneau::render",
-                                ?image,
-                                "scene image id does not resolve"
-                            );
-                            continue;
-                        };
                         if !uv_origin[0].is_finite()
                             || !uv_origin[1].is_finite()
                             || !uv_x[0].is_finite()
@@ -655,7 +711,11 @@ impl GpuRenderer {
                             self.shadow_instances.len(),
                         );
                         shadow_start = self.shadow_instances.len() as u32;
-                        let Some(slot) = self.image_slot(definition) else {
+                        let Some(slot) = viewport.map(TextureSlot::Viewport).or_else(|| {
+                            image
+                                .and_then(|data| self.image_slot(data))
+                                .map(TextureSlot::Image)
+                        }) else {
                             continue;
                         };
                         let index = self.image_instances.len() as u32;
@@ -949,7 +1009,7 @@ impl GpuRenderer {
             draw_calls = stats.draw_calls
         )
         .entered();
-        self.draw(view, &damage, max_opacity_depth)?;
+        self.draw(encoder, view, &damage, max_opacity_depth)?;
         Ok(stats)
     }
 
@@ -970,12 +1030,8 @@ impl GpuRenderer {
 
         let clip = clip_bounds(clip_rect);
         let rotation = run.rotation;
-        let has_span_bg = run.decoration == meneau_core::TextDecoration::Wavy
-            || rotation == QuarterTurn::None
-                && run
-                    .spans
-                    .iter()
-                    .any(|span| span.background.is_some_and(|c| c.a > 0));
+        let has_span_bg = crate::text_layout::has_decorations(run);
+        let spans = crate::text_layout::RunSpans::new(run);
         let bg_rect_start = self.rect_instances.len() as u32;
         let glyph_start = self.glyph_instances.len() as u32;
 
@@ -1016,13 +1072,7 @@ impl GpuRenderer {
                 .unwrap_or(origin);
             for glyph in &line.glyphs {
                 let abs_byte = row_byte_offset.saturating_add(glyph.start);
-                let span_color = run
-                    .spans
-                    .iter()
-                    .rev()
-                    .find(|span| span.range.contains(&abs_byte))
-                    .and_then(|span| span.color)
-                    .unwrap_or(run.color);
+                let (span_color, weight) = spans.ink(abs_byte);
                 if span_color.a == 0 {
                     continue;
                 }
@@ -1031,13 +1081,9 @@ impl GpuRenderer {
                 } else {
                     ((origin.x + glyph.x).round(), 0)
                 };
-                let entry = self.atlas.entry(
-                    &self.queue,
-                    glyph,
-                    line.style.weight,
-                    subpixel_phase,
-                    rasterizer,
-                )?;
+                let entry =
+                    self.atlas
+                        .entry(&self.queue, glyph, weight, subpixel_phase, rasterizer)?;
                 if entry.width == 0 || entry.height == 0 {
                     continue;
                 }
@@ -1086,7 +1132,13 @@ impl GpuRenderer {
             if run.wrap && run.bounds.width > 0.0 {
                 if let Some(wrapped) = match meneau_text::LineLayout::scene_rows(run) {
                     Some(retained) => Some(retained),
-                    None => rasterizer.shape_scene_wrapped(para_clean, &style, run.bounds.width)?,
+                    None => rasterizer.shape_scene_styled_wrapped(
+                        para_clean,
+                        &style,
+                        run.bounds.width,
+                        &run.spans,
+                        para_offset,
+                    )?,
                 } {
                     for row in &wrapped.rows {
                         let origin = Point::new(run.bounds.x, cursor_y + row.top);
@@ -1098,7 +1150,12 @@ impl GpuRenderer {
                 }
             } else if let Some(shaped) = match meneau_text::LineLayout::scene_line(run) {
                 Some(retained) => Some(retained),
-                None => rasterizer.shape_scene_line(para_clean, &style)?,
+                None => rasterizer.shape_scene_styled_line(
+                    para_clean,
+                    &style,
+                    &run.spans,
+                    para_offset,
+                )?,
             } {
                 let x = if run.direction.is_rtl() {
                     (run.bounds.right() - shaped.width).max(run.bounds.x)

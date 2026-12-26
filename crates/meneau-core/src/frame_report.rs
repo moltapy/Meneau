@@ -168,3 +168,19 @@ impl FrameWorkScope {
         work.copies.add_to(report);
     }
 }
+
+/// A plugin encode interval. Asynchronous results retain their original frame number.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ViewportTiming {
+    /// Original presentation sequence within the window.
+    pub frame: u64,
+    /// Plugin surface identity.
+    pub viewport: u64,
+    /// Source device lifetime.
+    pub generation: u64,
+    /// Host time spent in the plugin encode callback.
+    pub cpu_us: u64,
+    /// Elapsed timestamp-query interval. Missing if unsupported or the readback pool was full.
+    pub gpu_ns: Option<u64>,
+}

@@ -1,0 +1,27 @@
+{
+  "os": "Windows",
+  "machine": "AMD64",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "debug": {
+    "seconds": 34.225,
+    "peak_tree_rss_bytes": 4303892480
+  },
+  "release": {
+    "seconds": 48.318,
+    "peak_tree_rss_bytes": 5050859520
+  },
+  "minimal": {
+    "bytes": 494080
+  },
+  "workbench": {
+    "bytes": 494080
+  },
+  "incremental": {
+    "seconds": 1.513,
+    "peak_tree_rss_bytes": 1700028416
+  },
+  "check": {
+    "seconds": 20.41,
+    "peak_tree_rss_bytes": 3512963072
+  }
+}

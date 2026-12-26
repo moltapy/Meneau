@@ -1,0 +1,561 @@
+# intro Meet Meneau
+Build a desktop app you can click, inspect and test in Rust. You only need basic Rust to start.
+## What changes when you click?
+Check the second item. The count, text and progress bar change together. Reset the list. Only the completion state of three tasks needs storage. Progress follows from that state.
+@demo checklist
+In the native version, `view` reads state and describes the controls. A click sends a bound action to `apply`, which changes the data. On the next projection the kernel reuses nodes that still represent the same items.
+@slice checklist 36 43
+## Choose your path
+For your first desktop app, start with [installation](install) and [your first window](first). Then build the [checklist](checklist) to separate rendering, input and state updates.
+Try the [button lab](controls-guide#s2) to style a control. For a larger tool, jump to [tables and trees](tables), [text editing](editing) or [multiple windows](windows). If you have a 0.3.1 app, read the [migration guide](migration) first.
+## Use this site
+Press `Ctrl K` or `/` to search headings, types and methods. Try `on_value_change`. Switching language keeps the current page and section. Blocks with line ranges are excerpts. Find the complete programs in [Examples](examples).
+> This site covers the 0.4.0 development version. Check [platform status](status) before committing to a target. See the [stable site](stable) for the released version.
+
+# install Installation and quick start
+Run an example from a checkout, then build a separate application. Both paths use the same local source.
+## Prepare a checkout
+Use Rust 1.92 or newer, Cargo and a system linker. An MSVC build on Windows needs C++ build tools. On macOS install the command line developer tools. Linux window examples need a graphical session. Use the headless test on a terminal.
+Use a `dev/0.4` checkout containing these docs in a directory called `Meneau`. Run these commands at the repository root. The first build downloads dependencies.
+```shell
+rustc --version
+cargo run --locked -p meneau --no-default-features --features window,software --example controls
+```
+Press Start. Drag the slider to change the interval and press Pause. Seeing this window confirms that the native host and software renderer are connected.
+@image timer Controls
+## Create a separate app
+[Download the starter](starter) and place `meneau-lab` beside `Meneau`. Alternatively copy the manifest from `docs/portal/programs` into a new sibling directory and put the Rust files in its `src/bin` folder.
+@manifest
+The path points to the facade crate. Adjust it if your checkout lives elsewhere. The snapshot program needs `ui-testing`. A regular desktop app can use just `window` and `software`.
+```shell
+cd ../meneau-lab
+cargo run --bin hello
+cargo test --bins
+```
+## Check your setup
+Close the counter before running the tests. Eight checks cover identity, undo, commands and keyboard focus among other behaviors. For a missing `meneau` dependency check the sibling paths. For a missing `desktop` import check [features](features).
+> This preview uses a local path dependency. The starter contains the examples. Building them requires the Meneau workspace and its dependencies.
+
+# first Your first window
+Build a counter from a blank file. One value controls both the visible number and whether Reset is available.
+## Try it
+Click Add twice and then reset. The native version starts at zero and disables Reset at zero. The browser demo models the count.
+@demo hello
+## Copy the full program
+Open `src/bin/hello.rs` in the starter. This is the entire file. Save it and run `cargo run --bin hello`.
+@program hello
+## Follow the event
+`SingleWindow::new` takes the title, initial size, application and initial state. `Counter` has no fields of its own. `type State = u32` lets the host supply the count separately.
+`ui.row` lays children out from left to right. `on_click` binds an action and finishes the button. Text ends with `build`. `apply` takes a mutable count. The next projection recalculates whether Reset is disabled.
+## Change one thing
+Change `saturating_add(1)` to `saturating_add(5)`. Click twice to reach ten. Tab to Reset and press Space to return to zero.
+@quiz What can go wrong if addition runs inside view?|The button always grows|*An unrelated projection can change the count|Every paint opens a window|Projection can run again after a theme or state change.
+@api view-AppProjection desktop-SingleWindow widgets-Button
+
+# checklist Build a checklist
+Add completion, progress and a reset button. Reverse the list and verify that actions still target the right tasks.
+## Keep state small
+Each task stores an ID, a title and a completion flag. Derive the total and progress on demand. Protect the denominator with `max(1)` when the last item is removed.
+@slice checklist 3 13
+@demo checklist
+## Connect identity to actions
+`key` tells the framework which row to reuse. `Action::Toggle` tells the app which record to update. Use the same business ID for both. They serve separate purposes.
+@slice checklist 35 54
+## Verify a reorder
+Run `cargo run --bin checklist`. Toggle any row and observe progress. The test below reverses the list before toggling the original first task. An action that stored an index would fail the assertion.
+```shell
+cargo test --bin checklist identity_survives_reordering
+```
+@slice checklist 72 78
+## Exercise — hide completed tasks
+Add a `hide_done` flag and filter only when creating rows. Calculate progress from the full collection. Changing the filter should leave progress untouched. For tens of thousands of rows move to [virtual lists](lists).
+@quiz Which key survives a sort?|Current index|Title length|*A persistent task ID|Sibling keys must be unique and retain their meaning after reordering.
+
+# thinking The mental model
+Separate application state, a temporary description and the node that survives a frame. This distinction determines what to keep and when to project.
+## Trace an update
+`view` borrows state and returns a temporary `Node`. Once child order is known, the kernel matches existing nodes using kind and sibling keys. A match preserves identity and can reuse layout work.
+The kernel owns pointer capture and pressed state. A valid release creates a `Delivery` with mount identity. The region checks that the binding is still current before handing it to the application.
+## Choose an identity
+| Identity | Lifetime | Use |
+| --- | --- | --- |
+| `Node` | One build | Pass children to a parent |
+| Business key | Within a parent | Reuse a row after sorting |
+| `NodeId` | A live node in its kernel | Inspect bounds or focus |
+| `MountId` | One mount | Reject late worker results |
+| `DataVersion` | One region | Skip unchanged inputs |
+
+## Start with the default update policy
+Start a form with `SingleWindow`. Split it into [regions](regions) when the inspector shows an action reprojecting unrelated panels. Keep `Node` out of persistent models and asynchronous messages.
+@api kernel-Delivery view-Region kernel-MountId
+
+
+# composition Compose controls
+Break a screen into readable pieces. Each component takes explicit data and returns a Node that fits into a layout.
+## Pick a builder
+Import `WidgetExt` with `meneau::prelude::*`. Finish a clickable control with `on_click` and a display element with `build`. Both return a `Node`, so they can share an array.
+@slice hello 14 29
+## Extract a row
+In the checklist program, move the checkbox expression to a function called `task_row`. Give it a `&Task` and a `&ViewBuilder<'_, Action>` and return `Node`. Borrow the task to show the title and send only its ID in the action.
+@slice checklist 37 41
+If a component has its own action enum, map it to the parent action at the boundary. Low-level bindings can use `map_action`. The title, icon and progress in one row can read the same state.
+## Preserve identity
+Call the builder once for each occurrence. Attaching the same `Node` twice is invalid. Duplicate keys among siblings produce `DuplicateKey` and leave the last successful projection’s action table intact.
+@api widgets-WidgetExt view-ViewBuilder kernel-ProjectionError
+
+# controls-guide Control finder
+Choose a builder by task. Follow any method to its arguments, return value and trait.
+Browse the [control gallery](catalog) to choose a control by appearance.
+## Buttons and commands
+Create a primary button in one chain in `view`. State drives both text and icon. Change the height and horizontal padding in the timer and check that the label still fits when paused.
+@slice controls 24 31
+`on_click` returns a node ready for layout. Set typography, corners, state colors and disabled conditions before that call. Explore [all Button methods](ref-widgets-Button) and [styling](style).
+@controls button icon_button toolbar link
+## Button lab
+Change the variant, icon and corners, then click Add. Disable it and check that clicks no longer increment the count. The code updates as you change the settings.
+@playground
+Select Full program, copy the code into `src/bin/hello.rs` in the [starter](install) and run `cargo run --bin hello`. In the native window, Reset still follows the count. Try adding `.disabled(*count >= 5)` to Add to enforce a limit.
+## Forms and navigation
+See [forms](forms) to learn how an application handles proposed values.
+@controls checkbox switch radio_group radio slider tabs tab
+## Layout and spacing
+Choose a direction with [row or column](layout), then set gaps and padding.
+@controls row column grid layers panel spacer divider
+## Text, images and feedback
+For editable content, keep track of the caret and composition as described in [text editing](editing).
+@controls text rich_text markdown icon image badge progress tooltip toast
+## Lists, tables and trees
+When only some rows are visible, see [virtual lists](lists) and [sorting](tables).
+@controls list list_item virtual_list tree_view tree_item table data_grid
+## Menus and overlays
+Follow [menus](menus) through the full open, commit and dismiss cycle.
+@controls menu_button menu menu_item select list_box option popover backdrop dialog
+
+# layout Layout and sizing
+Keep a title on the left and actions on the right while allowing the middle to resize.
+## Distribute free space
+The caption in Controls gives spare space to `spacer`. The speed row gives `grow` to the slider. Narrow the window. The caption gap shrinks while the track changes length.
+@slice controls 39 54
+@slice controls 69 95
+## Spacing and alignment
+| Goal | Builder | Check |
+| --- | --- | --- |
+| Between children | `gap(12)` | No extra space at edges |
+| Inset content | `padding_x(16)` | Counts toward sizing |
+| Center a row vertically | `align_center()` | Aligns the cross axis |
+| Center on main axis | `justify_center()` | Requires free space |
+| Columns | `grid(3, children)` | Check text at narrow widths |
+
+## Handle long content
+Give the parent a definite width. Use `ellipsis` for one line and `wrap` on a row of buttons. `clip` constrains overflow. Reserve `at(Rect)` for canvases, selections and items with known geometry.
+@quiz Which element should grow with the window?|The spacer|*The slider|The fixed label|The element with growth weight receives the free space.
+@api widgets-Stack widgets-Text kernel-Rect
+
+# style Theme, text and icons
+Centralize visual choices in the theme and keep hover, press, focus and disabled feedback intact.
+## Use semantic colors
+Pair `accent` with `on_accent` and `selected` with `on_selected`. Use `background` for the window and `muted` for secondary text. When overriding a button fill, inspect the foreground and disabled state in both themes.
+@slice settings 47 57
+`dynamic_theme` resolves colors from application state. Scope a panel override with `ViewBuilder::themed`. A density change affects heights, gaps and layout caches.
+## Text and icons
+`font_size`, `line_height` and `weight` influence measurement. Leave room for CJK characters and accents. Use `accent` to highlight one word. See [Rich text and Markdown](rich). Give icon buttons an action-oriented name.
+@slice controls 55 67
+## Style a control
+Use `primary` for the main action and `ghost` for secondary ones. `rounded_full` derives the radius from final dimensions. Apply `gradient` and `shadow` on the button. Tab into it and check that neither the shadow nor focus outline is clipped.
+@image gallery Gallery
+@api theme-Theme theme-Metrics widgets-Icon widgets-Button
+
+# rich Rich text and Markdown
+Highlight one word in a title with one call. This build report shows four ways to style text.
+@slice rich 11 11
+@image rich Build report
+## 1. Specify a color
+Pass the prefix to `ui.text` to inherit the theme foreground. Use `span` for the part that changes color. The original `ui.rich_text()` starts empty and is useful when appending content in a loop.
+@slice rich 10 13
+## 2. Use the theme
+`accent` and `muted` append text using theme colors. `append` resumes the base style. Try `ui.text("Found ").accent(128).append(" files in ").muted("0.32s").build()`. Numbers work directly.
+`title()` is equivalent to `h2()`. Use `h1()` for page headings, `body()` for ordinary text and `caption()` for small labels. Each sets size, line height and weight. Apply individual overrides after the preset. Call `secondary()` to mute the entire label.
+## 3. Combine dynamic values
+`use meneau::prelude::*;` imports `rich!`. It borrows values in order and keeps UTF-8 ranges intact. You can pass a string field directly from borrowed state and reuse a rich label with `ui.text(&label)`. Stars and brackets inside values stay literal, which is useful for chat messages, paths and search results.
+@slice rich 15 17
+Inline markers include `bold`, `italic`, `accent`, `muted`, `underline` and `strike`. To apply several attributes to a single range, pass a `SpanStyle` to `styled`. This shortcut hint is visual. Bind the command separately.
+@slice rich 23 29
+Buttons, checkboxes, tabs, tree items, badges and notifications accept the same `rich!` value. Try `ui.button(rich!("Save ", bold(2), " items")).on_click(Action::Save)`. The default accessible name uses the combined plain text. Disabled buttons retain the disabled palette.
+For syntax highlighting, pass tokens to `ui.rich_text().spans(tokens).build()`. Each iterator item can be a `(&str, Color)` or `(&str, SpanStyle)` pair.
+## 4. Display Markdown
+`ui.markdown` lays out paragraphs, headings, lists, quotes and code blocks in a column. Each block uses the same rich text measurement and rendering. Double stars mark strong text. For theme color use `accent`. Links show their labels and images contribute alt text. The control never navigates, downloads resources or executes HTML. Task markers are read-only.
+@slice rich 19 21
+## Fit the available width
+In a constrained container, `wrap()` allows line breaks and `ellipsis()` truncates a single line. The last call wins. Markdown wraps automatically. `card()` sets a panel fill, corner radius, padding and gap from the theme. Override them individually as needed.
+@slice rich 31 42
+Run `cargo run --locked --bin rich` in the [starter](starter). Replace `128` with a larger value and narrow the card. Add `wrap()` to the file count and compare.
+@api widgets-Text widgets-rich widgets-RichText widgets-SpanStyle widgets-Stack
+@quiz How can you highlight a user name containing literal stars?|Insert it into Markdown|*Append the name using accent|Apply bold to the whole line|The accent method displays literal values without parsing formatting.
+
+# locale Localization and language changes
+Select the right message, number and plural form across languages.
+## Register catalogs
+Run `cargo run --bin locale` in the starter. The app selects `zh-CN` and resolves a message from `zh`. The Chinese catalog has no Undo message, so the fallback supplies English. Switch to English and check the forms for 1 and 2.
+@program locale
+Use `{count} 个文件` directly for the single Chinese form. A plural set needs at least two nonempty lines, each with a valid selector, including an `other` form. A single line keeps a literal `other:` prefix.
+## Store language in the application
+Keep the language preference in the app. On a language action update the `Localizer` and advance revisions for regions containing visible text. Resolve keys during `view`. Key menus, tabs and rows by business identity to keep focus through a language change.
+The example uses `unwrap` to fail the test on an unexpected omission. When reading user catalogs, handle invalid tags and missing keys. Consider displaying the raw key and logging the missing locale.
+## Check length and direction
+Test short labels, long labels and mixed scripts. Update accessible names and inspect truncation, popup menus and shortcut hints. Read `Localizer::direction` and verify reading order and layout in each target language.
+@api i18n-Locale i18n-Catalog i18n-Localizer i18n-PluralRule
+
+# actions Events and actions
+Turn pointer, keyboard and accessibility input into application actions. Separate input devices from testable state changes.
+## Bind and apply
+An `Action` can carry a typed payload. The slider proposes a new value. The theme switch requests a toggle. The copy button queues a system clipboard write.
+@slice settings 16 45
+## Find the activation owner
+A click on a button icon can geometrically hit its child. Activation belongs to the button. An independent button inside a row retains its own action. Bind the row to handle a click in unused space.
+The captured control owns a drag. A regular button does not activate on an outside release. Captured range values clamp at the endpoints. Drop temporary drag state when the window loses focus.
+## Reject stale deliveries
+In a custom host, route `Delivery` through the owning region’s `take_action` or `dispatch`. A new projection may reuse an action index for another record even on the same mount. Resolve the application action before starting asynchronous work.
+@api kernel-Delivery view-Region view-Command
+
+# forms Forms and controlled values
+Build preferences that accept pointer, keyboard and accessible input against one state.
+## Who owns each value?
+The app stores checkbox, switch, radio and tab values. The kernel tracks press, hover and focus. Two density choices can share one Boolean so both radios cannot be checked simultaneously.
+@slice gallery 182 195
+## Make a range adjustable
+Drag the range, then try the arrow keys. The browser simulation displays a percentage. The native program receives a normalized `f32`.
+@demo settings
+@slice settings 22 29
+`step(0.05)` controls keyboard and accessible increments. Native drags are continuous. Home and End reach the endpoints. PageUp and PageDown move ten steps. For integer percentages, round the proposal in `apply` before storing it.
+## Diagnose a value that snaps back
+Store the proposal in the field read by the next `view`. Otherwise each projection will restore the old value. `on_change` is a static binding for custom hosts. Use `on_value_change` with `SingleWindow` for numeric updates.
+@quiz What should a projection pass after the app rejects a proposal?|The proposed value|*The last accepted value|The app decides which values it accepts.
+@api widgets-Slider widgets-WidgetExt
+
+# menus Menus, selects and dialogs
+Open a surface at its trigger, constrain interaction and return focus when it closes.
+## Open and position
+Store the open menu in state. Append the popup last at the root so it draws above the content. `PopupAnchor::Opener` follows the trigger. `Context` can use the secondary-click location.
+@slice gallery 303 315
+@image menus Gallery · Actions
+## Move focus and commit
+Pair `select` with `list_box` and `option`. Arrows move focus. Enter or Space commits. Escape or an outside click dismisses the popup. Change both the value and open state when accepting a choice.
+@slice gallery 273 281
+## Confirm a destructive action
+Center a dialog with `backdrop`. Put Cancel first. Bind `on_dismiss` to the same action as Cancel. If composition is active, cancel preedit before dismissing the dialog.
+@slice gallery 318 336
+@api widgets-PopupAnchor widgets-Stack kernel-Kernel
+
+# keyboard Keyboard and accessibility
+Complete a workflow using the keyboard and verify what assistive technology can discover and invoke.
+## One Tab stop per button group
+Wrap direct button children in `toolbar`. Tab enters the group. Arrows, Home and End move within it. Reentry restores the last available button. Mixed toolbars keep separate Tab stops for fields and ranges.
+@slice controls 55 67
+## Choose useful names
+`icon_button(Icon::Minus, "Slower")` names the action. `name` can override a visible label. Mark duplicate graphics as `decorative` while keeping interactive descendants outside that subtree. A `toast` exposes a polite live region.
+## Audit a workflow
+Open Gallery. Tab to the density select, open it with Down and cancel with Escape. Open Reset settings and cycle with Tab. Focus should stay in the dialog and return to the opener after dismissal.
+```shell
+cargo test --locked -p meneau --all-features --test route_e widget_contracts
+```
+Headless tests can assert roles, labels, values, focus and actions. Speech order in a real screen reader and system IME candidate windows need [device checks](status).
+@api kernel-Kernel kernel-Props test-Session
+
+
+# state State and derived values
+Choose what to persist, what to derive during projection and when to split off a region.
+## Describe the UI with data
+The timer stores running state, a tick count and a speed. Its label follows the running state and its interval follows speed. Storing a separate label would create another value to maintain on pause and reset.
+@slice controls 24 31
+## Keep writes together
+Represent reset, timer ticks and speed changes in one enum. Clamp values at the update boundary and calculate the duration in a pure function. The same rule can apply to a value loaded from preferences later.
+@slice controls 97 104
+@slice controls 106 108
+## Separate data from interaction
+Share documents and images at the application level. Give each view an independent scroll anchor. Focus, hover and capture follow mount lifetimes. Keep those identities out of persisted settings.
+Check the document revision before accepting a background result. If a busy tab slows other panels, see [region versions](regions).
+@quiz Where should the completed count live?|On each row|*Derive it from the collection|Inside the button|The task list determines the count. Cache the result by revision if computation becomes expensive.
+@api view-AppProjection view-Region kernel-DataVersion
+
+# effects Subscriptions and effects
+Use the host for wakeups and delivery. Start with a pausable timer, then handle one-shot commands and worker results.
+## Declare a timer
+Run `cargo run --locked -p meneau --example controls`. Pause, change speed several times, then resume. The counter stays fixed while paused and uses the new interval on restart.
+@slice controls 135 138
+Keep each subscription key unique and stable within its mount. An unchanged key and period preserve the deadline. Omit the declaration or use `when(false)` to cancel. Reenabling starts a fresh period. Late timers deliver once.
+## Test a system operation as data
+`apply` appends to `CommandQueue`. Inspect the queue directly in a test. This test leaves the system clipboard untouched.
+Import the prelude to use `q.copy_text(value)` for copying, `q.after(mount, delay, action)` for a one-shot timer, `q.spawn(mount, future)` for asynchronous actions and `q.request_focus(window)` for focus.
+For native dialogs use `q.dialog(window, mount, id, request, reply)`. The last argument maps the dialog result to an action.
+@slice settings 59 66
+## Handle worker completion
+In `DesktopProgram::effects` call `Effects::spawn` with a live `MountId`, a worker that owns its inputs and a completion function. Take the pending request before spawning to avoid launching a worker every frame.
+Unmounting drops a late result. Work already in progress may continue. Check an application cancellation flag in costly jobs. Use request numbers within a mount so earlier search results cannot replace newer ones.
+| Return value | When to use it |
+| --- | --- |
+| `Idle` | Ignore an obsolete result |
+| `Paint` | A direct patch changed paint with fixed geometry |
+| `Project` | The current window has new projection inputs |
+| `Windows` | Reconcile windows and shared state |
+
+@api view-Subscription view-Command desktop-Effects desktop-Refresh
+
+# lists Virtual lists
+Create nodes only for what is visible. A paged file browser illustrates total size, visible range and stable identity.
+## Provide a read-only source
+The `rows` program creates filenames on demand instead of allocating one million strings. Record order is fixed, so its number is stable. For sortable files, read an ID from the underlying record.
+@slice rows 16 34
+## Choose a mounted range
+`ui.virtual_list(files, first, PAGE, 0)` builds the current page. The last argument is prefetch on each side. A page of six with two prefetched rows can mount up to ten rows away from the boundaries. Data fetching remains application-owned.
+@slice rows 39 58
+## Measure variable heights
+For chat messages, build cumulative heights with `RowHeights::sync`. Call `visible(y, height)` to binary search the viewport. Keep the layout version on append, use `invalidate_from` for an edited message and change the version when width or font changes.
+> Duplicate sibling keys reject the projection. Inspect sibling IDs first. A random key forces a new mount on every refresh.
+@api widgets-VirtualListSource widgets-RowHeights widgets-project_rows
+
+# tables Trees and tables
+Build a project browser. Select a folder in a tree and sort a paged table while keeping the selected record.
+## Flatten the visible tree
+Compute visible order from expansion state. Depth starts at zero. Use `None` for a leaf and `Some(open)` for a branch. Right opens a branch or enters a child. Left collapses it or reaches the parent.
+@slice gallery 142 152
+@image collections Gallery · Collections
+## Project a sorted page
+`page(first, size)` takes a zero-based row offset. Both the key and cell callbacks receive absolute row indices. Resolve both through the same permutation or selection will drift away from the visible row.
+@slice gallery 159 175
+## Apply the requested sort
+A column header sends `GridAction::Sort`. Rebuild the permutation and return to the first page. For server-side pages, verify the sort specification and request number before replacing rows.
+@slice gallery 357 370
+@api widgets-DataGrid widgets-GridAction widgets-GridSort
+
+# editing Text input and code editing
+Verify composition and undo before connecting a buffer to a field or code view. The app owns text and the view resolves geometry.
+## Understand composition
+Run `cargo run --bin edit` from the starter. The program checks that a comment command preserves CRLF. It then displays Chinese composition over a selection while keeping the original text readable until commit.
+@program edit
+## Wire desktop input
+Use `TextInput::single_line` or `multi_line` on the focused field’s native events. Use `TextArea::layout` with the font and scale used for drawing. Give `Kernel::set_caret` a local caret rectangle. Avoid mapping temporary preedit offsets onto the source.
+The editor example sends run-relative selection and caret geometry to the kernel. AccessKit positions use character indices within a run. Source offsets use raw UTF-8 bytes. Convert at boundaries for CRLF, emoji and combining characters.
+@slice editor 369 377
+## Handle long lines and syntax
+Keep a separate `CodeViewport` or `WrappedViewport` per view. Wrapping changes visual rows only. `CodeLayout::colorize` gives visible windows to a simple lexer. The default checkpoint interval is 4096 bytes. Maintain parser state for syntax spanning blocks.
+Call `mark_saved` after a successful write. `is_modified` tracks distance from the save point. The line index uses blocks but text remains contiguous. Consider a bounded `DocumentSnapshot` implementation for larger files.
+## Let the owner approve edits
+Run `cargo run --locked -p meneau --example guarded_editor`. Bind a `ControlledEditor` to each live mount. Forward keyboard, IME and blur through `TextInput::route_controlled`. Preedit changes only the display. For `EditorResponse::Edit`, call `TextBuffer::apply_pending` and send the commit to every view of the document with `observe`. If that returns true, reset native composition with `Kernel::cancel_ime`.
+For custom rope storage, check `PendingEdit::resolve` immediately before committing. Limit visible lines and bytes with `ControlledTextArea::lines`. Page very long lines using `new` with a byte range bounded by grapheme breaks. Convert local hits using `absolute`.
+@api editor-ControlledEditor editor-PendingEdit widgets-ControlledTextArea desktop-EditorResponse
+@api desktop-TextInput editor-TextBuffer widgets-TextArea widgets-WrappedViewport widgets-Highlights editor-DocumentSnapshot
+
+# regions Regions and incremental updates
+Use a headless experiment to separate projection, reconciliation, layout and painting costs.
+## Skip unchanged versions
+Run `cargo run --bin regions` from the starter. Three requests use versions 1, 1 and 2. The second skips the closure. Change the last 2 to 1 and predict the assertion.
+@program regions
+## Choose update boundaries
+Treat the toolbar, editor and status bar as candidate regions. Check `regions_reprojected` for one keystroke. Split a region when you can track its inputs independently.
+Cover all visible inputs in the version, including selection, filters and locale. Rebuild bindings when their business targets change. Call `invalidate` to force the next build.
+## Patch fixed geometry
+For an absolutely positioned fixed-size countdown, try `set_fixed_text`. If it returns false, project again so layout can remeasure. Acknowledge a frame after successful presentation and use `retry_frame` on failure. The desktop host manages receipts for you.
+@quiz A filter changed but the data version did not. How do you prevent stale results?|Wait a frame|*Include filters in the version or invalidate|Only scroll|The application owns the region version contract.
+## Manage several panels
+Keep plain Rust data in `Store::new(workspace)`. One `store.update([Scope::Code, Scope::Status], |s| s.save())` gives both scopes one revision. Give `store.project` a fixed set of dependencies. On a document switch, update a topology dependency or call `region.invalidate()`. An empty scope array means all.
+Capture `store.ticket(Scope::Code)` before starting work. Deliver results with `store.complete(ticket, [Scope::Status], |s| s.apply(result))`. Update the document scope on close so late results return None.
+@api view-Store view-StateTicket
+@api view-Region kernel-Kernel kernel-KernelDiagnostics
+
+# workspace Workspace and docking
+Keep the pane tree as validated data. Preview a drag and commit one operation on drop.
+## Start with data
+`PaneGraph` stores groups and split ratios by stable ID. `apply` validates an operation, updates the graph and returns its previous state. This program splits a pane and then simulates a missing drop target.
+@program panes
+## Try it in Workbench
+```shell
+cargo run --locked -p meneau --example workbench
+```
+Drag a divider and cancel with Escape. Move a tab to another panel or focus it and press Ctrl+Shift+PageDown. Ctrl+Z can undo the last move while the graph stays unchanged and no window creation is pending.
+@image dock Workbench
+## Persist and restore
+Serialize the application graph and document identities. Run `validate` after loading to detect invalid references, cycles and duplicate IDs. Fall back to a single pane on failure. Detaching a tab also requires a window creation result.
+@api view-PaneGraph view-DockOp widgets-DockDrag widgets-DockResize
+
+# windows Windows and the host
+Detach a preview from the main workbench and bring it back. Give the document, view and native window separate lifetimes.
+## Start with a single window
+A form or small utility can stay with `SingleWindow`. Use `DesktopProgram` for shared documents, independently refreshed windows or custom tray menu events. Keep the document and tab order in the app. Key layout, scale and focus by `WindowKey`.
+```shell
+cargo run --locked -p meneau --example workbench
+```
+Press F4 to open the preview. Move it, close it and press F4 again. Check that you still have the same document. Move between displays at different scale factors and verify the drag targets.
+## Requests and results
+Creation and focus are commands to the host. Wait for the creation event before committing a docking change. Release the corresponding views when a window is destroyed. The example uses `mem::take` to drain pending commands exactly once.
+@slice workbench 465 493
+## Closing the last window
+If the app can live in the tray, expose an explicit quit action and test waking it with zero windows. Use `--tray-smoke` on a platform with tray support. Keep an exit path on platforms without a tray.
+@example workbench
+## Guard closing and manage the tray
+Use `SingleWindow::on_close` or implement `DesktopProgram::close_requested`. Return `CloseDecision::confirm("Close", "Discard unsaved changes?")` to require an affirmative reply. To save first, retain the request, return `Defer`, verify the saved revision and call `request.resolve(allow)`. Keep the window in the desired set while waiting.
+On Windows register `TrayOptions` using `with_tray` or `DesktopProgram::tray`. Return `HideToTray` only when `request.can_hide()` is true. Icon invalidation restores hidden windows. Use ordinary closing elsewhere.
+@api desktop-CloseRequest desktop-CloseDecision desktop-TrayOptions
+@api desktop-DesktopProgram desktop-Effects desktop-Refresh
+
+# graphics Embed a GPU viewport
+Display live graphics alongside ordinary controls. Use layout for drawing bounds and let the viewport own its graphics resources.
+## Run the two-window example
+```shell
+cargo run --locked -p meneau --example gpu_studio -- --smoke
+```
+Use a graphical session with an available GPU adapter. Omit `--smoke` to keep the app running. Drag each model and resize one window. Check that the second window retains its own state.
+## Read bounds from layout
+At composition time, read bounds from a mounted node in the current kernel. Pass the bounds, scale and device generation to `draw_viewport`. Draw annotations over the mesh. An animation confined to a viewport can leave the widget tree intact.
+@slice gpu_studio 374 393
+## Recover from device loss
+Tell every mesh to drop old resources, advance the generation, then restore each mesh with the new device and invalidate its region. Retain model and camera data in the application so buffers can be recreated.
+@slice gpu_studio 245 265
+@example mesh
+@api desktop-Graphics render-GpuViewport render-GpuRenderer render-DeviceGeneration
+
+# performance Measure and optimize
+Separate the cost of rebuilding a view, drawing it and waiting between presentations before choosing an optimization.
+## Collect a repeatable sample
+```shell
+cargo run --release --locked -p meneau --example gpu_studio -- --measure
+```
+Record the revision, backend, refresh rates and placement of each window. Compare a single display with split placement. Keep both windows visible and profiling off. Each window warms up for 30 frames. Results in microseconds appear once both windows have at least 240 intervals.
+@slice gpu_studio 418 445
+## Interpret P99
+Divide microseconds by 1000 to get milliseconds. One frame at 120 Hz takes about 8.33 ms. With 60 Hz synchronization, refreshes already occur about 16.67 ms apart. Missing one can put the next interval near 33 ms. Intervals alone cannot identify GPU time.
+The designated Windows DX12 machine uses an RTX 5080 with 200 Hz primary and 144 Hz secondary displays. This regression run measured the time between host presentation callbacks. Display latency requires a separate measurement.
+
+| Placement | First P99 | Second P99 |
+| --- | --- | --- |
+| Both primary | 4.352 ms | 4.192 ms |
+| Split | 4.457 ms | 3.940 ms |
+| Both secondary | 5.503 ms | 6.226 ms |
+
+## Choose a signal
+If idle views keep rebuilding, check [region versions](regions) and [subscriptions](effects). With zero view calls, check for repeated resource preparation. For slowdowns across displays, log refresh rates and presentation modes separately and [inspect](inspector) unusual frames.
+@quiz One interval hit 9.696 ms and P99 was 5.503 ms. Did this window meet an 8.33 ms P99 budget?|*Yes|No|P99 measures a percentile of the distribution. Track the maximum separately.
+@api kernel-KernelDiagnostics
+
+# testing Headless tests and snapshots
+Verify the action, focus semantics and pixels of a keyboard interaction without opening a native window.
+## Reproduce a user action
+Run `cargo test --bin snapshot` in the starter. Create a fixed-size session and project one button. Take a snapshot, then press Tab and Enter. Expect action 1 and a visible focus ring.
+@program snapshot
+## Choose an assertion
+Assert action ownership first, then focus semantics, then pixels. Remove Tab and run the test again. It should fail when no control has focus. Restore Tab, disable the button, and change the test to assert it cannot be activated.
+## Make regression tests predictable
+Fix fonts, locale, scale and viewport size when comparing images across machines. A pixel difference only proves that something changed. Check candidate windows, assistive technology and display scaling in real windows.
+@api test-Session view-Region
+
+# inspector Use the inspector
+Observe a running application from a second terminal. Trace an update through its window, node and frame.
+## Connect two processes
+Start the app at the workspace root and leave the window open. Both processes use `local` as the session name.
+```shell
+cargo run --locked -p meneau --features devtools --example workbench -- --inspect=local
+```
+Inspect the node tree from a second terminal. Omit `--tree` for the default output.
+```shell
+cargo run --locked -p meneau --features devtools --bin meneau-inspector -- local --tree
+```
+Open the preview with F4 and inspect the tree again. Separate windows first, then locate the same control and compare its bounds and state. On connection failure check the session name, feature flags and whether the app is still running.
+## Instrument a host
+With the feature enabled, the app still needs to create a server and submit observations in `inspect`. Here is the GPU example’s callback. Enable observation for local debugging only. Review application details before sharing diagnostics.
+@slice gpu_studio 394 399
+## Profile the GPU
+```shell
+cargo run --locked -p meneau --example gpu_studio -- --profile --smoke
+```
+Profile separately and check what timing data the adapter actually provides. `--measure` disables profiling to keep presentation intervals comparable.
+@api devtools-Timeline desktop-ipc-Server
+
+# features Features and dependencies
+Choose the host and backends your app needs. Inspect resolved features from a standalone consumer.
+## Choose features
+The default set is `window`, `render`, `software` and `theme-config`. This table describes the `meneau` facade.
+
+| Feature | Use |
+| --- | --- |
+| `window` | Native windows and event loop |
+| `software` | CPU drawing |
+| `render` | wgpu backend and custom GPU viewports |
+| `theme-config` | Theme configuration |
+| `ui-testing` | Headless tests with software rendering |
+| `devtools` | Diagnostics and inspector integration |
+| `asset-reload` | Forward asset reload to enabled render or window dependencies |
+
+## Verify a minimal build
+Check the bare facade and a desktop combination separately at the workspace root. Cargo unifies features, so other packages in a build can enable additional ones.
+```shell
+cargo check --locked -p meneau --lib --no-default-features
+cargo check --locked -p meneau --lib --no-default-features --features window,software
+cargo tree --locked -p meneau --no-default-features --features window,software -e features
+```
+## Read the API reference
+The [API reference](api) uses all features. For a missing item, check its module and feature flag, then run `cargo tree -e features` with your application's own manifest.
+@manifest
+
+# stability API stability and upgrades
+Check the level on each reference page when choosing an API. This guide covers source compatibility and upgrades in the 0.4 series.
+## Read the three levels
+| Level | Typical use | Upgrade policy |
+| --- | --- | --- |
+| Stable | Everyday widgets, application projection, subscriptions and single windows | Preserve calls and documented behavior throughout 0.4.x. Prefer additions in later minor versions and give callers a migration path first. |
+| Advanced | Custom hosts, raw nodes, rendering and input adapters | Compatibility checks cover 0.4.x. Review platform differences and migration notes at minor upgrades. |
+| Experimental | Runtime shader reload and Inspector IPC clients and servers | Expect changes. Isolate these calls, pin a tested revision and review the changelog. |
+
+Levels apply to declarations. Methods inherit the level of the owning type or trait. The `prelude` groups imports for convenience. For example, `Kernel` is Advanced. The `meneau-devtools/v1` protocol identifier is independent of the connection helpers. See [platform status](status) for hardware support.
+@api desktop-SingleWindow view-AppProjection view-CommandQueueExt widgets-WidgetExt kernel-Kernel desktop-ipc-Client
+## Choose maintainable call sites
+Start most windows with `SingleWindow` and `AppProjection`. Build controls in `view`, update state in `apply` and queue effects.
+@slice hello 14 29
+Text and button labels accept strings, numbers and rich text. For a `String` prefer `ui.text(&title)` or `ui.text(title.as_str())`. To reuse an existing `&mut String` after the call, reborrow it with `title.as_str()`.
+The early preview allowed `ui.text(title.as_ref())` because the argument had the concrete type `&str`. With rich labels Rust can report E0283. Use `title.as_str()` or bind `let label: &str = title.as_ref();` first. This also applies to buttons. For three-argument buttons see [migration](migration).
+## Respond to deprecation warnings
+Read the version and migration note, switch to the replacement and rerun your application tests. Deprecated Stable APIs remain available in 0.4.x. Announce removals at least one minor version ahead and include migration examples in both languages.
+Buttons and containers share `background`. Buttons also accept `fill`. The last call wins.
+`center()` and `align_center()` center across the flow. `centered()` centers along both axes. Slider `on_value_change` delivers the new fraction. `on_change` binds a fixed action for hosts reading the drag position themselves. Both pairs remain available.
+## Verify an upgrade
+Build with the same feature flags and target, then check keyboard input, focus and both themes. In the repository, `python scripts/api_compat.py consumers` runs historical programs and an independent caller. See `docs/api/0.4/README.md` for the full procedure.
+This policy covers Rust source from the 0.4 development baseline. It excludes binary ABI, independent dependency versions, platform driver behavior and exact pixels across devices. Start with [migration](migration) when coming from 0.3.1.
+
+# migration Migrate from 0.3.1
+Migrate one window on a separate branch. Capture the old first frame and behavior, and keep a runnable build of the previous version.
+## Get one window running
+Configure a local dependency using [installation](install). Split the window into initial state, `view` and `apply` and launch with `SingleWindow::new`. Display a title and one button using software rendering.
+@example hello
+## Move one responsibility at a time
+
+| Area | 0.4 approach | Regression check |
+| --- | --- | --- |
+| Manual nodes and callbacks | `ui.button(...).on_click(...)` | Tab then Enter |
+| List index | Stable application key | Sort between press and release |
+| Text field contents | `TextBuffer` or `DocumentSnapshot` | IME, undo and line breaks |
+| Timer thread | `Subscription::every` and `when` | Check wakeups after pausing |
+| Whole-window rebuild | Versioned `Region` | Inspect idle call counts |
+
+For the three-argument button from earlier development builds, use `keyed_button`. Retain business IDs across projections. Discard temporary nodes and action indices. Store original UTF-8 byte offsets and convert when interacting with the platform.
+## Before switching over
+Compare snapshots at the same size. Retest focus after dialogs, mixed scaling, late async results and reopened windows. Check [platform status](status) before scheduling deployment.
+@api widgets-WidgetExt desktop-SingleWindow editor-TextBuffer
+
+# troubleshooting Troubleshooting
+Start with a symptom and change one condition at a time. Reproduce it in a minimal program before returning to your app.
+## Missing dependency or module
+For `failed to load source for dependency` resolve the path from the starter's manifest. Verify it reaches `Meneau/crates/meneau/Cargo.toml`. For a missing `meneau::test` enable `ui-testing`. For a missing `ui.button` check that `meneau::prelude::*` is imported.
+## Clicks have no visible effect
+Log the action in `apply`. With no action, inspect disabled state, overlays and mount identity. With an action, check state changes, the refresh scope and region version. Observe skipped closures in the [region example](example-regions).
+## Clipped text or misplaced caret
+Check parent width and line height. Reproduce with emoji, combining marks and CRLF. Selections need valid byte boundaries in the original text. Use the [editing example](example-edit) to distinguish preedit from commit.
+## Blank window or long intervals
+Run the [headless test](testing) and then `controls` with software rendering. If only the GPU example fails, record the adapter, backend and device recovery log. For cross-display slowdowns follow [performance](performance) and measure each window independently.
+## Share a minimal reproduction
+Record `rustc -Vv`, revision, OS, feature set, reproduction command, expected and actual results. Include minimal source and screenshots with private data removed.
+
+# status Version and platform status
+This manual describes the 0.4.0 development version. The public stable version is 0.3.1.
+## Choose a version
+For released dependencies consult the [stable documentation](stable). To try new APIs, use source, examples and locally generated reference pages from the same checkout. The starter uses a local path dependency.
+## Scope of verification
+Development benchmarks include dual-window presentation on a designated Windows machine. Other devices, operating systems and native assistive technologies need separate testing. Platform and release signoff are pending. Release status is `NO-GO`.
+See `docs/verification/0.4.0-matrix.md` and `docs/verification/0.4.0-gate-signoff.md` in the repository. Begin an upgrade with the [migration checklist](migration).

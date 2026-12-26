@@ -1,6 +1,6 @@
 # The toolchain every contributor uses by default.
 #
-# The repository declares MSRV 1.89 in Cargo.toml and CI checks it with a
+# The repository declares MSRV 1.92 in Cargo.toml and CI checks it with a
 # separate job. rustup prefers this file over the default toolchain, so the
 # MSRV job sets RUSTUP_TOOLCHAIN explicitly; without that, adding this file
 # would silently make the MSRV job compile with stable.

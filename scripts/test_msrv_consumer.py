@@ -8,42 +8,42 @@ import unittest
 import msrv_consumer as msrv
 
 
-def has_rust_189() -> bool:
+def has_rust_192() -> bool:
     try:
-        out = subprocess.check_output(["rustc", "+1.89", "-vV"], text=True, stderr=subprocess.DEVNULL)
-        return "release: 1.89." in out
+        out = subprocess.check_output(["rustc", "+1.92", "-vV"], text=True, stderr=subprocess.DEVNULL)
+        return "release: 1.92." in out
     except (OSError, subprocess.CalledProcessError):
         return False
 
 
 class MsrvConsumerUnitTests(unittest.TestCase):
     def test_parse_semver_and_resolve_toolchain(self):
-        self.assertEqual(msrv.parse_semver_tuple("1.89"), (1, 89, 0))
-        self.assertEqual(msrv.parse_semver_tuple("1.89.0"), (1, 89, 0))
+        self.assertEqual(msrv.parse_semver_tuple("1.92"), (1, 92, 0))
+        self.assertEqual(msrv.parse_semver_tuple("1.92.0"), (1, 92, 0))
         self.assertEqual(msrv.parse_semver_tuple("5.4.1-alpha.1"), (5, 4, 1))
         with self.assertRaises(ValueError):
             msrv.parse_semver_tuple("not-a-version")
-        self.assertEqual(msrv.resolve_toolchain(None, {}), "1.89")
-        self.assertEqual(msrv.resolve_toolchain(None, {"RUSTUP_TOOLCHAIN": "1.89.0-x86_64-unknown-linux-gnu"}),
-                         "1.89.0-x86_64-unknown-linux-gnu")
-        self.assertEqual(msrv.resolve_toolchain("+1.89.0", {"RUSTUP_TOOLCHAIN": "stable"}), "1.89.0")
+        self.assertEqual(msrv.resolve_toolchain(None, {}), "1.92")
+        self.assertEqual(msrv.resolve_toolchain(None, {"RUSTUP_TOOLCHAIN": "1.92.0-x86_64-unknown-linux-gnu"}),
+                         "1.92.0-x86_64-unknown-linux-gnu")
+        self.assertEqual(msrv.resolve_toolchain("+1.92.0", {"RUSTUP_TOOLCHAIN": "stable"}), "1.92.0")
 
     def test_forbidden_flags_and_clean_env(self):
         for flag in ("--locked", "--offline", "--frozen", "--ignore-rust-version", "--ignore-rust-version=yes"):
             with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "forbidden flag"):
-                msrv.tool_cmd("cargo", "1.89", "check", flag)
-        cmd = msrv.tool_cmd("cargo", "1.89", "check", "--manifest-path", "/tmp/Cargo.toml")
-        self.assertEqual(cmd[:3], ["cargo", "+1.89", "check"])
+                msrv.tool_cmd("cargo", "1.92", "check", flag)
+        cmd = msrv.tool_cmd("cargo", "1.92", "check", "--manifest-path", "/tmp/Cargo.toml")
+        self.assertEqual(cmd[:3], ["cargo", "+1.92", "check"])
 
         with tempfile.TemporaryDirectory(prefix="meneau-msrv-env-") as tmp:
             env = msrv.clean_cargo_env(
                 Path(tmp) / "target",
-                "1.89.0",
+                "1.92.0",
                 base_env={"CARGO": "/custom/cargo", "RUSTC": "/custom/rustc", "PATH": "/usr/bin"},
             )
             self.assertNotIn("CARGO", env)
             self.assertNotIn("RUSTC", env)
-            self.assertEqual(env["RUSTUP_TOOLCHAIN"], "1.89.0")
+            self.assertEqual(env["RUSTUP_TOOLCHAIN"], "1.92.0")
             self.assertEqual(env["CARGO_TARGET_DIR"], str((Path(tmp) / "target").resolve()))
 
     def test_ensure_outside_workspace_rejects_inside_or_contaminated_ancestors(self):
@@ -75,7 +75,7 @@ class MsrvConsumerUnitTests(unittest.TestCase):
 
             m2024 = tomllib.loads((ed2024 / "Cargo.toml").read_text(encoding="utf-8"))
             self.assertEqual(m2024["package"]["edition"], "2024")
-            self.assertEqual(m2024["package"]["rust-version"], "1.89")
+            self.assertEqual(m2024["package"]["rust-version"], "1.92")
             self.assertEqual(m2024["workspace"]["resolver"], "3")
             self.assertTrue(Path(m2024["dependencies"]["meneau"]["path"]).is_dir())
 
@@ -85,10 +85,10 @@ class MsrvConsumerUnitTests(unittest.TestCase):
             self.assertEqual(m2021["workspace"]["resolver"], "2")
 
     def test_validate_resolved_metadata_and_tree_enforces_ceilings(self):
-        def make_graph(of_version="5.4.0", dep_msrv="1.89", dev_only_future=False):
+        def make_graph(of_version="5.4.0", dep_msrv="1.92", dev_only_future=False):
             packages = [
-                {"id": "root", "name": "meneau-msrv-consumer-ed2024-default", "version": "0.0.0", "rust_version": "1.89"},
-                {"id": "meneau", "name": "meneau", "version": "0.3.1", "rust_version": "1.89"},
+                {"id": "root", "name": "meneau-msrv-consumer-ed2024-default", "version": "0.0.0", "rust_version": "1.92"},
+                {"id": "meneau", "name": "meneau", "version": "0.3.1", "rust_version": "1.92"},
                 {"id": "dep", "name": "some-dep", "version": "1.0.0", "rust_version": dep_msrv},
             ]
             deps = [
@@ -111,7 +111,7 @@ class MsrvConsumerUnitTests(unittest.TestCase):
             return {"packages": packages, "resolve": {"nodes": nodes}}
 
         summary = msrv.validate_resolved_metadata(
-            make_graph(of_version="5.4.1", dep_msrv="1.89.0", dev_only_future=True),
+            make_graph(of_version="5.4.1", dep_msrv="1.92.0", dev_only_future=True),
             "meneau-msrv-consumer-ed2024-default",
             expect_ordered_float=True,
         )
@@ -124,9 +124,9 @@ class MsrvConsumerUnitTests(unittest.TestCase):
                 "meneau-msrv-consumer-ed2024-default",
                 expect_ordered_float=True,
             )
-        with self.assertRaisesRegex(ValueError, "rust-version 1.90"):
+        with self.assertRaisesRegex(ValueError, "rust-version 1.93"):
             msrv.validate_resolved_metadata(
-                make_graph(of_version="5.4.0", dep_msrv="1.90"),
+                make_graph(of_version="5.4.0", dep_msrv="1.93"),
                 "meneau-msrv-consumer-ed2024-default",
                 expect_ordered_float=True,
             )
@@ -142,10 +142,10 @@ class MsrvConsumerUnitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "5.5.0"):
             msrv.validate_tree_output("meneau v0.3.1\nordered-float v5.5.0\n", gpu_profile)
 
-    @unittest.skipUnless(has_rust_189(), "Rust 1.89 toolchain not installed")
-    def test_live_fresh_resolution_edition2024_and_edition2021_under_rust_189(self):
+    @unittest.skipUnless(has_rust_192(), "Rust 1.92 toolchain not installed")
+    def test_live_fresh_resolution_edition2024_and_edition2021_under_rust_192(self):
         results = msrv.run_consumer_suite(
-            toolchain="1.89",
+            toolchain="1.92",
             metadata_only=True,
             profiles=[
                 msrv.PROFILE_BY_SLUG["ed2024-default"],
@@ -154,7 +154,7 @@ class MsrvConsumerUnitTests(unittest.TestCase):
         )
         self.assertEqual(len(results), 2)
         for item in results:
-            self.assertTrue(item["rustc"].startswith("1.89."))
+            self.assertTrue(item["rustc"].startswith("1.92."))
             self.assertEqual(len(item["ordered_float"]), 1)
             self.assertLess(msrv.parse_semver_tuple(item["ordered_float"][0]), (5, 5, 0))
 

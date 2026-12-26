@@ -1,0 +1,265 @@
+#[non_exhaustive] pub enum meneau_window::TrayError
+#[non_exhaustive] pub enum meneau_window::TrayEvent
+#[non_exhaustive] pub enum meneau_window::TrayMenuEntry
+#[non_exhaustive] pub enum meneau_window::WindowError
+#[non_exhaustive] pub enum meneau_window::protocol::AppExitPolicy
+#[non_exhaustive] pub enum meneau_window::protocol::NativeAction
+#[non_exhaustive] pub enum meneau_window::protocol::WindowChange
+#[non_exhaustive] pub enum meneau_window::protocol::WindowEvent
+#[non_exhaustive] pub struct meneau_window::TrayConfig
+impl core::clone::Clone for meneau_window::SystemClipboard
+impl core::clone::Clone for meneau_window::TrayConfig
+impl core::clone::Clone for meneau_window::TrayError
+impl core::clone::Clone for meneau_window::TrayEvent
+impl core::clone::Clone for meneau_window::TrayMenuEntry
+impl core::clone::Clone for meneau_window::dialog::FileDialog
+impl core::clone::Clone for meneau_window::protocol::AppExitPolicy
+impl core::clone::Clone for meneau_window::protocol::CommandId
+impl core::clone::Clone for meneau_window::protocol::NativeAction
+impl core::clone::Clone for meneau_window::protocol::WindowCommand
+impl core::clone::Clone for meneau_window::protocol::WindowDesc
+impl core::clone::Clone for meneau_window::protocol::WindowEvent
+impl core::cmp::Eq for meneau_window::TrayError
+impl core::cmp::Eq for meneau_window::TrayEvent
+impl core::cmp::Eq for meneau_window::TrayMenuEntry
+impl core::cmp::Eq for meneau_window::protocol::AppExitPolicy
+impl core::cmp::Eq for meneau_window::protocol::CommandId
+impl core::cmp::Eq for meneau_window::protocol::WindowChange
+impl core::cmp::Eq for meneau_window::protocol::WindowDesc
+impl core::cmp::PartialEq for meneau_window::TrayError
+impl core::cmp::PartialEq for meneau_window::TrayEvent
+impl core::cmp::PartialEq for meneau_window::TrayMenuEntry
+impl core::cmp::PartialEq for meneau_window::protocol::AppExitPolicy
+impl core::cmp::PartialEq for meneau_window::protocol::CommandId
+impl core::cmp::PartialEq for meneau_window::protocol::WindowChange
+impl core::cmp::PartialEq for meneau_window::protocol::WindowDesc
+impl core::cmp::PartialEq for meneau_window::protocol::WindowEvent
+impl core::default::Default for meneau_window::SnapLayout
+impl core::default::Default for meneau_window::SystemClipboard
+impl core::default::Default for meneau_window::dialog::FileDialog
+impl core::default::Default for meneau_window::pointer::PointerAdapter
+impl core::default::Default for meneau_window::protocol::AppExitPolicy
+impl core::default::Default for meneau_window::protocol::WindowRegistry
+impl core::error::Error for meneau_window::TrayError
+impl core::error::Error for meneau_window::WindowError
+impl core::fmt::Debug for meneau_window::SystemClipboard
+impl core::fmt::Debug for meneau_window::SystemTray
+impl core::fmt::Debug for meneau_window::TrayConfig
+impl core::fmt::Debug for meneau_window::TrayError
+impl core::fmt::Debug for meneau_window::TrayEvent
+impl core::fmt::Debug for meneau_window::TrayMenuEntry
+impl core::fmt::Debug for meneau_window::WindowError
+impl core::fmt::Debug for meneau_window::protocol::AppExitPolicy
+impl core::fmt::Debug for meneau_window::protocol::CommandId
+impl core::fmt::Debug for meneau_window::protocol::NativeAction
+impl core::fmt::Debug for meneau_window::protocol::WindowChange
+impl core::fmt::Debug for meneau_window::protocol::WindowCommand
+impl core::fmt::Debug for meneau_window::protocol::WindowDesc
+impl core::fmt::Debug for meneau_window::protocol::WindowEvent
+impl core::fmt::Display for meneau_window::TrayError
+impl core::fmt::Display for meneau_window::WindowError
+impl core::hash::Hash for meneau_window::protocol::CommandId
+impl core::marker::Copy for meneau_window::SystemClipboard
+impl core::marker::Copy for meneau_window::TrayEvent
+impl core::marker::Copy for meneau_window::protocol::AppExitPolicy
+impl core::marker::Copy for meneau_window::protocol::CommandId
+impl core::marker::Copy for meneau_window::protocol::NativeAction
+impl core::marker::Copy for meneau_window::protocol::WindowCommand
+impl core::marker::StructuralPartialEq for meneau_window::TrayError
+impl core::marker::StructuralPartialEq for meneau_window::TrayEvent
+impl core::marker::StructuralPartialEq for meneau_window::TrayMenuEntry
+impl core::marker::StructuralPartialEq for meneau_window::protocol::AppExitPolicy
+impl core::marker::StructuralPartialEq for meneau_window::protocol::CommandId
+impl core::marker::StructuralPartialEq for meneau_window::protocol::WindowChange
+impl core::marker::StructuralPartialEq for meneau_window::protocol::WindowDesc
+impl core::marker::StructuralPartialEq for meneau_window::protocol::WindowEvent
+impl core::ops::drop::Drop for meneau_window::SystemTray
+impl meneau_core::clipboard::Clipboard for meneau_window::SystemClipboard
+impl meneau_window::SnapLayout
+impl meneau_window::SystemClipboard
+impl meneau_window::SystemTray
+impl meneau_window::TrayConfig
+impl meneau_window::dialog::DialogBackend for meneau_window::dialog::FileDialog
+impl meneau_window::dialog::FileDialog
+impl meneau_window::pointer::PointerAdapter
+impl meneau_window::protocol::WindowCommand
+impl meneau_window::protocol::WindowDesc
+impl meneau_window::protocol::WindowRegistry
+pub const fn meneau_window::SystemClipboard::new() -> Self
+pub const fn meneau_window::SystemTray::is_supported() -> bool
+pub fn meneau_window::SnapLayout::default() -> Self
+pub fn meneau_window::SnapLayout::new() -> Self
+pub fn meneau_window::SnapLayout::set_button(&self, core::option::Option<meneau_core::geometry::Rect>)
+pub fn meneau_window::SurfaceHost::attach(&mut self, alloc::rcs::arc::Arc<winit::window::Window>) -> core::result::Result<(), meneau_window::WindowError>
+pub fn meneau_window::SurfaceHost::detach(&mut self)
+pub fn meneau_window::SurfaceHost::present(&mut self) -> core::result::Result<(), meneau_window::WindowError>
+pub fn meneau_window::SurfaceHost::resize(&mut self, (u32, u32)) -> core::result::Result<(), meneau_window::WindowError>
+pub fn meneau_window::SystemClipboard::capability(&self, meneau_core::desktop::ClipboardFormat) -> meneau_core::desktop::CapabilityStatus
+pub fn meneau_window::SystemClipboard::clear(&mut self)
+pub fn meneau_window::SystemClipboard::clear_result(&mut self) -> core::result::Result<(), meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemClipboard::clone(&self) -> Self
+pub fn meneau_window::SystemClipboard::default() -> Self
+pub fn meneau_window::SystemClipboard::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::SystemClipboard::formats(&mut self) -> meneau_core::clipboard::ClipboardFormats
+pub fn meneau_window::SystemClipboard::is_cross_process(&self) -> bool
+pub fn meneau_window::SystemClipboard::read_content(&mut self) -> meneau_core::clipboard::ClipboardContent
+pub fn meneau_window::SystemClipboard::read_files_result(&mut self) -> core::result::Result<alloc::vec::Vec<std::path::PathBuf>, meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemClipboard::read_image_result(&mut self) -> core::result::Result<core::option::Option<meneau_core::image::ImageData>, meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemClipboard::read_text_result(&mut self) -> core::result::Result<core::option::Option<alloc::string::String>, meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemClipboard::write_content(&mut self, &meneau_core::clipboard::ClipboardContent)
+pub fn meneau_window::SystemClipboard::write_content_result(&mut self, &meneau_core::clipboard::ClipboardContent) -> core::result::Result<(), meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemClipboard::write_files_result(&mut self, &[std::path::PathBuf]) -> core::result::Result<(), meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemClipboard::write_image_result(&mut self, &meneau_core::image::ImageData) -> core::result::Result<(), meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemClipboard::write_text_result(&mut self, &str) -> core::result::Result<(), meneau_core::desktop::DesktopError>
+pub fn meneau_window::SystemTray::drop(&mut self)
+pub fn meneau_window::SystemTray::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::SystemTray::lease_id(&self) -> meneau_core::desktop::TrayLeaseId
+pub fn meneau_window::SystemTray::spawn<F>(meneau_window::TrayConfig, F) -> core::result::Result<Self, meneau_window::TrayError> where F: core::ops::function::Fn(meneau_window::TrayEvent) + core::marker::Send + 'static
+pub fn meneau_window::SystemTray::status(&self) -> meneau_core::desktop::CapabilityStatus
+pub fn meneau_window::TrayConfig::clone(&self) -> Self
+pub fn meneau_window::TrayConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::TrayConfig::new(impl core::convert::Into<alloc::string::String>, alloc::vec::Vec<u8>, u32, u32) -> Self
+pub fn meneau_window::TrayConfig::with_menu(self, alloc::vec::Vec<meneau_window::TrayMenuEntry>) -> Self
+pub fn meneau_window::TrayError::clone(&self) -> Self
+pub fn meneau_window::TrayError::eq(&self, &Self) -> bool
+pub fn meneau_window::TrayError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::TrayEvent::clone(&self) -> Self
+pub fn meneau_window::TrayEvent::eq(&self, &Self) -> bool
+pub fn meneau_window::TrayEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::TrayMenuEntry::clone(&self) -> Self
+pub fn meneau_window::TrayMenuEntry::eq(&self, &Self) -> bool
+pub fn meneau_window::TrayMenuEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::WindowError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::WindowError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+pub fn meneau_window::accessibility::convert_accessibility_action(&accesskit::ActionRequest) -> core::option::Option<meneau_core::accessibility::A11yAction>
+pub fn meneau_window::accessibility::surface_update(&meneau_core::accessibility::A11yTree, f64) -> accesskit::TreeUpdate
+pub fn meneau_window::cancel_ime(&winit::window::Window)
+pub fn meneau_window::desktop_open::open_path(&std::path::Path) -> core::result::Result<(), meneau_core::desktop::DesktopError>
+pub fn meneau_window::desktop_open::open_url(&str) -> core::result::Result<(), meneau_core::desktop::DesktopError>
+pub fn meneau_window::desktop_open::reveal_path(&std::path::Path) -> core::result::Result<meneau_core::desktop::RevealOutcome, meneau_core::desktop::DesktopError>
+pub fn meneau_window::dialog::DialogBackend::pick_file(&self) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::DialogBackend::pick_files(&self) -> meneau_core::desktop::Pick<alloc::vec::Vec<std::path::PathBuf>>
+pub fn meneau_window::dialog::DialogBackend::pick_folder(&self) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::DialogBackend::save_file(&self) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::DialogBackend::status(&self) -> meneau_core::desktop::CapabilityStatus
+pub fn meneau_window::dialog::FileDialog::add_filter(self, impl core::convert::Into<alloc::string::String>, &[&str]) -> Self
+pub fn meneau_window::dialog::FileDialog::clone(&self) -> Self
+pub fn meneau_window::dialog::FileDialog::default() -> Self
+pub fn meneau_window::dialog::FileDialog::new() -> Self
+pub fn meneau_window::dialog::FileDialog::pick_file(&self) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::FileDialog::pick_files(&self) -> meneau_core::desktop::Pick<alloc::vec::Vec<std::path::PathBuf>>
+pub fn meneau_window::dialog::FileDialog::pick_folder(&self) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::FileDialog::save_file(&self) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::FileDialog::set_directory(self, impl core::convert::AsRef<std::path::Path>) -> Self
+pub fn meneau_window::dialog::FileDialog::set_file_name(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn meneau_window::dialog::FileDialog::set_parent<W: raw_window_handle::borrowed::HasWindowHandle + raw_window_handle::borrowed::HasDisplayHandle + ?core::marker::Sized>(self, &W) -> Self
+pub fn meneau_window::dialog::FileDialog::set_title(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn meneau_window::dialog::FileDialog::status(&self) -> meneau_core::desktop::CapabilityStatus
+pub fn meneau_window::dialog::begin_native_dialog(core::option::Option<alloc::rcs::arc::Arc<winit::window::Window>>, meneau_core::desktop::DesktopDialogRequest, meneau_window::dialog::DialogCompletion)
+pub fn meneau_window::dialog::pick_file(&dyn meneau_window::dialog::DialogBackend) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::pick_files(&dyn meneau_window::dialog::DialogBackend) -> meneau_core::desktop::Pick<alloc::vec::Vec<std::path::PathBuf>>
+pub fn meneau_window::dialog::pick_folder(&dyn meneau_window::dialog::DialogBackend) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::dialog::save_file(&dyn meneau_window::dialog::DialogBackend) -> meneau_core::desktop::Pick<std::path::PathBuf>
+pub fn meneau_window::install_snap_layout(&winit::window::Window, &alloc::rcs::arc::Arc<meneau_window::SnapLayout>) -> core::result::Result<(), meneau_window::WindowError>
+pub fn meneau_window::pointer::PointerAdapter::convert(&mut self, &winit::event::WindowEvent, f64) -> core::option::Option<ui_events::pointer::PointerEvent>
+pub fn meneau_window::pointer::PointerAdapter::default() -> Self
+pub fn meneau_window::protocol::AppExitPolicy::clone(&self) -> Self
+pub fn meneau_window::protocol::AppExitPolicy::default() -> Self
+pub fn meneau_window::protocol::AppExitPolicy::eq(&self, &Self) -> bool
+pub fn meneau_window::protocol::AppExitPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::protocol::CommandId::clone(&self) -> Self
+pub fn meneau_window::protocol::CommandId::eq(&self, &Self) -> bool
+pub fn meneau_window::protocol::CommandId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::protocol::CommandId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_window::protocol::NativeAction::clone(&self) -> Self
+pub fn meneau_window::protocol::NativeAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::protocol::WindowChange::eq(&self, &Self) -> bool
+pub fn meneau_window::protocol::WindowChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::protocol::WindowCommand::clone(&self) -> Self
+pub fn meneau_window::protocol::WindowCommand::execute(self, core::option::Option<&winit::window::Window>) -> meneau_window::protocol::WindowEvent
+pub fn meneau_window::protocol::WindowCommand::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::protocol::WindowDesc::clone(&self) -> Self
+pub fn meneau_window::protocol::WindowDesc::eq(&self, &Self) -> bool
+pub fn meneau_window::protocol::WindowDesc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::protocol::WindowDesc::new(impl core::convert::Into<alloc::string::String>, (u32, u32)) -> Self
+pub fn meneau_window::protocol::WindowEvent::clone(&self) -> Self
+pub fn meneau_window::protocol::WindowEvent::eq(&self, &Self) -> bool
+pub fn meneau_window::protocol::WindowEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_window::protocol::WindowRegistry::changes(&mut self, &meneau_window::protocol::WindowSet) -> alloc::vec::Vec<meneau_window::protocol::WindowChange>
+pub fn meneau_window::protocol::WindowRegistry::default() -> Self
+pub fn meneau_window::protocol::WindowRegistry::exit(&mut self)
+pub fn meneau_window::protocol::WindowRegistry::new(meneau_window::protocol::AppExitPolicy) -> Self
+pub fn meneau_window::protocol::WindowRegistry::observe(&mut self, &meneau_window::protocol::WindowEvent) -> bool
+pub fn meneau_window::protocol::WindowRegistry::should_exit(&self) -> bool
+pub fn meneau_window::set_erase_background(&winit::window::Window, [u8; 3]) -> core::result::Result<(), meneau_window::WindowError>
+pub fn meneau_window::system_locale_tag() -> core::option::Option<alloc::string::String>
+pub meneau_window::TrayConfig::icon_height: u32
+pub meneau_window::TrayConfig::icon_rgba: alloc::vec::Vec<u8>
+pub meneau_window::TrayConfig::icon_width: u32
+pub meneau_window::TrayConfig::menu: alloc::vec::Vec<meneau_window::TrayMenuEntry>
+pub meneau_window::TrayConfig::tooltip: alloc::string::String
+pub meneau_window::TrayError::InvalidIconDimensions
+pub meneau_window::TrayError::InvalidIconDimensions::actual_bytes: usize
+pub meneau_window::TrayError::InvalidIconDimensions::height: u32
+pub meneau_window::TrayError::InvalidIconDimensions::width: u32
+pub meneau_window::TrayError::Platform(alloc::string::String)
+pub meneau_window::TrayError::Unsupported
+pub meneau_window::TrayEvent::Activate
+pub meneau_window::TrayEvent::Invalidated(meneau_core::desktop::TrayLeaseId)
+pub meneau_window::TrayEvent::MenuItem(u32)
+pub meneau_window::TrayMenuEntry::Item
+pub meneau_window::TrayMenuEntry::Item::default: bool
+pub meneau_window::TrayMenuEntry::Item::id: u32
+pub meneau_window::TrayMenuEntry::Item::label: alloc::string::String
+pub meneau_window::TrayMenuEntry::Separator
+pub meneau_window::WindowError::Surface(alloc::boxed::Box<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>)
+pub meneau_window::WindowError::Window(alloc::string::String)
+pub meneau_window::protocol::AppExitPolicy::ExplicitOnly
+pub meneau_window::protocol::AppExitPolicy::OnLastWindowClosed
+pub meneau_window::protocol::NativeAction::Attention(bool)
+pub meneau_window::protocol::NativeAction::Drag
+pub meneau_window::protocol::NativeAction::Focus
+pub meneau_window::protocol::NativeAction::Maximize(bool)
+pub meneau_window::protocol::NativeAction::Minimize(bool)
+pub meneau_window::protocol::NativeAction::Position(i32, i32)
+pub meneau_window::protocol::NativeAction::Size(u32, u32)
+pub meneau_window::protocol::WindowChange::Create(meneau_core::identity::WindowKey, meneau_window::protocol::WindowDesc)
+pub meneau_window::protocol::WindowChange::Destroy(meneau_core::identity::WindowKey)
+pub meneau_window::protocol::WindowChange::Update(meneau_core::identity::WindowKey, meneau_window::protocol::WindowDesc)
+pub meneau_window::protocol::WindowDesc::initial_size: (u32, u32)
+pub meneau_window::protocol::WindowDesc::resizable: bool
+pub meneau_window::protocol::WindowDesc::title: alloc::string::String
+pub meneau_window::protocol::WindowEvent::CloseRequested(meneau_core::identity::WindowKey)
+pub meneau_window::protocol::WindowEvent::CommandFinished(meneau_window::protocol::CommandId, core::result::Result<(), alloc::string::String>)
+pub meneau_window::protocol::WindowEvent::Created(meneau_core::identity::WindowKey, (u32, u32), f64)
+pub meneau_window::protocol::WindowEvent::CreationFailed(meneau_core::identity::WindowKey, alloc::string::String)
+pub meneau_window::protocol::WindowEvent::Destroyed(meneau_core::identity::WindowKey)
+pub meneau_window::protocol::WindowEvent::FocusChanged(meneau_core::identity::WindowKey, bool)
+pub meneau_window::protocol::WindowEvent::Resized(meneau_core::identity::WindowKey, (u32, u32))
+pub meneau_window::protocol::WindowEvent::ScaleFactorChanged(meneau_core::identity::WindowKey, f64)
+pub mod meneau_window
+pub mod meneau_window::accessibility
+pub mod meneau_window::desktop_open
+pub mod meneau_window::dialog
+pub mod meneau_window::pointer
+pub mod meneau_window::protocol
+pub struct meneau_window::SnapLayout
+pub struct meneau_window::SystemClipboard
+pub struct meneau_window::SystemTray
+pub struct meneau_window::dialog::FileDialog(_)
+pub struct meneau_window::pointer::PointerAdapter(_)
+pub struct meneau_window::protocol::CommandId(pub u64)
+pub struct meneau_window::protocol::WindowCommand(pub meneau_window::protocol::CommandId, pub meneau_core::identity::WindowKey, pub meneau_window::protocol::NativeAction)
+pub struct meneau_window::protocol::WindowDesc
+pub struct meneau_window::protocol::WindowRegistry
+pub trait meneau_window::SurfaceHost
+pub trait meneau_window::dialog::DialogBackend
+pub type meneau_window::dialog::DialogCompletion = alloc::boxed::Box<(dyn core::ops::function::FnOnce(meneau_core::desktop::DesktopDialogResponse) + core::marker::Send + 'static)>
+pub type meneau_window::protocol::WindowSet = alloc::collections::btree::map::BTreeMap<meneau_core::identity::WindowKey, meneau_window::protocol::WindowDesc>
+pub use meneau_window::accesskit_winit
+pub use meneau_window::dialog::MessageButtons
+pub use meneau_window::dialog::MessageDialog
+pub use meneau_window::dialog::MessageDialogResult
+pub use meneau_window::dialog::Pick
+pub use meneau_window::raw_window_handle
+pub use meneau_window::winit

@@ -42,7 +42,7 @@ mod damage;
 mod element;
 mod frame_report;
 pub use frame_report::{
-    FallbackReason, FrameReport, FrameWorkScope, SceneCopyScope, SceneCopyStats,
+    FallbackReason, FrameReport, FrameWorkScope, SceneCopyScope, SceneCopyStats, ViewportTiming,
 };
 mod geometry;
 mod image;
@@ -78,8 +78,8 @@ pub use layout::{
 pub use measure::{AvailableSpace, Measure, MeasureInput};
 pub use popup::{PopupAlign, PopupGeometry, PopupPlacement, PopupSide, PopupSpec, place_popup};
 pub use scene::{
-    CommittedScene, GradientId, ImageId, PaintEdit, PaintSlotId, PaintValue, Scene, SceneCommand,
-    ScenePatch, ScenePatchError, TextId,
+    CommittedScene, GradientId, ImageId, PaintEdit, PaintSlotId, PaintValue, PathId, Scene,
+    SceneCommand, ScenePatch, ScenePatchError, TextId,
 };
 pub use style::{
     AlignContent, AlignItems, AlignSelf, BlendMode, BoxShadow, ConicGradient, FlexWrap, Gradient,
@@ -117,3 +117,7 @@ pub mod prelude {
         format_shortcut, intrinsic_size, layout, place_popup, platform_shortcut, px,
     };
 }
+
+pub mod identity;
+pub use ::color as palette_color;
+pub use {kurbo, peniko, ui_events};

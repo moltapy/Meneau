@@ -6,11 +6,13 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import subprocess
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_RELEASE = ROOT / "scripts/public_release.json"
-CRATES = ["meneau-" + n for n in "config core i18n text theme ui render window".split()] + ["meneau"]
+CRATES = ["meneau-" + n for n in "config core i18n text theme render window kernel editor view widgets devtools test".split()] + ["meneau"]
+PUBLIC_CRATES = ["meneau-" + n for n in "config core i18n text theme ui render window".split()] + ["meneau"]
 RELEASE_ORDER = list(CRATES)
 DOC_PAGES = """index guide/why-meneau guide/getting-started guide/views guide/reactivity
 guide/layout guide/input guide/windows-tasks components/basic components/text
@@ -140,3 +142,16 @@ def exclusive(lock_path=None):
             yield
         finally:
             handle.truncate(0)
+
+
+def public_crate_file(name, filename):
+    """Read the released source even when the workspace has moved to a new API."""
+    release = public_release()
+    path = f"crates/{name}/{filename}"
+    if release["version"] == workspace_version():
+        return (ROOT / path).read_text(encoding="utf-8")
+    return subprocess.check_output(["git", "show", f"{release['commit']}:{path}"], cwd=ROOT, encoding="utf-8")
+
+
+def public_features(name):
+    return tomllib.loads(public_crate_file(name, "Cargo.toml")).get("features", {})

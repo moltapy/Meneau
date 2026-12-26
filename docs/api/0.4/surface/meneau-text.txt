@@ -1,0 +1,684 @@
+#[non_exhaustive] pub enum meneau_text::Affinity
+#[non_exhaustive] pub enum meneau_text::GlyphContent
+#[non_exhaustive] pub enum meneau_text::TextError
+#[non_exhaustive] pub enum meneau_text::prelude::Affinity
+#[non_exhaustive] pub enum meneau_text::prelude::GlyphContent
+#[non_exhaustive] pub enum meneau_text::prelude::TextError
+impl core::clone::Clone for meneau_text::Affinity
+impl core::clone::Clone for meneau_text::Composition
+impl core::clone::Clone for meneau_text::FontId
+impl core::clone::Clone for meneau_text::FontWeight
+impl core::clone::Clone for meneau_text::GlyphContent
+impl core::clone::Clone for meneau_text::GlyphImage
+impl core::clone::Clone for meneau_text::Hit
+impl core::clone::Clone for meneau_text::LineChange
+impl core::clone::Clone for meneau_text::LineKey
+impl core::clone::Clone for meneau_text::LineMeasure
+impl core::clone::Clone for meneau_text::ShapedGlyph
+impl core::clone::Clone for meneau_text::ShapedLine
+impl core::clone::Clone for meneau_text::TextChange
+impl core::clone::Clone for meneau_text::TextEdit
+impl core::clone::Clone for meneau_text::TextError
+impl core::clone::Clone for meneau_text::TextSelection
+impl core::clone::Clone for meneau_text::TextStyle
+impl core::clone::Clone for meneau_text::VisualLine
+impl core::clone::Clone for meneau_text::VisualLineCacheStats
+impl core::clone::Clone for meneau_text::VisualWindow
+impl core::clone::Clone for meneau_text::WrappedHit
+impl core::clone::Clone for meneau_text::WrappedLine
+impl core::clone::Clone for meneau_text::WrappedRow
+impl core::cmp::Eq for meneau_text::Affinity
+impl core::cmp::Eq for meneau_text::Composition
+impl core::cmp::Eq for meneau_text::FontId
+impl core::cmp::Eq for meneau_text::FontWeight
+impl core::cmp::Eq for meneau_text::GlyphContent
+impl core::cmp::Eq for meneau_text::GlyphImage
+impl core::cmp::Eq for meneau_text::Hit
+impl core::cmp::Eq for meneau_text::LineChange
+impl core::cmp::Eq for meneau_text::LineKey
+impl core::cmp::Eq for meneau_text::TextChange
+impl core::cmp::Eq for meneau_text::TextEdit
+impl core::cmp::Eq for meneau_text::TextError
+impl core::cmp::Eq for meneau_text::TextSelection
+impl core::cmp::Eq for meneau_text::VisualLineCacheStats
+impl core::cmp::Eq for meneau_text::WrappedHit
+impl core::cmp::Ord for meneau_text::FontId
+impl core::cmp::Ord for meneau_text::FontWeight
+impl core::cmp::Ord for meneau_text::LineKey
+impl core::cmp::PartialEq for meneau_text::Affinity
+impl core::cmp::PartialEq for meneau_text::Composition
+impl core::cmp::PartialEq for meneau_text::FontId
+impl core::cmp::PartialEq for meneau_text::FontWeight
+impl core::cmp::PartialEq for meneau_text::GlyphContent
+impl core::cmp::PartialEq for meneau_text::GlyphImage
+impl core::cmp::PartialEq for meneau_text::Hit
+impl core::cmp::PartialEq for meneau_text::LineChange
+impl core::cmp::PartialEq for meneau_text::LineKey
+impl core::cmp::PartialEq for meneau_text::LineLayout
+impl core::cmp::PartialEq for meneau_text::ShapedGlyph
+impl core::cmp::PartialEq for meneau_text::ShapedLine
+impl core::cmp::PartialEq for meneau_text::TextChange
+impl core::cmp::PartialEq for meneau_text::TextEdit
+impl core::cmp::PartialEq for meneau_text::TextError
+impl core::cmp::PartialEq for meneau_text::TextSelection
+impl core::cmp::PartialEq for meneau_text::TextStyle
+impl core::cmp::PartialEq for meneau_text::VisualLineCacheStats
+impl core::cmp::PartialEq for meneau_text::WrappedHit
+impl core::cmp::PartialEq for meneau_text::WrappedLine
+impl core::cmp::PartialEq for meneau_text::WrappedRow
+impl core::cmp::PartialOrd for meneau_text::FontId
+impl core::cmp::PartialOrd for meneau_text::FontWeight
+impl core::cmp::PartialOrd for meneau_text::LineKey
+impl core::convert::From<alloc::rcs::arc::Arc<meneau_text::ShapedLine>> for meneau_text::LineMeasure
+impl core::convert::From<u16> for meneau_text::FontWeight
+impl core::convert::From<u64> for meneau_text::LineKey
+impl core::default::Default for meneau_text::CosmicTextEngine
+impl core::default::Default for meneau_text::FontWeight
+impl core::default::Default for meneau_text::TextSelection
+impl core::default::Default for meneau_text::TextStyle
+impl core::default::Default for meneau_text::VisualLineCacheStats
+impl core::error::Error for meneau_text::TextError
+impl core::fmt::Debug for meneau_text::Affinity
+impl core::fmt::Debug for meneau_text::Composition
+impl core::fmt::Debug for meneau_text::CosmicTextEngine
+impl core::fmt::Debug for meneau_text::FontId
+impl core::fmt::Debug for meneau_text::FontWeight
+impl core::fmt::Debug for meneau_text::GlyphContent
+impl core::fmt::Debug for meneau_text::GlyphImage
+impl core::fmt::Debug for meneau_text::Hit
+impl core::fmt::Debug for meneau_text::LineChange
+impl core::fmt::Debug for meneau_text::LineKey
+impl core::fmt::Debug for meneau_text::LineLayout
+impl core::fmt::Debug for meneau_text::LineMeasure
+impl core::fmt::Debug for meneau_text::ShapedGlyph
+impl core::fmt::Debug for meneau_text::ShapedLine
+impl core::fmt::Debug for meneau_text::TextChange
+impl core::fmt::Debug for meneau_text::TextEdit
+impl core::fmt::Debug for meneau_text::TextError
+impl core::fmt::Debug for meneau_text::TextSelection
+impl core::fmt::Debug for meneau_text::TextStyle
+impl core::fmt::Debug for meneau_text::VisualLine
+impl core::fmt::Debug for meneau_text::VisualLineCache
+impl core::fmt::Debug for meneau_text::VisualLineCacheStats
+impl core::fmt::Debug for meneau_text::VisualWindow
+impl core::fmt::Debug for meneau_text::WrappedHit
+impl core::fmt::Debug for meneau_text::WrappedLine
+impl core::fmt::Debug for meneau_text::WrappedRow
+impl core::fmt::Display for meneau_text::FontId
+impl core::fmt::Display for meneau_text::TextError
+impl core::hash::Hash for meneau_text::Affinity
+impl core::hash::Hash for meneau_text::FontId
+impl core::hash::Hash for meneau_text::FontWeight
+impl core::hash::Hash for meneau_text::LineKey
+impl core::hash::Hash for meneau_text::TextSelection
+impl core::marker::Copy for meneau_text::Affinity
+impl core::marker::Copy for meneau_text::FontId
+impl core::marker::Copy for meneau_text::FontWeight
+impl core::marker::Copy for meneau_text::GlyphContent
+impl core::marker::Copy for meneau_text::Hit
+impl core::marker::Copy for meneau_text::LineKey
+impl core::marker::Copy for meneau_text::ShapedGlyph
+impl core::marker::Copy for meneau_text::TextSelection
+impl core::marker::Copy for meneau_text::VisualLineCacheStats
+impl core::marker::Copy for meneau_text::WrappedHit
+impl core::marker::StructuralPartialEq for meneau_text::Affinity
+impl core::marker::StructuralPartialEq for meneau_text::Composition
+impl core::marker::StructuralPartialEq for meneau_text::FontId
+impl core::marker::StructuralPartialEq for meneau_text::FontWeight
+impl core::marker::StructuralPartialEq for meneau_text::GlyphContent
+impl core::marker::StructuralPartialEq for meneau_text::GlyphImage
+impl core::marker::StructuralPartialEq for meneau_text::Hit
+impl core::marker::StructuralPartialEq for meneau_text::LineChange
+impl core::marker::StructuralPartialEq for meneau_text::LineKey
+impl core::marker::StructuralPartialEq for meneau_text::LineLayout
+impl core::marker::StructuralPartialEq for meneau_text::ShapedGlyph
+impl core::marker::StructuralPartialEq for meneau_text::ShapedLine
+impl core::marker::StructuralPartialEq for meneau_text::TextChange
+impl core::marker::StructuralPartialEq for meneau_text::TextError
+impl core::marker::StructuralPartialEq for meneau_text::TextSelection
+impl core::marker::StructuralPartialEq for meneau_text::TextStyle
+impl core::marker::StructuralPartialEq for meneau_text::VisualLineCacheStats
+impl core::marker::StructuralPartialEq for meneau_text::WrappedHit
+impl core::marker::StructuralPartialEq for meneau_text::WrappedLine
+impl core::marker::StructuralPartialEq for meneau_text::WrappedRow
+impl meneau_core::measure::Measure for meneau_text::LineMeasure
+impl meneau_core::text::LayoutGeometry for meneau_text::LineLayout
+impl meneau_text::Composition
+impl meneau_text::CosmicTextEngine
+impl meneau_text::FontId
+impl meneau_text::FontWeight
+impl meneau_text::GlyphImage
+impl meneau_text::GlyphRasterizer for meneau_text::CosmicTextEngine
+impl meneau_text::LineChange
+impl meneau_text::LineKey
+impl meneau_text::LineLayout
+impl meneau_text::LineMeasure
+impl meneau_text::ShapedLine
+impl meneau_text::TextChange
+impl meneau_text::TextEdit
+impl meneau_text::TextEngine for meneau_text::CosmicTextEngine
+impl meneau_text::TextSelection
+impl meneau_text::TextStyle
+impl meneau_text::VisualLine
+impl meneau_text::VisualLineCache
+impl meneau_text::VisualWindow
+impl meneau_text::WrapEngine for meneau_text::CosmicTextEngine
+impl meneau_text::WrappedLine
+impl meneau_text::WrappedRow
+impl<'a> core::clone::Clone for meneau_text::VisualLineInput<'a>
+impl<'a> core::clone::Clone for meneau_text::VisualRowRef<'a>
+impl<'a> core::fmt::Debug for meneau_text::VisualLineInput<'a>
+impl<'a> core::fmt::Debug for meneau_text::VisualRowRef<'a>
+impl<'a> core::marker::Copy for meneau_text::VisualLineInput<'a>
+impl<'a> core::marker::Copy for meneau_text::VisualRowRef<'a>
+impl<'a> meneau_text::VisualLineInput<'a>
+pub const fn meneau_text::CosmicTextEngine::strict_line_height(&self) -> bool
+pub const fn meneau_text::FontWeight::value(self) -> u16
+pub const fn meneau_text::GlyphImage::content(&self) -> meneau_text::GlyphContent
+pub const fn meneau_text::GlyphImage::height(&self) -> u32
+pub const fn meneau_text::GlyphImage::is_empty(&self) -> bool
+pub const fn meneau_text::GlyphImage::left(&self) -> i32
+pub const fn meneau_text::GlyphImage::top(&self) -> i32
+pub const fn meneau_text::GlyphImage::width(&self) -> u32
+pub const fn meneau_text::LineKey::new(u64) -> Self
+pub const fn meneau_text::LineKey::value(self) -> u64
+pub const fn meneau_text::TextEdit::is_multiline(&self) -> bool
+pub const fn meneau_text::TextEdit::selection(&self) -> meneau_text::TextSelection
+pub const fn meneau_text::TextEdit::undo_limit(&self) -> usize
+pub const fn meneau_text::TextSelection::anchor(self) -> usize
+pub const fn meneau_text::TextSelection::caret(usize) -> Self
+pub const fn meneau_text::TextSelection::focus(self) -> usize
+pub const fn meneau_text::TextSelection::is_empty(self) -> bool
+pub const fn meneau_text::TextSelection::is_reversed(self) -> bool
+pub const fn meneau_text::TextSelection::new(usize, usize) -> Self
+pub const fn meneau_text::VisualLine::key(&self) -> meneau_text::LineKey
+pub const fn meneau_text::VisualLine::top(&self) -> f32
+pub const fn meneau_text::VisualLineCache::byte_limit(&self) -> usize
+pub const fn meneau_text::VisualLineCache::cached_bytes(&self) -> usize
+pub const fn meneau_text::VisualLineCache::capacity(&self) -> usize
+pub const fn meneau_text::VisualLineCache::stats(&self) -> meneau_text::VisualLineCacheStats
+pub const fn meneau_text::VisualLineInput<'a>::new(meneau_text::LineKey, &'a str, &'a meneau_text::TextStyle) -> Self
+pub const fn meneau_text::VisualWindow::height(&self) -> f32
+pub const fn meneau_text::VisualWindow::wrap_width(&self) -> f32
+pub const meneau_text::DEFAULT_UNDO_LIMIT: usize
+pub const meneau_text::FontWeight::BLACK: Self
+pub const meneau_text::FontWeight::BOLD: Self
+pub const meneau_text::FontWeight::EXTRA_BOLD: Self
+pub const meneau_text::FontWeight::EXTRA_LIGHT: Self
+pub const meneau_text::FontWeight::LIGHT: Self
+pub const meneau_text::FontWeight::MEDIUM: Self
+pub const meneau_text::FontWeight::NORMAL: Self
+pub const meneau_text::FontWeight::SEMI_BOLD: Self
+pub const meneau_text::FontWeight::THIN: Self
+pub const meneau_text::prelude::DEFAULT_UNDO_LIMIT: usize
+pub fn meneau_text::Affinity::clone(&self) -> Self
+pub fn meneau_text::Affinity::eq(&self, &Self) -> bool
+pub fn meneau_text::Affinity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::Affinity::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_text::Composition::clone(&self) -> Self
+pub fn meneau_text::Composition::cursor(&self) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn meneau_text::Composition::eq(&self, &Self) -> bool
+pub fn meneau_text::Composition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::Composition::range(&self) -> core::ops::range::Range<usize>
+pub fn meneau_text::CosmicTextEngine::clear_shape_cache(&mut self)
+pub fn meneau_text::CosmicTextEngine::default() -> Self
+pub fn meneau_text::CosmicTextEngine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::CosmicTextEngine::font_data(&mut self, meneau_text::FontId, meneau_text::FontWeight) -> core::option::Option<linebender_resource_handle::font::FontData>
+pub fn meneau_text::CosmicTextEngine::font_family_name(&self, meneau_text::FontId) -> core::option::Option<&str>
+pub fn meneau_text::CosmicTextEngine::font_gen(&self) -> u64
+pub fn meneau_text::CosmicTextEngine::font_generation(&self) -> u64
+pub fn meneau_text::CosmicTextEngine::has_fonts(&self) -> bool
+pub fn meneau_text::CosmicTextEngine::layout_handle(&mut self, alloc::rcs::arc::Arc<str>, u64, &meneau_text::TextStyle, core::option::Option<f32>, meneau_core::appearance::TextDirection, f32) -> core::result::Result<meneau_core::text::LayoutHandle, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::load_font_data(&mut self, alloc::vec::Vec<u8>)
+pub fn meneau_text::CosmicTextEngine::load_font_file(&mut self, impl core::convert::AsRef<std::path::Path>) -> core::io::error::Result<()>
+pub fn meneau_text::CosmicTextEngine::load_static_font(&mut self, &'static [u8])
+pub fn meneau_text::CosmicTextEngine::measure(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<meneau_core::geometry::Size, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::new() -> Self
+pub fn meneau_text::CosmicTextEngine::new_empty() -> Self
+pub fn meneau_text::CosmicTextEngine::rasterize(&mut self, &meneau_text::ShapedGlyph, meneau_text::FontWeight) -> core::result::Result<meneau_text::GlyphImage, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::rasterize_subpixel(&mut self, &meneau_text::ShapedGlyph, meneau_text::FontWeight, f32) -> core::result::Result<meneau_text::GlyphImage, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::set_monospace_family(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn meneau_text::CosmicTextEngine::set_preferred_fallback_families(&mut self, alloc::vec::Vec<&'static str>)
+pub fn meneau_text::CosmicTextEngine::set_sans_serif_family(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn meneau_text::CosmicTextEngine::set_serif_family(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn meneau_text::CosmicTextEngine::set_strict_line_height(&mut self, bool)
+pub fn meneau_text::CosmicTextEngine::shape_cache_stats(&self) -> meneau_text::cosmic::ShapeCacheStats
+pub fn meneau_text::CosmicTextEngine::shape_line(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<meneau_text::ShapedLine, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_line_shared(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<alloc::rcs::arc::Arc<meneau_text::ShapedLine>, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_scene_line(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::ShapedLine>>, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_scene_styled_line(&mut self, &str, &meneau_text::TextStyle, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::ShapedLine>>, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_scene_styled_wrapped(&mut self, &str, &meneau_text::TextStyle, f32, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::WrappedLine>>, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_scene_wrapped(&mut self, &str, &meneau_text::TextStyle, f32) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::WrappedLine>>, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_styled_line_shared(&mut self, &str, &meneau_text::TextStyle, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<alloc::rcs::arc::Arc<meneau_text::ShapedLine>, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_styled_wrapped_line_shared(&mut self, &str, &meneau_text::TextStyle, f32, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<alloc::rcs::arc::Arc<meneau_text::WrappedLine>, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_wrapped_line(&mut self, &str, &meneau_text::TextStyle, f32) -> core::result::Result<meneau_text::WrappedLine, meneau_text::TextError>
+pub fn meneau_text::CosmicTextEngine::shape_wrapped_line_shared(&mut self, &str, &meneau_text::TextStyle, f32) -> core::result::Result<alloc::rcs::arc::Arc<meneau_text::WrappedLine>, meneau_text::TextError>
+pub fn meneau_text::FontId::clone(&self) -> Self
+pub fn meneau_text::FontId::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_text::FontId::eq(&self, &Self) -> bool
+pub fn meneau_text::FontId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::FontId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_text::FontId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_text::FontId::synthetic() -> Self
+pub fn meneau_text::FontWeight::clone(&self) -> Self
+pub fn meneau_text::FontWeight::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_text::FontWeight::default() -> Self
+pub fn meneau_text::FontWeight::eq(&self, &Self) -> bool
+pub fn meneau_text::FontWeight::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::FontWeight::from(u16) -> Self
+pub fn meneau_text::FontWeight::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_text::FontWeight::new(u16) -> Self
+pub fn meneau_text::FontWeight::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_text::GlyphContent::clone(&self) -> Self
+pub fn meneau_text::GlyphContent::eq(&self, &Self) -> bool
+pub fn meneau_text::GlyphContent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::GlyphImage::clone(&self) -> Self
+pub fn meneau_text::GlyphImage::data(&self) -> &[u8]
+pub fn meneau_text::GlyphImage::eq(&self, &Self) -> bool
+pub fn meneau_text::GlyphImage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::GlyphImage::new(u32, u32, i32, i32, meneau_text::GlyphContent, alloc::vec::Vec<u8>) -> core::result::Result<Self, meneau_text::TextError>
+pub fn meneau_text::GlyphRasterizer::rasterize(&mut self, &meneau_text::ShapedGlyph, meneau_text::FontWeight) -> core::result::Result<meneau_text::GlyphImage, meneau_text::TextError>
+pub fn meneau_text::GlyphRasterizer::rasterize_subpixel(&mut self, &meneau_text::ShapedGlyph, meneau_text::FontWeight, f32) -> core::result::Result<meneau_text::GlyphImage, meneau_text::TextError>
+pub fn meneau_text::GlyphRasterizer::shape_scene_line(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::ShapedLine>>, meneau_text::TextError>
+pub fn meneau_text::GlyphRasterizer::shape_scene_styled_line(&mut self, &str, &meneau_text::TextStyle, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::ShapedLine>>, meneau_text::TextError>
+pub fn meneau_text::GlyphRasterizer::shape_scene_styled_wrapped(&mut self, &str, &meneau_text::TextStyle, f32, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::WrappedLine>>, meneau_text::TextError>
+pub fn meneau_text::GlyphRasterizer::shape_scene_wrapped(&mut self, &str, &meneau_text::TextStyle, f32) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::WrappedLine>>, meneau_text::TextError>
+pub fn meneau_text::Hit::clone(&self) -> Self
+pub fn meneau_text::Hit::eq(&self, &Self) -> bool
+pub fn meneau_text::Hit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::LineChange::between<T: core::cmp::PartialEq>(&[T], &[T]) -> Self
+pub fn meneau_text::LineChange::clone(&self) -> Self
+pub fn meneau_text::LineChange::eq(&self, &Self) -> bool
+pub fn meneau_text::LineChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::LineChange::is_empty(&self) -> bool
+pub fn meneau_text::LineKey::clone(&self) -> Self
+pub fn meneau_text::LineKey::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn meneau_text::LineKey::eq(&self, &Self) -> bool
+pub fn meneau_text::LineKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::LineKey::from(u64) -> Self
+pub fn meneau_text::LineKey::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_text::LineKey::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn meneau_text::LineLayout::caret(&self, usize) -> core::option::Option<meneau_core::geometry::Rect>
+pub fn meneau_text::LineLayout::eq(&self, &Self) -> bool
+pub fn meneau_text::LineLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::LineLayout::hit(&self, meneau_core::geometry::Point) -> core::option::Option<usize>
+pub fn meneau_text::LineLayout::line(&self) -> core::option::Option<&alloc::rcs::arc::Arc<meneau_text::ShapedLine>>
+pub fn meneau_text::LineLayout::same_layout(&self, &dyn meneau_core::text::LayoutGeometry) -> bool
+pub fn meneau_text::LineLayout::scene_line(&meneau_core::text::SceneTextRun) -> core::option::Option<alloc::rcs::arc::Arc<meneau_text::ShapedLine>>
+pub fn meneau_text::LineLayout::scene_rows(&meneau_core::text::SceneTextRun) -> core::option::Option<alloc::rcs::arc::Arc<meneau_text::WrappedLine>>
+pub fn meneau_text::LineLayout::selection(&self, core::ops::range::Range<usize>) -> alloc::vec::Vec<meneau_core::geometry::Rect>
+pub fn meneau_text::LineLayout::single(alloc::rcs::arc::Arc<str>, u64, u64, f32, alloc::rcs::arc::Arc<meneau_text::ShapedLine>) -> meneau_core::text::LayoutHandle
+pub fn meneau_text::LineLayout::size(&self) -> meneau_core::geometry::Size
+pub fn meneau_text::LineLayout::visual_row(&self, core::ops::range::Range<usize>, f32, f32) -> core::option::Option<meneau_core::text::LayoutHandle>
+pub fn meneau_text::LineMeasure::clone(&self) -> Self
+pub fn meneau_text::LineMeasure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::LineMeasure::from(alloc::rcs::arc::Arc<meneau_text::ShapedLine>) -> Self
+pub fn meneau_text::LineMeasure::line(&self) -> &meneau_text::ShapedLine
+pub fn meneau_text::LineMeasure::measure(&self, meneau_core::measure::MeasureInput) -> meneau_core::geometry::Size
+pub fn meneau_text::LineMeasure::new(alloc::rcs::arc::Arc<meneau_text::ShapedLine>) -> Self
+pub fn meneau_text::ShapedGlyph::clone(&self) -> Self
+pub fn meneau_text::ShapedGlyph::eq(&self, &Self) -> bool
+pub fn meneau_text::ShapedGlyph::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::ShapedLine::clone(&self) -> Self
+pub fn meneau_text::ShapedLine::cursor_rect(&self, &str, usize, meneau_text::Affinity, f32) -> core::option::Option<meneau_core::geometry::Rect>
+pub fn meneau_text::ShapedLine::eq(&self, &Self) -> bool
+pub fn meneau_text::ShapedLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::ShapedLine::hit_test(&self, &str, f32) -> meneau_text::Hit
+pub fn meneau_text::ShapedLine::is_empty(&self) -> bool
+pub fn meneau_text::ShapedLine::size(&self) -> meneau_core::geometry::Size
+pub fn meneau_text::ShapedLine::x_at_byte(&self, &str, usize, meneau_text::Affinity) -> f32
+pub fn meneau_text::TextChange::between(&str, &str) -> Self
+pub fn meneau_text::TextChange::clone(&self) -> Self
+pub fn meneau_text::TextChange::eq(&self, &Self) -> bool
+pub fn meneau_text::TextChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::TextChange::is_deletion(&self) -> bool
+pub fn meneau_text::TextChange::is_empty(&self) -> bool
+pub fn meneau_text::TextChange::is_insertion(&self) -> bool
+pub fn meneau_text::TextEdit::abort_composition(&mut self) -> bool
+pub fn meneau_text::TextEdit::backspace(&mut self) -> bool
+pub fn meneau_text::TextEdit::begin_undo_group(&mut self)
+pub fn meneau_text::TextEdit::byte_at_column(&self, usize, usize) -> core::option::Option<usize>
+pub fn meneau_text::TextEdit::byte_to_utf16(&self, usize) -> usize
+pub fn meneau_text::TextEdit::can_redo(&self) -> bool
+pub fn meneau_text::TextEdit::can_undo(&self) -> bool
+pub fn meneau_text::TextEdit::cancel_composition(&mut self) -> bool
+pub fn meneau_text::TextEdit::checked_utf16_to_byte(&str, usize) -> core::option::Option<usize>
+pub fn meneau_text::TextEdit::clear_history(&mut self)
+pub fn meneau_text::TextEdit::clone(&self) -> Self
+pub fn meneau_text::TextEdit::commit(&mut self, &str) -> bool
+pub fn meneau_text::TextEdit::composition(&self) -> core::option::Option<&meneau_text::Composition>
+pub fn meneau_text::TextEdit::copy_selection(&self) -> core::option::Option<&str>
+pub fn meneau_text::TextEdit::cut_selection(&mut self) -> core::option::Option<alloc::string::String>
+pub fn meneau_text::TextEdit::delete(&mut self) -> bool
+pub fn meneau_text::TextEdit::delete_selection(&mut self) -> bool
+pub fn meneau_text::TextEdit::delete_to_line_end(&mut self) -> bool
+pub fn meneau_text::TextEdit::delete_to_line_start(&mut self) -> bool
+pub fn meneau_text::TextEdit::delete_word_backward(&mut self) -> bool
+pub fn meneau_text::TextEdit::delete_word_forward(&mut self) -> bool
+pub fn meneau_text::TextEdit::end_undo_group(&mut self)
+pub fn meneau_text::TextEdit::eq(&self, &Self) -> bool
+pub fn meneau_text::TextEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::TextEdit::grapheme_column(&self, usize) -> usize
+pub fn meneau_text::TextEdit::grapheme_indices(&str) -> impl core::iter::traits::iterator::Iterator<Item = (usize, &str)>
+pub fn meneau_text::TextEdit::insert_char(&mut self, char) -> bool
+pub fn meneau_text::TextEdit::insert_text(&mut self, &str) -> bool
+pub fn meneau_text::TextEdit::is_composing(&self) -> bool
+pub fn meneau_text::TextEdit::is_empty(&self) -> bool
+pub fn meneau_text::TextEdit::is_grapheme_boundary(&self, usize) -> bool
+pub fn meneau_text::TextEdit::len(&self) -> usize
+pub fn meneau_text::TextEdit::line_count(&self) -> usize
+pub fn meneau_text::TextEdit::line_end(&self, usize) -> core::option::Option<usize>
+pub fn meneau_text::TextEdit::line_index(&self, usize) -> usize
+pub fn meneau_text::TextEdit::line_range(&self, usize) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn meneau_text::TextEdit::line_range_at(&self, usize) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn meneau_text::TextEdit::line_start(&self, usize) -> core::option::Option<usize>
+pub fn meneau_text::TextEdit::line_text(&self, usize) -> core::option::Option<&str>
+pub fn meneau_text::TextEdit::move_down(&mut self, bool)
+pub fn meneau_text::TextEdit::move_end(&mut self, bool)
+pub fn meneau_text::TextEdit::move_home(&mut self, bool)
+pub fn meneau_text::TextEdit::move_left(&mut self, bool)
+pub fn meneau_text::TextEdit::move_line_end(&mut self, bool)
+pub fn meneau_text::TextEdit::move_line_start(&mut self, bool)
+pub fn meneau_text::TextEdit::move_right(&mut self, bool)
+pub fn meneau_text::TextEdit::move_to(&mut self, usize, bool)
+pub fn meneau_text::TextEdit::move_up(&mut self, bool)
+pub fn meneau_text::TextEdit::move_word_left(&mut self, bool)
+pub fn meneau_text::TextEdit::move_word_right(&mut self, bool)
+pub fn meneau_text::TextEdit::multiline(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn meneau_text::TextEdit::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn meneau_text::TextEdit::paste(&mut self, &str) -> bool
+pub fn meneau_text::TextEdit::preedit(&self) -> core::option::Option<&str>
+pub fn meneau_text::TextEdit::redo(&mut self) -> bool
+pub fn meneau_text::TextEdit::replace_range_with_selection(&mut self, core::ops::range::Range<usize>, &str, meneau_text::TextSelection, meneau_text::TextSelection) -> bool
+pub fn meneau_text::TextEdit::select_all(&mut self)
+pub fn meneau_text::TextEdit::select_word_at(&mut self, usize) -> core::ops::range::Range<usize>
+pub fn meneau_text::TextEdit::selected_text(&self) -> core::option::Option<&str>
+pub fn meneau_text::TextEdit::set_composition(&mut self, &str, core::option::Option<(usize, usize)>) -> bool
+pub fn meneau_text::TextEdit::set_selection(&mut self, usize, usize)
+pub fn meneau_text::TextEdit::set_text(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn meneau_text::TextEdit::set_undo_limit(&mut self, usize)
+pub fn meneau_text::TextEdit::text(&self) -> &str
+pub fn meneau_text::TextEdit::undo(&mut self) -> bool
+pub fn meneau_text::TextEdit::utf16_to_byte(&self, usize) -> usize
+pub fn meneau_text::TextEdit::word_range_at(&self, usize) -> core::ops::range::Range<usize>
+pub fn meneau_text::TextEngine::font_generation(&self) -> u64
+pub fn meneau_text::TextEngine::measure(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<meneau_core::geometry::Size, meneau_text::TextError>
+pub fn meneau_text::TextEngine::shape_line(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<meneau_text::ShapedLine, meneau_text::TextError>
+pub fn meneau_text::TextError::clone(&self) -> Self
+pub fn meneau_text::TextError::eq(&self, &Self) -> bool
+pub fn meneau_text::TextError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::TextSelection::clone(&self) -> Self
+pub fn meneau_text::TextSelection::default() -> Self
+pub fn meneau_text::TextSelection::end(self) -> usize
+pub fn meneau_text::TextSelection::eq(&self, &Self) -> bool
+pub fn meneau_text::TextSelection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::TextSelection::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn meneau_text::TextSelection::len(self) -> usize
+pub fn meneau_text::TextSelection::range(self) -> core::ops::range::Range<usize>
+pub fn meneau_text::TextSelection::start(self) -> usize
+pub fn meneau_text::TextStyle::clone(&self) -> Self
+pub fn meneau_text::TextStyle::default() -> Self
+pub fn meneau_text::TextStyle::eq(&self, &Self) -> bool
+pub fn meneau_text::TextStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::TextStyle::from_config(&meneau_config::text::TextConfig) -> Self
+pub fn meneau_text::TextStyle::validate(&self) -> core::result::Result<(), meneau_text::TextError>
+pub fn meneau_text::VisualLine::clone(&self) -> Self
+pub fn meneau_text::VisualLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::VisualLine::height(&self) -> f32
+pub fn meneau_text::VisualLine::wrapped(&self) -> &meneau_text::WrappedLine
+pub fn meneau_text::VisualLineCache::clear(&mut self)
+pub fn meneau_text::VisualLineCache::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::VisualLineCache::invalidate(&mut self, meneau_text::LineKey) -> bool
+pub fn meneau_text::VisualLineCache::is_empty(&self) -> bool
+pub fn meneau_text::VisualLineCache::layout_window(&mut self, &mut impl meneau_text::WrapEngine, &[meneau_text::VisualLineInput<'_>], f32) -> core::result::Result<meneau_text::VisualWindow, meneau_text::TextError>
+pub fn meneau_text::VisualLineCache::len(&self) -> usize
+pub fn meneau_text::VisualLineCache::line(&mut self, &mut impl meneau_text::WrapEngine, meneau_text::VisualLineInput<'_>, f32) -> core::result::Result<alloc::rcs::arc::Arc<meneau_text::WrappedLine>, meneau_text::TextError>
+pub fn meneau_text::VisualLineCache::new(usize) -> Self
+pub fn meneau_text::VisualLineCache::set_byte_limit(&mut self, usize)
+pub fn meneau_text::VisualLineCache::set_capacity(&mut self, usize)
+pub fn meneau_text::VisualLineCacheStats::clone(&self) -> Self
+pub fn meneau_text::VisualLineCacheStats::default() -> Self
+pub fn meneau_text::VisualLineCacheStats::eq(&self, &Self) -> bool
+pub fn meneau_text::VisualLineCacheStats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::VisualLineInput<'a>::clone(&self) -> Self
+pub fn meneau_text::VisualLineInput<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::VisualRowRef<'a>::clone(&self) -> Self
+pub fn meneau_text::VisualRowRef<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::VisualWindow::clone(&self) -> Self
+pub fn meneau_text::VisualWindow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::VisualWindow::is_empty(&self) -> bool
+pub fn meneau_text::VisualWindow::line_count(&self) -> usize
+pub fn meneau_text::VisualWindow::lines(&self) -> &[meneau_text::VisualLine]
+pub fn meneau_text::VisualWindow::row(&self, usize) -> core::option::Option<meneau_text::VisualRowRef<'_>>
+pub fn meneau_text::VisualWindow::row_at_y(&self, f32) -> core::option::Option<meneau_text::VisualRowRef<'_>>
+pub fn meneau_text::VisualWindow::row_count(&self) -> usize
+pub fn meneau_text::VisualWindow::row_offset(&self, usize) -> f32
+pub fn meneau_text::VisualWindow::rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = meneau_text::VisualRowRef<'_>> + '_
+pub fn meneau_text::VisualWindow::rows_in_range(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = meneau_text::VisualRowRef<'_>> + '_
+pub fn meneau_text::VisualWindow::visible_row_range(&self, f32, f32, usize) -> core::ops::range::Range<usize>
+pub fn meneau_text::WrapEngine::shape_wrapped_line(&mut self, &str, &meneau_text::TextStyle, f32) -> core::result::Result<meneau_text::WrappedLine, meneau_text::TextError>
+pub fn meneau_text::WrappedHit::clone(&self) -> Self
+pub fn meneau_text::WrappedHit::eq(&self, &Self) -> bool
+pub fn meneau_text::WrappedHit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::WrappedLine::clone(&self) -> Self
+pub fn meneau_text::WrappedLine::cursor_rect(&self, &str, usize, meneau_text::Affinity, f32) -> core::option::Option<meneau_core::geometry::Rect>
+pub fn meneau_text::WrappedLine::eq(&self, &Self) -> bool
+pub fn meneau_text::WrappedLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::WrappedLine::hit_test(&self, &str, f32, f32) -> core::option::Option<meneau_text::WrappedHit>
+pub fn meneau_text::WrappedLine::row_at_byte(&self, usize) -> core::option::Option<usize>
+pub fn meneau_text::WrappedLine::row_at_byte_with_affinity(&self, usize, meneau_text::Affinity) -> core::option::Option<usize>
+pub fn meneau_text::WrappedLine::row_at_y(&self, f32) -> core::option::Option<usize>
+pub fn meneau_text::WrappedLine::row_text<'a>(&self, &'a str, usize) -> core::option::Option<&'a str>
+pub fn meneau_text::WrappedRow::bottom(&self) -> f32
+pub fn meneau_text::WrappedRow::clone(&self) -> Self
+pub fn meneau_text::WrappedRow::eq(&self, &Self) -> bool
+pub fn meneau_text::WrappedRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn meneau_text::WrappedRow::height(&self) -> f32
+pub fn meneau_text::grapheme_indices(&str) -> impl core::iter::traits::double_ended::DoubleEndedIterator<Item = (usize, &str)>
+pub fn meneau_text::prelude::GlyphRasterizer::rasterize(&mut self, &meneau_text::ShapedGlyph, meneau_text::FontWeight) -> core::result::Result<meneau_text::GlyphImage, meneau_text::TextError>
+pub fn meneau_text::prelude::GlyphRasterizer::rasterize_subpixel(&mut self, &meneau_text::ShapedGlyph, meneau_text::FontWeight, f32) -> core::result::Result<meneau_text::GlyphImage, meneau_text::TextError>
+pub fn meneau_text::prelude::GlyphRasterizer::shape_scene_line(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::ShapedLine>>, meneau_text::TextError>
+pub fn meneau_text::prelude::GlyphRasterizer::shape_scene_styled_line(&mut self, &str, &meneau_text::TextStyle, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::ShapedLine>>, meneau_text::TextError>
+pub fn meneau_text::prelude::GlyphRasterizer::shape_scene_styled_wrapped(&mut self, &str, &meneau_text::TextStyle, f32, &[meneau_core::text::TextStyleSpan], usize) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::WrappedLine>>, meneau_text::TextError>
+pub fn meneau_text::prelude::GlyphRasterizer::shape_scene_wrapped(&mut self, &str, &meneau_text::TextStyle, f32) -> core::result::Result<core::option::Option<alloc::rcs::arc::Arc<meneau_text::WrappedLine>>, meneau_text::TextError>
+pub fn meneau_text::prelude::TextEngine::font_generation(&self) -> u64
+pub fn meneau_text::prelude::TextEngine::measure(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<meneau_core::geometry::Size, meneau_text::TextError>
+pub fn meneau_text::prelude::TextEngine::shape_line(&mut self, &str, &meneau_text::TextStyle) -> core::result::Result<meneau_text::ShapedLine, meneau_text::TextError>
+pub fn meneau_text::prelude::WrapEngine::shape_wrapped_line(&mut self, &str, &meneau_text::TextStyle, f32) -> core::result::Result<meneau_text::WrappedLine, meneau_text::TextError>
+pub fn meneau_text::scene_text_style(&meneau_core::text::SceneTextRun) -> meneau_text::TextStyle
+pub meneau_text::Affinity::After
+pub meneau_text::Affinity::Before
+pub meneau_text::GlyphContent::Color
+pub meneau_text::GlyphContent::Mask
+pub meneau_text::Hit::affinity: meneau_text::Affinity
+pub meneau_text::Hit::byte: usize
+pub meneau_text::LineChange::new: core::ops::range::Range<usize>
+pub meneau_text::LineChange::old: core::ops::range::Range<usize>
+pub meneau_text::LineLayout::direction: meneau_core::appearance::TextDirection
+pub meneau_text::LineLayout::font_gen: u64
+pub meneau_text::LineLayout::scale: f32
+pub meneau_text::LineLayout::style: meneau_text::TextStyle
+pub meneau_text::LineLayout::text_rev: u64
+pub meneau_text::LineLayout::width: core::option::Option<f32>
+pub meneau_text::ShapedGlyph::end: usize
+pub meneau_text::ShapedGlyph::fake_italic: bool
+pub meneau_text::ShapedGlyph::font: meneau_text::FontId
+pub meneau_text::ShapedGlyph::font_size: f32
+pub meneau_text::ShapedGlyph::glyph_id: u16
+pub meneau_text::ShapedGlyph::level: u8
+pub meneau_text::ShapedGlyph::rtl: bool
+pub meneau_text::ShapedGlyph::start: usize
+pub meneau_text::ShapedGlyph::width: f32
+pub meneau_text::ShapedGlyph::x: f32
+pub meneau_text::ShapedGlyph::y: f32
+pub meneau_text::ShapedLine::ascent: f32
+pub meneau_text::ShapedLine::descent: f32
+pub meneau_text::ShapedLine::glyphs: alloc::vec::Vec<meneau_text::ShapedGlyph>
+pub meneau_text::ShapedLine::line_height: f32
+pub meneau_text::ShapedLine::rtl: bool
+pub meneau_text::ShapedLine::style: meneau_text::TextStyle
+pub meneau_text::ShapedLine::width: f32
+pub meneau_text::TextChange::new: core::ops::range::Range<usize>
+pub meneau_text::TextChange::old: core::ops::range::Range<usize>
+pub meneau_text::TextError::FontNotFound
+pub meneau_text::TextError::InvalidGeometry(&'static str)
+pub meneau_text::TextError::InvalidGlyphImage(&'static str)
+pub meneau_text::TextError::InvalidStyle(&'static str)
+pub meneau_text::TextError::InvalidWrapWidth
+pub meneau_text::TextError::LayoutFailed
+pub meneau_text::TextError::MultilineInput
+pub meneau_text::TextStyle::family: meneau_config::text::FontFamily
+pub meneau_text::TextStyle::font_size: f32
+pub meneau_text::TextStyle::italic: bool
+pub meneau_text::TextStyle::letter_spacing: f32
+pub meneau_text::TextStyle::line_height: f32
+pub meneau_text::TextStyle::tab_width: u16
+pub meneau_text::TextStyle::weight: meneau_text::FontWeight
+pub meneau_text::VisualLineCacheStats::evictions: u64
+pub meneau_text::VisualLineCacheStats::hits: u64
+pub meneau_text::VisualLineCacheStats::misses: u64
+pub meneau_text::VisualLineCacheStats::shaped_lines: u64
+pub meneau_text::VisualLineInput::key: meneau_text::LineKey
+pub meneau_text::VisualLineInput::style: &'a meneau_text::TextStyle
+pub meneau_text::VisualLineInput::text: &'a str
+pub meneau_text::VisualRowRef::height: f32
+pub meneau_text::VisualRowRef::index: usize
+pub meneau_text::VisualRowRef::key: meneau_text::LineKey
+pub meneau_text::VisualRowRef::line: &'a meneau_text::ShapedLine
+pub meneau_text::VisualRowRef::line_top: f32
+pub meneau_text::VisualRowRef::range: &'a core::ops::range::Range<usize>
+pub meneau_text::VisualRowRef::top: f32
+pub meneau_text::WrappedHit::hit: meneau_text::Hit
+pub meneau_text::WrappedHit::row: usize
+pub meneau_text::WrappedLine::height: f32
+pub meneau_text::WrappedLine::rows: alloc::vec::Vec<meneau_text::WrappedRow>
+pub meneau_text::WrappedLine::width: f32
+pub meneau_text::WrappedRow::line: meneau_text::ShapedLine
+pub meneau_text::WrappedRow::range: core::ops::range::Range<usize>
+pub meneau_text::WrappedRow::top: f32
+pub meneau_text::prelude::Affinity::After
+pub meneau_text::prelude::Affinity::Before
+pub meneau_text::prelude::GlyphContent::Color
+pub meneau_text::prelude::GlyphContent::Mask
+pub meneau_text::prelude::Hit::affinity: meneau_text::Affinity
+pub meneau_text::prelude::Hit::byte: usize
+pub meneau_text::prelude::LineChange::new: core::ops::range::Range<usize>
+pub meneau_text::prelude::LineChange::old: core::ops::range::Range<usize>
+pub meneau_text::prelude::ShapedGlyph::end: usize
+pub meneau_text::prelude::ShapedGlyph::fake_italic: bool
+pub meneau_text::prelude::ShapedGlyph::font: meneau_text::FontId
+pub meneau_text::prelude::ShapedGlyph::font_size: f32
+pub meneau_text::prelude::ShapedGlyph::glyph_id: u16
+pub meneau_text::prelude::ShapedGlyph::level: u8
+pub meneau_text::prelude::ShapedGlyph::rtl: bool
+pub meneau_text::prelude::ShapedGlyph::start: usize
+pub meneau_text::prelude::ShapedGlyph::width: f32
+pub meneau_text::prelude::ShapedGlyph::x: f32
+pub meneau_text::prelude::ShapedGlyph::y: f32
+pub meneau_text::prelude::ShapedLine::ascent: f32
+pub meneau_text::prelude::ShapedLine::descent: f32
+pub meneau_text::prelude::ShapedLine::glyphs: alloc::vec::Vec<meneau_text::ShapedGlyph>
+pub meneau_text::prelude::ShapedLine::line_height: f32
+pub meneau_text::prelude::ShapedLine::rtl: bool
+pub meneau_text::prelude::ShapedLine::style: meneau_text::TextStyle
+pub meneau_text::prelude::ShapedLine::width: f32
+pub meneau_text::prelude::TextChange::new: core::ops::range::Range<usize>
+pub meneau_text::prelude::TextChange::old: core::ops::range::Range<usize>
+pub meneau_text::prelude::TextError::FontNotFound
+pub meneau_text::prelude::TextError::InvalidGeometry(&'static str)
+pub meneau_text::prelude::TextError::InvalidGlyphImage(&'static str)
+pub meneau_text::prelude::TextError::InvalidStyle(&'static str)
+pub meneau_text::prelude::TextError::InvalidWrapWidth
+pub meneau_text::prelude::TextError::LayoutFailed
+pub meneau_text::prelude::TextError::MultilineInput
+pub meneau_text::prelude::TextStyle::family: meneau_config::text::FontFamily
+pub meneau_text::prelude::TextStyle::font_size: f32
+pub meneau_text::prelude::TextStyle::italic: bool
+pub meneau_text::prelude::TextStyle::letter_spacing: f32
+pub meneau_text::prelude::TextStyle::line_height: f32
+pub meneau_text::prelude::TextStyle::tab_width: u16
+pub meneau_text::prelude::TextStyle::weight: meneau_text::FontWeight
+pub meneau_text::prelude::VisualLineCacheStats::evictions: u64
+pub meneau_text::prelude::VisualLineCacheStats::hits: u64
+pub meneau_text::prelude::VisualLineCacheStats::misses: u64
+pub meneau_text::prelude::VisualLineCacheStats::shaped_lines: u64
+pub meneau_text::prelude::VisualLineInput::key: meneau_text::LineKey
+pub meneau_text::prelude::VisualLineInput::style: &'a meneau_text::TextStyle
+pub meneau_text::prelude::VisualLineInput::text: &'a str
+pub meneau_text::prelude::VisualRowRef::height: f32
+pub meneau_text::prelude::VisualRowRef::index: usize
+pub meneau_text::prelude::VisualRowRef::key: meneau_text::LineKey
+pub meneau_text::prelude::VisualRowRef::line: &'a meneau_text::ShapedLine
+pub meneau_text::prelude::VisualRowRef::line_top: f32
+pub meneau_text::prelude::VisualRowRef::range: &'a core::ops::range::Range<usize>
+pub meneau_text::prelude::VisualRowRef::top: f32
+pub meneau_text::prelude::WrappedHit::hit: meneau_text::Hit
+pub meneau_text::prelude::WrappedHit::row: usize
+pub meneau_text::prelude::WrappedLine::height: f32
+pub meneau_text::prelude::WrappedLine::rows: alloc::vec::Vec<meneau_text::WrappedRow>
+pub meneau_text::prelude::WrappedLine::width: f32
+pub meneau_text::prelude::WrappedRow::line: meneau_text::ShapedLine
+pub meneau_text::prelude::WrappedRow::range: core::ops::range::Range<usize>
+pub meneau_text::prelude::WrappedRow::top: f32
+pub mod meneau_text
+pub mod meneau_text::prelude
+pub struct meneau_text::Composition
+pub struct meneau_text::CosmicTextEngine
+pub struct meneau_text::FontId(_)
+pub struct meneau_text::FontWeight(_)
+pub struct meneau_text::GlyphImage
+pub struct meneau_text::Hit
+pub struct meneau_text::LineChange
+pub struct meneau_text::LineKey(_)
+pub struct meneau_text::LineLayout
+pub struct meneau_text::LineMeasure
+pub struct meneau_text::ShapedGlyph
+pub struct meneau_text::ShapedLine
+pub struct meneau_text::TextChange
+pub struct meneau_text::TextEdit
+pub struct meneau_text::TextSelection
+pub struct meneau_text::TextStyle
+pub struct meneau_text::VisualLine
+pub struct meneau_text::VisualLineCache
+pub struct meneau_text::VisualLineCacheStats
+pub struct meneau_text::VisualLineInput<'a>
+pub struct meneau_text::VisualRowRef<'a>
+pub struct meneau_text::VisualWindow
+pub struct meneau_text::WrappedHit
+pub struct meneau_text::WrappedLine
+pub struct meneau_text::WrappedRow
+pub struct meneau_text::prelude::Composition
+pub struct meneau_text::prelude::CosmicTextEngine
+pub struct meneau_text::prelude::FontId(_)
+pub struct meneau_text::prelude::FontWeight(_)
+pub struct meneau_text::prelude::GlyphImage
+pub struct meneau_text::prelude::Hit
+pub struct meneau_text::prelude::LineChange
+pub struct meneau_text::prelude::LineKey(_)
+pub struct meneau_text::prelude::LineMeasure
+pub struct meneau_text::prelude::ShapedGlyph
+pub struct meneau_text::prelude::ShapedLine
+pub struct meneau_text::prelude::TextChange
+pub struct meneau_text::prelude::TextEdit
+pub struct meneau_text::prelude::TextSelection
+pub struct meneau_text::prelude::TextStyle
+pub struct meneau_text::prelude::VisualLine
+pub struct meneau_text::prelude::VisualLineCache
+pub struct meneau_text::prelude::VisualLineCacheStats
+pub struct meneau_text::prelude::VisualLineInput<'a>
+pub struct meneau_text::prelude::VisualRowRef<'a>
+pub struct meneau_text::prelude::VisualWindow
+pub struct meneau_text::prelude::WrappedHit
+pub struct meneau_text::prelude::WrappedLine
+pub struct meneau_text::prelude::WrappedRow
+pub trait meneau_text::GlyphRasterizer
+pub trait meneau_text::TextEngine
+pub trait meneau_text::WrapEngine: meneau_text::TextEngine
+pub trait meneau_text::prelude::GlyphRasterizer
+pub trait meneau_text::prelude::TextEngine
+pub trait meneau_text::prelude::WrapEngine: meneau_text::TextEngine
+pub use meneau_text::FontFamily
+pub use meneau_text::LayoutGeometry
+pub use meneau_text::LayoutHandle
+pub use meneau_text::TextDecoration
+pub use meneau_text::prelude::FontFamily

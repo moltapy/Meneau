@@ -40,7 +40,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 
 Binding the same work to both click and activation risks duplicate dispatch. Keep one path and verify one increment per click.
 
-Source · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs) · [transaction.rs](../../../crates/meneau-ui/src/runtime/transaction.rs)
+Source · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs) · [transaction.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/transaction.rs)
 
 <!-- anchor: checkbox -->
 ## checkbox
@@ -73,7 +73,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 }
 ```
 
-Source · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+Source · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: list-row -->
 ## list_row
@@ -107,7 +107,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 }
 ```
 
-Source · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+Source · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: radio -->
 ## radio · radio_group · RadioGroupModel
@@ -136,7 +136,7 @@ fn main() {
 }
 ```
 
-Source · [radio.rs](../../../crates/meneau-ui/src/runtime/widgets/radio.rs)
+Source · [radio.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/radio.rs)
 
 <!-- anchor: switch -->
 ## switch · Switch
@@ -164,7 +164,7 @@ fn main() {
 }
 ```
 
-Source · [switch.rs](../../../crates/meneau-ui/src/runtime/widgets/switch.rs)
+Source · [switch.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/switch.rs)
 
 <!-- anchor: slider -->
 ## slider · SliderModel
@@ -191,7 +191,7 @@ fn main() {
 }
 ```
 
-Source · [slider.rs](../../../crates/meneau-ui/src/runtime/widgets/slider.rs)
+Source · [slider.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/slider.rs)
 
 <!-- anchor: spin-box -->
 ## spin_box · SpinBoxModel
@@ -222,7 +222,7 @@ fn main() {
 }
 ```
 
-Source · [spin_box.rs](../../../crates/meneau-ui/src/runtime/widgets/spin_box.rs)
+Source · [spin_box.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/spin_box.rs)
 
 <!-- anchor: progress -->
 ## progress · progress_indeterminate · Progress
@@ -246,6 +246,6 @@ fn main() {
 }
 ```
 
-Source · [progress.rs](../../../crates/meneau-ui/src/runtime/widgets/progress.rs)
+Source · [progress.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/progress.rs)
 
 Next, add [text input](text.md) or [navigation](navigation.md).

@@ -33,7 +33,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+查阅源码 · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: scroll-view -->
 ## scroll_view · ScrollViewModel
@@ -56,7 +56,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [scroll_view.rs](../../../crates/meneau-ui/src/runtime/widgets/scroll_view.rs)
+查阅源码 · [scroll_view.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/scroll_view.rs)
 
 <!-- anchor: splitter -->
 ## splitter · SplitterModel
@@ -78,7 +78,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [splitter.rs](../../../crates/meneau-ui/src/runtime/widgets/splitter.rs)
+查阅源码 · [splitter.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/splitter.rs)
 
 <!-- anchor: dock -->
 ## dock · DockModel · DockNode
@@ -104,7 +104,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [dock.rs](../../../crates/meneau-ui/src/runtime/widgets/dock.rs)
+查阅源码 · [dock.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/dock.rs)
 
 <!-- anchor: variable-height-virtual-list -->
 ## VariableHeightVirtualList
@@ -130,7 +130,7 @@ fn main() {
 
 视口高度为零时范围为空。换行条件变化后更新宽度或字体代数，让旧测量结果失效。
 
-查阅源码 · [virtual_list.rs](../../../crates/meneau-ui/src/runtime/widgets/virtual_list.rs)
+查阅源码 · [virtual_list.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/virtual_list.rs)
 
 <!-- anchor: tree -->
 ## tree · TreeModel · TreeItem
@@ -158,7 +158,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [tree.rs](../../../crates/meneau-ui/src/runtime/widgets/tree.rs)
+查阅源码 · [tree.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tree.rs)
 
 <!-- anchor: data-grid -->
 ## data_grid · DataGridModel · DataGridColumn · DataGridRow
@@ -190,7 +190,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [data_grid.rs](../../../crates/meneau-ui/src/runtime/widgets/data_grid.rs)
+查阅源码 · [data_grid.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/data_grid.rs)
 
 <!-- anchor: inspector -->
 ## inspector · Inspector · InspectorRow
@@ -215,6 +215,6 @@ fn main() {
 }
 ```
 
-查阅源码 · [inspector.rs](../../../crates/meneau-ui/src/runtime/widgets/inspector.rs)
+查阅源码 · [inspector.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/inspector.rs)
 
 通过 [IDE 分栏实战](../cookbook/ide-layout.md)组合这些运行时控件。

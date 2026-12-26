@@ -39,7 +39,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 }
 ```
 
-The [view contract](../../../crates/meneau-ui/src/runtime/view.rs) borrows `self` and `Ui` for one build. The returned `Node` owns its subtree. `into_node()` erases the concrete builder type, so different branches can return a label or a panel. `ui.child` already returns a node with a separate mount.
+The [view contract](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/view.rs) borrows `self` and `Ui` for one build. The returned `Node` owns its subtree. `into_node()` erases the concrete builder type, so different branches can return a label or a panel. `ui.child` already returns a node with a separate mount.
 
 <!-- anchor: read -->
 ## Read only what the parent needs

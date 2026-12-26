@@ -62,7 +62,7 @@
     })
 }</code></pre></figure>
 <p>Binding the same work to both click and activation risks duplicate dispatch. Keep one path and verify one increment per click.</p>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/transaction.rs">transaction.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/transaction.rs">transaction.rs</a></p>
 <h2 id="checkbox">checkbox<a class="permalink" href="#checkbox" aria-label="Link · checkbox">#</a></h2>
 <p>A checkbox represents one independent option. Pass its current Boolean, then invert the live model field during activation. Capturing the initial value in the handler would make repeated clicks unreliable.</p>
 <p class="feature">Features · defaults</p>
@@ -86,7 +86,7 @@
         app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Options</span> { wrap: <span class="tok-keyword">false</span> })
     })
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
 <h2 id="list-row">list_row<a class="permalink" href="#list-row" aria-label="Link · list_row">#</a></h2>
 <p>Keep selection in the list owner so selecting one row can clear another. This view binds a stable document ID to each action. After sorting, comparing by index would highlight the wrong file.</p>
 <p class="feature">Features · defaults</p>
@@ -111,7 +111,7 @@
 <span class="tok-keyword">fn</span> <span class="tok-call">main</span>() -&gt; <span class="tok-type">Result</span>&lt;(), meneau::window::<span class="tok-type">WindowError</span>&gt; {
     <span class="tok-type">Application</span>::<span class="tok-call">new</span>().<span class="tok-call">run_view</span>(|_, app| app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Files</span> { selected: <span class="tok-number">7</span> }))
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
 <h2 id="radio">radio · radio_group · RadioGroupModel<a class="permalink" href="#radio" aria-label="Link · radio · radio_group · RadioGroupModel">#</a></h2>
 <p>For mutually exclusive choices, keep one <code>Entity&lt;RadioGroupModel&gt;</code> and pass it to <code>radio_group</code>. Arrow keys, <code>Home</code>, and <code>End</code> move selection while skipping disabled <code>RadioOption</code> entries. Use standalone <code>radio</code> when you manage mutual exclusion in your own model.</p>
 <p class="feature">Features · no default features</p>
@@ -131,7 +131,7 @@
     <span class="tok-keyword">let</span> _single = <span class="tok-call">radio</span>(<span class="tok-string">&quot;High contrast&quot;</span>, <span class="tok-keyword">true</span>).<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(choice.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">selected</span>(), <span class="tok-type">Some</span>(<span class="tok-number">1</span>));
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/radio.rs">radio.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/radio.rs">radio.rs</a></p>
 <h2 id="switch">switch · Switch<a class="permalink" href="#switch" aria-label="Link · switch · Switch">#</a></h2>
 <p>Use <code>switch</code> for a binary setting that takes effect immediately. The widget renders its themed pill track, thumb, and visible label together, exposing <code>AccessibilityRole::Switch</code>. Bind <code>on_toggle</code> for view actions or <code>on_change</code> for direct signal updates.</p>
 <p class="feature">Features · no default features</p>
@@ -150,7 +150,7 @@
         .<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(auto_save.<span class="tok-call">get</span>(&amp;app), <span class="tok-type">Some</span>(<span class="tok-keyword">true</span>));
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/switch.rs">switch.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/switch.rs">switch.rs</a></p>
 <h2 id="slider">slider · SliderModel<a class="permalink" href="#slider" aria-label="Link · slider · SliderModel">#</a></h2>
 <p>Store the numeric range and optional step increment in <code>Entity&lt;SliderModel&gt;</code>, then pass it to <code>slider</code>. The widget handles pointer press-to-jump, captured dragging, keyboard stepping, and <code>AccessibilityRole::Slider</code> range semantics while exposing a reactive <code>value_signal()</code>.</p>
 <p class="feature">Features · no default features</p>
@@ -168,7 +168,7 @@
         .<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(zoom.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">value</span>(), <span class="tok-number">50.0</span>);
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/slider.rs">slider.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/slider.rs">slider.rs</a></p>
 <h2 id="spin-box">spin_box · SpinBoxModel<a class="permalink" href="#spin-box" aria-label="Link · spin_box · SpinBoxModel">#</a></h2>
 <p>Use <code>spin_box</code> with <code>Entity&lt;SpinBoxModel&gt;</code> when bounded numeric stepping and formatted readouts must agree. <code>SpinBoxModel</code> clamps values to <code>min..=max</code>, snaps to <code>step</code>, formats decimal precision, and emits <code>SpinBoxEvent::Changed</code>.</p>
 <p class="feature">Features · no default features</p>
@@ -190,7 +190,7 @@
     <span class="tok-call">assert_eq!</span>(copies.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">value</span>(), <span class="tok-number">10.0</span>);
     <span class="tok-call">assert_eq!</span>(copies.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">formatted</span>(), <span class="tok-string">&quot;10&quot;</span>);
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/spin_box.rs">spin_box.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/spin_box.rs">spin_box.rs</a></p>
 <h2 id="progress">progress · progress_indeterminate · Progress<a class="permalink" href="#progress" aria-label="Link · progress · progress_indeterminate · Progress">#</a></h2>
 <p>Pass a completed fraction in <code>0.0..=1.0</code> to <code>progress</code> for a determinate bar with percentage semantics. For an unknown total, call <code>progress_indeterminate()</code> so assistive technologies report a busy <code>ProgressIndicator</code> without a misleading zero percent.</p>
 <p class="feature">Features · no default features</p>
@@ -205,7 +205,7 @@
         .<span class="tok-call">label</span>(<span class="tok-string">&quot;Syncing&quot;</span>)
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/progress.rs">progress.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/progress.rs">progress.rs</a></p>
 <p>Next, add <a href="text.html">text input</a> or <a href="navigation.html">navigation</a>.</p>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/components/basic.md">View Markdown on GitHub ↗</a>

@@ -16,13 +16,16 @@ readme = "README.md"
 default = ["gpu"]
 # The wgpu backend: a surface renderer and a headless offscreen renderer.
 # `dep:ordered-float` unifies wgpu-hal's transitive `ordered-float` constraint
-# to `<5.5` so unlocked Rust 1.89 consumers never resolve 5.5+ (MSRV 1.90).
-gpu = ["dep:bytemuck", "dep:ordered-float", "dep:pollster", "dep:wgpu"]
+# to `<5.5` so unlocked Rust 1.92 consumers never resolve 5.5+ (MSRV 1.90).
+gpu = ["dep:vello_cpu","dep:bytemuck", "dep:ordered-float", "dep:pollster", "dep:wgpu"]
 # The CPU backend: a full frame snapshot renderer with no GPU dependency.
-software = []
+software = ["dep:vello_cpu", "dep:skrifa"]
+
 asset-reload = []
 
 [dependencies]
+skrifa = { version = "0.40", optional = true, default-features = false, features = ["std"] }
+vello_cpu = { workspace = true, optional = true }
 bytemuck = { workspace = true, optional = true }
 meneau-core.workspace = true
 meneau-text.workspace = true
@@ -35,7 +38,6 @@ wgpu = { workspace = true, optional = true }
 [dev-dependencies]
 insta.workspace = true
 meneau-theme.workspace = true
-meneau-ui = { workspace = true, features = ["editing"] }
 parking_lot.workspace = true
 
 [[test]]
@@ -60,9 +62,6 @@ required-features = ["gpu"]
 name = "image"
 required-features = ["software"]
 
-[[test]]
-name = "controls"
-required-features = ["software"]
 
 [[test]]
 name = "gradient"
@@ -81,8 +80,4 @@ all-features = true
 
 [[example]]
 name = "render_cpu"
-required-features = ["software"]
-
-[[example]]
-name = "gallery"
 required-features = ["software"]

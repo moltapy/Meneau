@@ -1,6 +1,6 @@
 # Clippy must not suggest APIs that are newer than the declared MSRV.
 #
-# The workspace claims Rust 1.89 support and CI verifies it, so Clippy's
+# The workspace claims Rust 1.92 support and CI verifies it, so Clippy's
 # MSRV-aware lints have to use the same number. Without this, Clippy would
 # happily suggest an API that only exists in a later release.
-msrv = "1.89"
+msrv = "1.92"

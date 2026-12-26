@@ -17,7 +17,7 @@ from urllib.request import urlopen
 from layer_guard import verify as verify_layers
 from workspace_common import (
     CRATES,
-    RELEASE_ORDER,
+    RELEASE_ORDER, PUBLIC_CRATES, public_features, public_crate_file,
     dependency_table,
     production_fingerprint,
     public_version,
@@ -66,7 +66,7 @@ def markdown_paths():
     tracked = subprocess.check_output(["git", "ls-files", "-z", "*.md"]).decode()
     paths = {Path(p) for p in tracked.split("\0") if p and Path(p).is_file()}
     # Scan new guides and verification records before staging.
-    paths.update(Path("docs").rglob("*.md"))
+    paths.update(Path("docs/verification").glob("*.md"))
     paths.update(Path("crates").glob("meneau*/README.md"))
     for name in ("CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md",
                  "README.md", "README.zh-CN.md", ".github/PULL_REQUEST_TEMPLATE.md",
@@ -125,7 +125,7 @@ def licenses(metadata):
     require({packages[i]["name"] for i in workspace} == set(CRATES), "workspace membership")
     for identifier in workspace:
         p = packages[identifier]
-        require(p["version"] == WORKSPACE_VERSION and p["rust_version"] == "1.89", "version or MSRV drift")
+        require(p["version"] == WORKSPACE_VERSION and p["rust_version"] == "1.92", "version or MSRV drift")
         assert p["license"] == "MIT OR Apache-2.0"
         assert p["metadata"]["docs"]["rs"]["all-features"]
     print(f"{len(workspace)} workspace packages, {len(direct)} production dependencies")
@@ -135,7 +135,7 @@ def workspace_dependencies():
     """Verify every workspace crate declares explicit registry versions for internal deps."""
     root_manifest = tomllib.loads(read("Cargo.toml"))
     pkg_meta = root_manifest.get("workspace", {}).get("package", {})
-    require(pkg_meta.get("version") == WORKSPACE_VERSION and pkg_meta.get("rust-version") == "1.89",
+    require(pkg_meta.get("version") == WORKSPACE_VERSION and pkg_meta.get("rust-version") == "1.92",
             "workspace Cargo.toml version or rust-version drift")
     workspace = root_manifest["workspace"]["dependencies"]
     for name in CRATES:
@@ -148,6 +148,8 @@ def workspace_dependencies():
         for version, package, *_ in dependency_table(manifest, workspace).values():
             if package in CRATES:
                 require(version == WORKSPACE_VERSION, f"{name}: registry version drift for {package}")
+                require(RELEASE_ORDER.index(package) < RELEASE_ORDER.index(name),
+                        f"{name}: must publish {package} first")
 
 
 def record(path, label):
@@ -201,7 +203,8 @@ def patch_baseline_fingerprint(version=None):
     return None
 
 
-def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), require_evidence_files=False):
+def validate_matrix(rows, evidence_dir=Path("target/verification-evidence") / WORKSPACE_VERSION,
+                    require_evidence_files=False, *, candidate_bundle=False):
     expected = {("Windows", "x64", check) for check in WIN_CHECKS}
     expected.update((os_name, "ARM64", "Cross check") for os_name in ("Windows", "Linux"))
     expected.update((os_name, None, "Desktop session") for os_name in ("macOS", "Linux X11", "Linux Wayland"))
@@ -210,7 +213,7 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
     manual_identities = set()
     seen_digests = set()
     manifest = None
-    if require_evidence_files:
+    if require_evidence_files or candidate_bundle:
         require(evidence_dir is not None and Path(evidence_dir).is_dir(),
                 "release requires an existing --evidence-dir bundle")
         manifest_path = Path(evidence_dir) / "manifest.json"
@@ -264,7 +267,7 @@ def validate_matrix(rows, evidence_dir=Path("target/verification-evidence"), req
             require(row["device_type"] in {"IntegratedGpu", "DiscreteGpu"}
                     and not re.search(r"warp|basic render|software|llvmpipe|softpipe|swiftshader|virgl|^mesa$", row["adapter"], re.I),
                     "physical DX12 device required" if check == "DX12 readback" else "physical desktop required")
-        if require_evidence_files:
+        if require_evidence_files or candidate_bundle:
             row_id = f"{platform}|{arch or ''}|{check}"
             rel_file = manifest.get(row_id)
             require(isinstance(rel_file, str) and rel_file and not Path(rel_file).is_absolute()
@@ -338,14 +341,14 @@ def matrix():
     return rows
 
 
-def registry_dependencies(path, expected, version=None):
+def registry_dependencies(path, expected, version=None, *, source=None):
     target_version = PUBLIC_VERSION if version is None else version
     names = set()
-    for block in re.findall(r"```toml\n(.*?)```", read(path), re.S):
+    for block in re.findall(r"```toml\n(.*?)```", read(path) if source is None else source, re.S):
         for name, dep in tomllib.loads(block).get("dependencies", {}).items():
             spec = {"version": dep} if isinstance(dep, str) else dep
             package = spec.get("package", name)
-            if package in CRATES:
+            if package in (PUBLIC_CRATES if target_version == PUBLIC_VERSION else CRATES):
                 require(spec.get("version") == target_version and
                         not {"path", "git", "registry", "workspace"} & spec.keys(),
                         f"{path}: {package} must use crates.io {target_version}")
@@ -365,9 +368,8 @@ def portal(path, expected_version=None):
     require(not re.search(r"Linux (?:X11|Wayland)[^.\n。]*(?:VERIFIED-HARDWARE|fully supported|正式支持)",
                           source, re.I), f"{path}: unverified Linux hardware claim")
     registry_dependencies(path, "meneau", version=target_version)
-    for name in CRATES:
-        manifest = tomllib.loads(read(f"crates/{name}/Cargo.toml"))
-        features = manifest["features"]
+    for name in PUBLIC_CRATES:
+        features = public_features(name)
         row, = [line for line in source.splitlines() if line.startswith(f"| [`{name}`]")]
         defaults, options = (set(re.findall(r"`([^`]+)`", cell)) for cell in row.split("|")[3:5])
         require(defaults == set(features["default"]) and options == set(features) - {"default"} - defaults,
@@ -388,6 +390,11 @@ def documentation_mode():
 
 def verify_workspace_contract():
     workspace_dependencies()
+    for name in CRATES:
+        path = f"crates/{name}/README.md"
+        source = read(path)
+        require(f"**{WORKSPACE_VERSION}**" in source and "Rust 1.92" in source, f"{name}: stale workspace README")
+        registry_dependencies(path, name, version=WORKSPACE_VERSION)
     require("Historical guide" in read("docs/migration-0.2.md"), "historical guide missing scope")
     for path in ["README.md", "README.zh-CN.md", "docs/README.md", "docs/architecture.md",
                  "docs/getting-started.md", "docs/comparison.md", "docs/roadmap.md",
@@ -398,6 +405,8 @@ def verify_workspace_contract():
         require(not STALE_API.search(source), f"{path}: stale API")
     order = re.findall(r"(?m)^\d+\. `(meneau(?:-\w+)?)`$", read("docs/RELEASING.md"))
     require(order == RELEASE_ORDER, "release order")
+    dispatch = read(".github/workflows/release.yml").partition("        options:\n")[2].partition("      commit_sha:")[0]
+    require(re.findall(r"(?m)^          - (\S+)$", dispatch) == RELEASE_ORDER, "release workflow crate choices")
 
 
 def verify_public_portal():
@@ -411,7 +420,6 @@ def verify_public_portal():
         "CITATION.cff",
         "site/index.html",
         "site/app.js",
-        *(f"crates/{name}/README.md" for name in CRATES),
     ]
     for path in portal_paths:
         text = read(path)
@@ -435,12 +443,16 @@ def verify_public_portal():
         site_text = read(site_path)
         for token in (f"Meneau {pub_ver}", pub["tag"], snippet_token):
             require(token in site_text, f"{site_path}: missing public portal token {token}")
-    for name in CRATES:
+    for name in PUBLIC_CRATES:
         crate_readme_path = f"crates/{name}/README.md"
-        source = read(crate_readme_path)
-        require(f"**{pub_ver}**" in source and "1.89" in source, f"{name}: stale README")
-        registry_dependencies(crate_readme_path, name, version=pub_ver)
-        for feature in tomllib.loads(read(f"crates/{name}/Cargo.toml"))["features"]:
+        source = public_crate_file(name, "README.md")
+        require(not PUBLIC_PORTAL_CONFLICT.search(source) and "../Meneau/crates/" not in source,
+                f"{name}: conflicting public README")
+        if WORKSPACE_VERSION != pub_ver:
+            require(WORKSPACE_VERSION not in source, f"{name}: candidate leaked into public README")
+        require(f"**{pub_ver}**" in source and pub["rust_version"] in source, f"{name}: stale README")
+        registry_dependencies(crate_readme_path, name, version=pub_ver, source=source)
+        for feature in public_features(name):
             require(feature == "default" or f"`{feature}`" in source, f"{name}: missing {feature}")
     return pub
 
@@ -555,7 +567,7 @@ def published_revision(name):
 
 def release_identity(crate, manifest, sha):
     require(re.fullmatch("[0-9a-f]{40}", sha) and
-            manifest == {f"{name}@{WORKSPACE_VERSION}": sha for name in CRATES}, "nine-package SHA drift")
+            manifest == {f"{name}@{WORKSPACE_VERSION}": sha for name in CRATES}, "workspace SHA drift")
     for name in RELEASE_ORDER[:RELEASE_ORDER.index(crate)]:
         require(published_revision(name) == sha, f"{name}: registry SHA drift")
 
@@ -598,16 +610,34 @@ def examples(mode="development"):
     base = Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "doc-consumers"
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base) as folder:
-        readme_examples(Path(folder), mode)
-    subprocess.run([sys.executable, "scripts/docs_consumer.py"], check=True)
+        source = Path.cwd()
+        if PUBLIC_VERSION != WORKSPACE_VERSION:
+            source = Path(folder).resolve() / "published"
+            import io
+            revision = validate_public_release(json.loads(read("scripts/public_release.json")))["commit"]
+            archive = subprocess.check_output(
+                ["git", "archive", revision, "Cargo.toml", "Cargo.lock", "crates"])
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tree:
+                tree.extractall(source, filter="data")
+            subprocess.run(["cargo", "fetch", "--locked"], cwd=source, check=True)
+        readme_examples(Path(folder), mode, source)
+        subprocess.run([sys.executable, "scripts/docs_consumer.py"], check=True,
+                       env={**os.environ, "MENEAU_DOC_SOURCE": str(source)})
 
 
-def readme_examples(folder, mode):
+def readme_examples(folder, mode, source_root=Path.cwd()):
     guide = read("docs/getting-started.md")
     blocks = re.findall(r"```rust\n(.*?)```", guide, re.S)
     assert len(blocks) == 4
     assert blocks[-1] == read("crates/meneau-render/examples/render_cpu.rs")
-    cases = [(name, read(f"crates/{name}/README.md")) for name in CRATES]
+    cases = [(name, public_crate_file(name, "README.md")) for name in PUBLIC_CRATES]
+    compile_readmes(folder, mode, source_root, cases, blocks)
+    if PUBLIC_VERSION != WORKSPACE_VERSION:
+        cases = [(name, read(f"crates/{name}/README.md")) for name in CRATES]
+        compile_readmes(folder / "workspace", "candidate", Path.cwd(), cases)
+
+
+def compile_readmes(folder, mode, source_root, cases, blocks=None):
     for name, source in cases:
         block, = re.findall(r"```rust\n(.*?)```", source, re.S)
         assert "fn main()" in block
@@ -615,7 +645,7 @@ def readme_examples(folder, mode):
         flags = deps[name]
         if isinstance(flags, str):
             flags = {"version": flags}
-        dependency = (f'path = {json.dumps(Path("crates", name).resolve().as_posix())}'
+        dependency = (f'path = {json.dumps((source_root / "crates" / name).resolve().as_posix())}'
                       if mode in ("development", "candidate")
                       else f'version = "{WORKSPACE_VERSION}"')
         manifest = folder / name / "Cargo.toml"
@@ -636,17 +666,17 @@ name = "snippet"
 path = "src/bin/snippet.rs"
 ''', encoding="utf-8")
         (src / "snippet.rs").write_text(block, encoding="utf-8")
-        if name == "meneau":
+        if name == "meneau" and blocks:
             assert blocks[0] == block
             for sample, code in zip(["counter", "task"], blocks[1:3]):
                 with manifest.open("a", encoding="utf-8") as f:
                     f.write(f'[[bin]]\nname = "{sample}"\npath = "src/bin/{sample}.rs"\n')
                 (src / f"{sample}.rs").write_text(code, encoding="utf-8")
         # Seed the resolution with the reviewed workspace versions.
-        manifest.with_name("Cargo.lock").write_bytes(Path("Cargo.lock").read_bytes())
+        manifest.with_name("Cargo.lock").write_bytes((source_root / "Cargo.lock").read_bytes())
         subprocess.run(["cargo", "check", "--offline", "--bins", "--manifest-path", str(manifest)],
                        env={**os.environ, "CARGO_TARGET_DIR": os.environ.get("CARGO_TARGET_DIR", str(Path("target").resolve()))}, check=True)
-    print("9 README consumers and two additional desktop programs compiled")
+    print(f"{len(cases)} README consumers compiled")
 
 
 def resolve_mode(raw_mode: str | None) -> str:
@@ -683,6 +713,9 @@ if __name__ == "__main__":
     else:
         require(not args.publish_crate, "publication requires release mode")
         documentation()
+        if args.evidence_dir is not None:
+            validate_matrix(record(MATRIX, "matrix"), args.evidence_dir, candidate_bundle=True)
+            print("Completed candidate evidence verified. Pending checks still block release.")
     metadata = load_metadata()
     verify_layers(metadata, Path.cwd())
     references()

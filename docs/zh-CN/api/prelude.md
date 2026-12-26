@@ -21,7 +21,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [store.rs](../../../crates/meneau-ui/src/runtime/store.rs) · [executor.rs](../../../crates/meneau-ui/src/runtime/executor.rs)
+查阅源码 · [store.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/store.rs) · [executor.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/executor.rs)
 
 <!-- anchor: explicit-imports -->
 ## 何时显式导入
@@ -51,7 +51,7 @@ fn main() {
 }
 ```
 
-查阅源码 · [command.rs](../../../crates/meneau-ui/src/input/command.rs)
+查阅源码 · [command.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/input/command.rs)
 
 <!-- anchor: allowlist -->
 ## 阅读导出索引

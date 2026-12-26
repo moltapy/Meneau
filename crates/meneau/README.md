@@ -1,42 +1,65 @@
-# Meneau
+# `meneau`
 
-**0.3.1** · Rust 1.89+.
+**0.4.0** · Rust 1.92+
 
-The application facade for a modular Rust desktop UI. Import `meneau::prelude::*` for runtime entities, views and declarative elements. Default features include `window`, `render`, `ui-editing` and `theme-config`. For CPU-only work, turn defaults off and enable `software`. `TestSession` runs headlessly with `ui-testing`.
+Build native Rust applications with retained layout, incremental painting and application-owned state.
+Use `SingleWindow` for a small application or `DesktopProgram` for a multi-window host.
 
-Enable `devtools` for the F12 frame history and `asset-reload` for declarative asset updates. The `automation` feature requires explicit local binding. Both `automation` and `ui-testing` enable software rendering.
+Default features are `window`, `render`, `theme-config` and `software`.
+Add `devtools` for diagnostics, `ui-testing` for headless sessions or `asset-reload` for development.
+For CPU-only desktop builds, disable defaults and enable `window` and `software`.
+
+## Usage
 
 ```toml
 [dependencies]
-meneau = "0.3.1"
+meneau = "0.4.0"
 ```
 
 ```rust
-use meneau::prelude::*;
+use meneau::{desktop::SingleWindow, prelude::*};
 
-struct Hello;
+struct Counter;
+#[derive(Clone)]
+enum Action {
+    Add,
+    Reset,
+}
 
-impl View for Hello {
-    fn view(&self, _: &Ui<Self>) -> Node {
-        div()
-            .size_full()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .p(24.0)
-            .child(text("Hello, Meneau!"))
-            .into_node()
+impl AppProjection for Counter {
+    type State = u32;
+    type Action = Action;
+
+    fn view(&self, count: &u32, ui: &mut ViewBuilder<'_, Action>) -> Node {
+        ui.row([
+            ui.button("Add")
+                .icon(Icon::Add)
+                .primary()
+                .on_click(Action::Add),
+            ui.text(*count).font_size(22).build(),
+            ui.button("Reset")
+                .disabled(*count == 0)
+                .on_click(Action::Reset),
+        ])
+        .gap(16)
+        .padding(24)
+        .align_center()
+        .build()
+    }
+
+    fn apply(&mut self, count: &mut u32, action: Action, _: &mut CommandQueue<Action>) {
+        *count = match action {
+            Action::Add => count.saturating_add(1),
+            Action::Reset => 0,
+        };
     }
 }
 
-fn main() -> Result<(), meneau::window::WindowError> {
-    Application::new()
-        .title("Meneau")
-        .size(480, 240)
-        .run_view(|_, app| app.new_entity(|_| Hello))
+fn main() -> Result<(), String> {
+    SingleWindow::new("Counter", (360, 112), Counter, 0).run()
 }
 ```
 
-Direct background, border color and opacity bindings can reuse cached paint slots. Text and size bindings rebuild layout.
+[API reference](https://docs.rs/meneau/0.4.0/) · [Migration from 0.3](https://github.com/moltapy/Meneau/blob/v0.4.0/docs/implementation/0.4.0-migration.en.md)
 
-[Guide](https://github.com/moltapy/Meneau/blob/main/docs/getting-started.md) · [MIT](https://github.com/moltapy/Meneau/blob/main/LICENSE-MIT) OR [Apache-2.0](https://github.com/moltapy/Meneau/blob/main/LICENSE-APACHE)
+Licensed under MIT or Apache-2.0 at your option.

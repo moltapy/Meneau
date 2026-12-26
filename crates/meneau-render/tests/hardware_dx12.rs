@@ -74,6 +74,7 @@ fn hardware_dx12_render_and_readback() {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let mut scene = Scene::new();
     scene.push(SceneCommand::FillRect {

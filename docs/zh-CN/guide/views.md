@@ -39,7 +39,7 @@ fn main() -> Result<(), meneau::window::WindowError> {
 }
 ```
 
-[视图契约](../../../crates/meneau-ui/src/runtime/view.rs)只在一次构建期间借用 `self` 和 `Ui`。返回的 `Node` 拥有子树。`into_node()` 擦除具体构建器类型，因此不同分支可以分别返回标签或面板。`ui.child` 已返回独立挂载的节点。
+[视图契约](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/view.rs)只在一次构建期间借用 `self` 和 `Ui`。返回的 `Node` 拥有子树。`into_node()` 擦除具体构建器类型，因此不同分支可以分别返回标签或面板。`ui.child` 已返回独立挂载的节点。
 
 <!-- anchor: read -->
 ## 只读取父级需要的数据

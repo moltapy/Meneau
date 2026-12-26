@@ -185,6 +185,23 @@ pub(crate) fn to_accesskit_node(node: &A11yNode) -> accesskit::Node {
     accessible
 }
 
+/// Build a complete AccessKit snapshot from a custom surface, including
+/// the transform from application coordinates to physical client pixels.
+pub fn surface_update(tree: &meneau_core::A11yTree, scale: f64) -> TreeUpdate {
+    let mut native = to_tree_update(&A11yTreeUpdate::full(tree));
+    if scale.is_finite()
+        && scale > 0.
+        && scale != 1.
+        && let Some((_, root)) = native
+            .nodes
+            .iter_mut()
+            .find(|(id, _)| id.0 == tree.root.id.get())
+    {
+        root.set_transform(accesskit::Affine::scale(scale));
+    }
+    native
+}
+
 pub(crate) fn to_tree_update(update: &A11yTreeUpdate<'_>) -> TreeUpdate {
     let nodes = update
         .nodes()
@@ -208,9 +225,8 @@ pub(crate) fn to_tree_update(update: &A11yTreeUpdate<'_>) -> TreeUpdate {
     }
 }
 
-pub(crate) fn convert_accessibility_action(
-    request: &accesskit::ActionRequest,
-) -> Option<A11yAction> {
+/// Translate a native action targeting this window. The owner must validate the target.
+pub fn convert_accessibility_action(request: &accesskit::ActionRequest) -> Option<A11yAction> {
     if request.target_tree != TreeId::ROOT {
         return None;
     }
@@ -264,4 +280,31 @@ pub(crate) fn convert_accessibility_action(
         target: ElementId::from_raw(request.target_node.0),
         kind,
     })
+}
+
+#[cfg(test)]
+mod surface_tests {
+    use super::*;
+    #[test]
+    fn custom_surface_retains_scale_focus_and_action_identity() {
+        use meneau_core::{A11yTree, Rect};
+        let id = ElementId::from_raw(17);
+        let mut root = A11yNode::new(ElementId::ROOT, AccessibilityRole::Window, Rect::default());
+        let mut button = A11yNode::new(id, AccessibilityRole::Button, Rect::default());
+        button.clickable = true;
+        root.children.push(button);
+        let tree = A11yTree { root, focus: id };
+        let update = surface_update(&tree, 1.5);
+        assert_eq!(update.focus.0, 17);
+        let root_id = update.tree.unwrap().root;
+        let node = update.nodes.iter().find(|(id, _)| *id == root_id).unwrap();
+        assert_eq!(node.1.transform(), Some(&accesskit::Affine::scale(1.5)));
+        let req = accesskit::ActionRequest {
+            action: Action::Click,
+            target_tree: TreeId::ROOT,
+            target_node: update.focus,
+            data: None,
+        };
+        assert_eq!(convert_accessibility_action(&req).unwrap().target, id);
+    }
 }

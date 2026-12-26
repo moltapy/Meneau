@@ -109,7 +109,7 @@ resync if revisions were coalesced</code></pre></figure>
 <li>Keep IME preedit transient. An empty preedit can precede the final commit. If the underlying revision changed, handle rejection and refresh the projection. Commit text once, through the same validation as a keyboard edit.</li>
 </ol>
 <h2 id="large-file">Reproduce the two-view case<a class="permalink" href="#large-file" aria-label="Link · Reproduce the two-view case">#</a></h2>
-<p>Run this at the workspace root. The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/controlled_document.rs">100,000-line example</a> pages 256 lines at a time, stores inverse patches for undo and redo and uses separate resolution and publication. Compare the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/tests/controlled_document.rs">protocol checks</a> for repeated or out-of-order replies.</p>
+<p>Run this at the workspace root. The <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/controlled_document.rs">100,000-line example</a> pages 256 lines at a time, stores inverse patches for undo and redo and uses separate resolution and publication. Compare the <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/tests/controlled_document.rs">protocol checks</a> for repeated or out-of-order replies.</p>
 <figure><figcaption>bash<button class="copy" aria-live="polite">Copy</button></figcaption><pre tabindex="0"><code>cargo run --locked -p meneau --example controlled_document -- --verify-json</code></pre></figure>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/advanced/controlled-document.md">View Markdown on GitHub ↗</a>

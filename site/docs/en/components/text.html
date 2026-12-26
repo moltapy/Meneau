@@ -48,7 +48,7 @@
         .<span class="tok-call">size</span>(<span class="tok-call">px</span>(<span class="tok-number">14.0</span>)).<span class="tok-call">color</span>(<span class="tok-type">Color</span>::<span class="tok-type">BLACK</span>).<span class="tok-call">truncate</span>();
     <span class="tok-keyword">let</span> _row = <span class="tok-call">div</span>().<span class="tok-call">w</span>(<span class="tok-call">px</span>(<span class="tok-number">150.0</span>)).<span class="tok-call">bg</span>(<span class="tok-type">Color</span>::<span class="tok-type">WHITE</span>).<span class="tok-call">child</span>(path).<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element.rs">element.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element.rs">element.rs</a></p>
 <h2 id="rich-text">rich_text · RichText · RichSpan<a class="permalink" href="#rich-text" aria-label="Link · rich_text · RichText · RichSpan">#</a></h2>
 <p>To emphasize one word without splitting a sentence into flex children, append spans in reading order. Spaces belong to the strings. Check <code>plain_text()</code> to catch lost spaces before styling or adding link handlers.</p>
 <p class="feature">Features · no default features</p>
@@ -61,7 +61,7 @@
     <span class="tok-call">assert_eq!</span>(status.<span class="tok-call">plain_text</span>(), <span class="tok-string">&quot;Build succeeded&quot;</span>);
     <span class="tok-keyword">let</span> _node = status.<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/rich_text.rs">rich_text.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/rich_text.rs">rich_text.rs</a></p>
 <h2 id="markdown">markdown · Markdown<a class="permalink" href="#markdown" aria-label="Link · markdown · Markdown">#</a></h2>
 <p>For help panels with headings, lists and fenced code, pass the source directly. The renderer supports a CommonMark subset. Handle links explicitly, for example by matching a known destination before routing to a settings screen. Never pass arbitrary text straight to a system launcher.</p>
 <p class="feature">Features · no default features</p>
@@ -76,7 +76,7 @@
         });
     <span class="tok-keyword">let</span> _node = help.<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/markdown.rs">markdown.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/markdown.rs">markdown.rs</a></p>
 <h2 id="text-field">text_field · TextFieldModel<a class="permalink" href="#text-field" aria-label="Link · text_field · TextFieldModel">#</a></h2>
 <p>Create the entity once during setup. A view can rebuild the field from the same handle without losing focus identity. Use <code>on_change</code> for live filtering and <code>on_submit</code> for an explicit Enter action. Route focus using the model’s <code>focus_id()</code>.</p>
 <p class="feature">Features · <code>ui-editing</code></p>
@@ -93,7 +93,7 @@
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
 <p>During IME composition let the field handle input. Replacing the buffer on every key press interferes with composition and resets horizontal scroll.</p>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_field.rs">text_field.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_field.rs">text_field.rs</a></p>
 <h2 id="text-area">text_area · TextAreaModel<a class="permalink" href="#text-area" aria-label="Link · text_area · TextAreaModel">#</a></h2>
 <p>For a local multiline buffer, read the selection from the entity and attach <code>on_change</code> to process edits. For finer observation, distinguish <code>TextAreaEvent::Changed</code> from <code>SelectionChanged</code> and <code>PreeditChanged</code>. Moving the caret or composing text should not trigger a file save.</p>
 <p class="feature">Features · <code>ui-editing</code></p>
@@ -110,7 +110,7 @@
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
 <p>Calling <code>set_text</code> resets scroll and cancels preedit. Reserve it for intentional replacement such as opening a new file.</p>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area.rs">text_area.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area.rs">text_area.rs</a></p>
 <h2 id="controlled-text-area">ControlledTextArea<a class="permalink" href="#controlled-text-area" aria-label="Link · ControlledTextArea">#</a></h2>
 <p>For a buffer shared by multiple editors, project a logical line range from a <code>TextSnapshot</code>. This single-line snapshot contains one three-byte character followed by ASCII. The caret at byte 3 sits just after that character. A position at byte 1 would split it.</p>
 <p class="feature">Features · <code>ui-editing</code></p>
@@ -140,7 +140,7 @@
     <span class="tok-keyword">let</span> _node = editor.<span class="tok-call">element</span>().<span class="tok-call">into_node</span>();
 }</code></pre></figure>
 <p>This mounts the initial projection only. Before accepting input, handle <code>EditRequested</code> in the document owner and resolve each ticket. Follow the <a href="../advanced/controlled-document.html">controlled document protocol</a> for conflicts and updates across views.</p>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs">projection.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs">controlled.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/projection.rs">projection.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/text_area/controlled.rs">controlled.rs</a></p>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/components/text.md">View Markdown on GitHub ↗</a>
 <nav class="pager" aria-label="More pages"><a href="../components/basic.html" rel="prev"><small>← Previous</small>Basic Controls</a><a href="../components/containers.html" rel="next"><small>Next →</small>Containers and Virtualization</a></nav>

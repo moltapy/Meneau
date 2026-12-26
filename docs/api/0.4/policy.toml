@@ -1,0 +1,30 @@
+# Review these pins independently of updates to the readable surface inventory.
+baseline = "0b334463120382a6f14e86b49c4339ecff6b2806"
+clients = ["dfadb80bbfce9fefc344098f6acea825df31fa0c", "4d055f421375e56d1db8d5e1103997affa94353c"]
+toolchain = "nightly-2026-12-21"
+public_api = "0.53.0"
+semver_checks = "0.52.0"
+target = "x86_64-pc-windows-msvc"
+msrv = "1.92"
+
+# Type paths relative to meneau. Methods inherit the status of their owner.
+# All other declarations are Advanced, including platform-specific additions.
+[stable]
+desktop = ["SingleWindow"]
+widgets = ["Button", "DataGrid", "GridAction", "GridSort", "Icon", "ImageCache", "PopupAnchor", "RichText", "RowHeights", "Slider", "SpanStyle", "Stack", "Text", "VirtualListSource", "WidgetExt", "project_rows", "rich", "visible_rows"]
+view = ["AppProjection", "Command", "CommandQueue", "CommandQueueExt", "Node", "Region", "Subscription", "ViewBuilder", "ProjectionError"]
+kernel = ["Color", "DataVersion", "DocumentId", "EditorViewId", "MountId", "Node", "NodeId", "Point", "PopupAnchor", "ProjectionError", "Rect", "RegionId", "Size", "WindowKey"]
+core = ["Color", "Point", "Rect", "Size", "InputKey", "ImageFit", "LinearGradient", "BoxShadow", "identity::DataVersion", "identity::DocumentId", "identity::EditorViewId", "identity::MountId", "identity::RegionId", "identity::WindowKey"]
+editor = ["DocumentId", "EditorViewId", "MountId", "TextBuffer", "RawByteOffset", "RawSelection", "Utf16Offset", "EditIntent", "EditRejection", "Revision", "LineEdit", "Motion", "DocumentSnapshot"]
+text = ["FontWeight", "TextStyle", "FontFamily", "prelude::FontFamily", "grapheme_indices"]
+theme = ["Metrics", "Theme", "ThemeConfig", "ThemeMode", "ThemePreference", "ThemeToken", "ThemeContrast", "ThemePatch"]
+config = ["FontFamily", "TextConfig", "ConfigError", "app_data_dir", "app_logs_dir"]
+i18n = ["Catalog", "Locale", "Localizer", "PluralRule", "PluralCategory", "LocalizerError", "LocaleError"]
+test = ["Session", "Snapshot", "VirtualClock"]
+devtools = ["PROTOCOL"]
+window = ["WindowError"]
+render = ["Image"]
+
+[experimental]
+desktop = ["ipc::Client", "ipc::Server"]
+render = ["ShaderCandidate", "ShaderDevice", "ShaderError", "ShaderRequest", "ShaderSlot"]

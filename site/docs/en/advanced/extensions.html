@@ -83,7 +83,7 @@
 <ol>
 <li>Keep data in the view. Use <code>Surface::State</code> for caches tied to the key, type and owner. A change of identity can discard them.</li>
 <li>In <code>prepare</code> inspect <code>SurfaceContext::bounds</code> and <code>clip</code>, register unique <code>HitRegion</code> keys and prepare per-pass data. Route input back through typed actions.</li>
-<li>In <code>draw</code> record commands using that data. Returning <code>SurfaceError</code> discards staged drawing and registrations together. Check <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/surface.rs">surface.rs</a> for focus, IME and accessibility constraints.</li>
+<li>In <code>draw</code> record commands using that data. Returning <code>SurfaceError</code> discards staged drawing and registrations together. Check <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/surface.rs">surface.rs</a> for focus, IME and accessibility constraints.</li>
 </ol>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/advanced/extensions.md">View Markdown on GitHub ↗</a>

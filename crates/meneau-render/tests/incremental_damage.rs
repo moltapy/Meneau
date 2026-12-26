@@ -215,3 +215,48 @@ fn incremental_damage_matches_independent_full_render() {
         "M2_GPU_PARITY mismatched_pixels={mismatched_pixels} maximum_channel_error={maximum_channel_error}"
     );
 }
+
+#[test]
+fn composed_scene_damage_matches_full_gpu_pixels() {
+    let mut retained = Renderer::new(256, 128).unwrap();
+    let mut full = Renderer::new(256, 128).unwrap();
+    let mut fonts = CosmicTextEngine::new();
+    let mut state = State {
+        alpha: 1.,
+        fill: Color::BLACK,
+        stroke: Color::BLACK,
+        other: Color::WHITE,
+    };
+    let mut old = build(state);
+    retained.render(&old, &mut fonts).unwrap();
+    assert!(build(state).damage_since(&old).is_none());
+    for step in 0..5 {
+        state.alpha = if step == 0 { 0.6 } else { 1. };
+        state.fill = Color::rgb(80, 30, 128);
+        let mut scene = build(state);
+        if step == 2 || step == 3 {
+            scene.push(SceneCommand::FillRect {
+                rect: Rect::new(200., 40., 2., 16.),
+                color: if step == 2 {
+                    Color::WHITE
+                } else {
+                    Color::BLACK
+                },
+                radius: [0.; 2],
+            });
+        }
+        let damage = scene.damage_since(&old);
+        let (image, stats) = retained
+            .render_layers_damage(&[RenderLayer::new(&scene)], &damage, &mut fonts)
+            .unwrap();
+        let reference = full.render(&scene, &mut fonts).unwrap();
+        compare(&image, &reference, 1., step);
+        assert!(stats.damage_pixels > 0 && stats.damage_pixels < 256 * 128);
+        eprintln!("frame {step}: {} / 32768 pixels", stats.damage_pixels);
+        old = scene;
+    }
+    let mut changed = old.clone();
+    changed.push_clip(Rect::new(20., 20., 10., 10.));
+    changed.pop_clip();
+    assert!(changed.damage_since(&old).is_full());
+}

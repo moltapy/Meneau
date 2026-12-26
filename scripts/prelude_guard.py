@@ -9,10 +9,7 @@ FACADE = ROOT / "crates/meneau/src/lib.rs"
 ALLOWLIST = Path(__file__).with_name("prelude_allowlist.json")
 BLOCKED = set("App ViewContext RenderView Executor ExecutorHandle TaskHandle TaskCanceller ForegroundExecutor "
               "JoinAll TestApp TestView TestFrame join_all render_once".split())
-CANONICAL = set("Task ScrollView Dock Markdown Menu RichText Select Splitter TabBar "
-                "TextArea TextField Entity WeakEntity Popover Tooltip SelectOption View "
-                "CommandPalette DataGrid Dialog Inspector MenuBar Progress Radio RadioGroup "
-                "Slider SpinBox Switch Toast Toolbar Tree".split())
+CANONICAL = {"Point", "Rect", "Size"}
 # Accept only one explicit form. Reject aliases, attributes on individual
 # names, nested imports, macros and unsupported cfg expressions.
 USE = re.compile(
@@ -123,10 +120,8 @@ def verify(source, groups):
             if name.strip() in CANONICAL:
                 record(roots, name.strip(), origin, feature or None)
     for name in CANONICAL:
-        feature = "ui-editing" if name in {"TextArea", "TextField"} else None
-        if (actual.get(name) != ("meneau_ui::runtime", feature)
-                or roots.get(name) != ("runtime", feature)):
-            raise ValueError(f"{name} must resolve to runtime with feature {feature}")
+        if actual.get(name) != ("meneau_core", None) or roots.get(name) != actual.get(name):
+            raise ValueError(f"{name} must resolve to meneau_core")
     return len(actual)
 
 
@@ -153,7 +148,7 @@ if __name__ == "__main__":
     current_groups = json.loads(ALLOWLIST.read_text(encoding="utf-8"))
     count = verify(FACADE.read_text(encoding="utf-8"), current_groups)
     pub_ver, ws_ver = public_version(), workspace_version()
-    if pub_ver != ws_ver:
+    if pub_ver != ws_ver and pub_ver.split(".")[:2] == ws_ver.split(".")[:2]:
         pub_path = ROOT / "docs/baselines" / pub_ver / "prelude_allowlist.json"
         if not pub_path.is_file():
             raise ValueError(f"missing public prelude baseline {pub_path}")

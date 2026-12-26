@@ -10,6 +10,7 @@ use cosmic_text::{
     PlatformFallback, ShapeLine, Shaping, Style as CosmicStyle, Weight, Wrap,
 };
 use meneau_config::{FontFamily, MAX_TEXT_SIZE};
+use meneau_core::TextStyleSpan;
 use swash::scale::{Render, ScaleContext, Source, StrikeWith, image::Content};
 use swash::zeno::Format;
 use unicode_script::Script;
@@ -427,12 +428,61 @@ impl<K, V> LruCache<K, V> {
     }
 }
 
+// Only font changes participate in the shaping key. Keep colors and other paint
+// overrides out of it so a theme change can reuse paragraph geometry.
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+struct FontSpan {
+    range: std::ops::Range<usize>,
+    weight: Option<u16>,
+    italic: Option<bool>,
+}
+
+fn font_spans(text: &str, spans: &[TextStyleSpan], offset: usize) -> Vec<FontSpan> {
+    let mut result = Vec::new();
+    for span in spans {
+        if span.weight.is_none() && span.italic.is_none() {
+            continue;
+        }
+        let start = span.range.start.saturating_sub(offset);
+        let end = span.range.end.saturating_sub(offset).min(text.len());
+        if start < end && text.is_char_boundary(start) && text.is_char_boundary(end) {
+            result.push(FontSpan {
+                range: start..end,
+                weight: span.weight,
+                italic: span.italic,
+            });
+        }
+    }
+    result
+}
+
+fn styled_attrs(attrs: &Attrs<'_>, spans: &[FontSpan], offsets: Option<&[usize]>) -> AttrsList {
+    let mut list = AttrsList::new(attrs);
+    let pos = |byte| offsets.map_or(byte, |map| map.partition_point(|&b| b < byte));
+    for span in spans {
+        let mut local = attrs.clone();
+        if let Some(weight) = span.weight {
+            local = local.weight(Weight(FontWeight::new(weight).value()));
+        }
+        if let Some(italic) = span.italic {
+            local = local.style(if italic {
+                CosmicStyle::Italic
+            } else {
+                CosmicStyle::Normal
+            });
+        }
+        list.add_span(pos(span.range.start)..pos(span.range.end), &local);
+    }
+    list
+}
+
 /// The key of a cached shaped line.
 ///
 /// The text is kept so that a lookup can confirm the exact content; the
 /// hash of the key only selects the candidate.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct LineKey {
+    fonts: Vec<FontSpan>,
     text: String,
     style: StyleKey,
 }
@@ -440,6 +490,7 @@ struct LineKey {
 /// The key of a cached wrapped line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct WrappedKey {
+    fonts: Vec<FontSpan>,
     text: String,
     style: StyleKey,
     width: u32,
@@ -449,16 +500,22 @@ struct WrappedKey {
 ///
 /// The hash is computed from the borrowed text and style, so a lookup allocates
 /// nothing before confirming the cache hit.
-fn line_hash(text: &str, style: StyleKeyRef<'_>) -> u64 {
+fn line_hash(fonts: &[FontSpan], text: &str, style: StyleKeyRef<'_>) -> u64 {
     let mut hasher = DefaultHasher::new();
+    if !fonts.is_empty() {
+        fonts.hash(&mut hasher);
+    }
     text.hash(&mut hasher);
     style.hash(&mut hasher);
     hasher.finish()
 }
 
 /// Returns the hash of a wrapped line.
-fn wrapped_hash(text: &str, style: StyleKeyRef<'_>, width: f32) -> u64 {
+fn wrapped_hash(fonts: &[FontSpan], text: &str, style: StyleKeyRef<'_>, width: f32) -> u64 {
     let mut hasher = DefaultHasher::new();
+    if !fonts.is_empty() {
+        fonts.hash(&mut hasher);
+    }
     text.hash(&mut hasher);
     style.hash(&mut hasher);
     width.to_bits().hash(&mut hasher);
@@ -540,6 +597,14 @@ impl CosmicTextEngine {
         self.clear_shape_cache();
     }
 
+    /// Register embedded font bytes without copying the file into each engine.
+    pub fn load_static_font(&mut self, data: &'static [u8]) {
+        self.font_system
+            .db_mut()
+            .load_font_source(fontdb::Source::Binary(Arc::new(data)));
+        self.clear_shape_cache();
+    }
+
     /// Loads a font file from `path` into the font database and clears shape
     /// caches.
     pub fn load_font_file(&mut self, path: impl AsRef<std::path::Path>) -> std::io::Result<()> {
@@ -603,6 +668,27 @@ impl CosmicTextEngine {
             .or(Some(face.post_script_name.as_str()))
     }
 
+    /// Borrow the actual face selected by shaping, including the collection index.
+    /// The backing font is shared with the engine for the lifetime of the returned data.
+    pub fn font_data(
+        &mut self,
+        id: FontId,
+        weight: FontWeight,
+    ) -> Option<meneau_core::peniko::FontData> {
+        use meneau_core::peniko::{Blob, FontData};
+        struct SharedFont(Arc<cosmic_text::Font>);
+        impl AsRef<[u8]> for SharedFont {
+            fn as_ref(&self) -> &[u8] {
+                self.0.data()
+            }
+        }
+        let index = self.font_system.db().face(id.0)?.index;
+        let font = self
+            .font_system
+            .get_font(id.0, fontdb::Weight(weight.value()))?;
+        Some(FontData::new(Blob::new(Arc::new(SharedFont(font))), index))
+    }
+
     /// Controls whether shaped lines strictly honor [`TextStyle::line_height`]
     /// instead of expanding when a fallback font (such as CJK or Emoji) has
     /// taller vertical metrics.
@@ -644,56 +730,81 @@ impl CosmicTextEngine {
     ///
     /// The lookup names the content by its hash and borrowed style, so it
     /// allocates nothing on a cache hit.
-    fn cached_line(&mut self, text: &str, style: &TextStyle) -> Option<Arc<ShapedLine>> {
+    fn cached_line(
+        &mut self,
+        fonts: &[FontSpan],
+        text: &str,
+        style: &TextStyle,
+    ) -> Option<Arc<ShapedLine>> {
         let style_ref = StyleKeyRef::new(style);
-        let hash = line_hash(text, style_ref);
-        let line = self
-            .lines
-            .get(hash, |key| key.text == text && key.style.matches(style_ref))?;
+        let hash = line_hash(fonts, text, style_ref);
+        let line = self.lines.get(hash, |key| {
+            key.fonts == fonts && key.text == text && key.style.matches(style_ref)
+        })?;
         Some(Arc::clone(line))
     }
 
     /// Stores the line for `text` and `style`.
-    fn store_line(&mut self, text: &str, style: &TextStyle, line: Arc<ShapedLine>) {
+    fn store_line(
+        &mut self,
+        fonts: &[FontSpan],
+        text: &str,
+        style: &TextStyle,
+        line: Arc<ShapedLine>,
+    ) {
         let style_ref = StyleKeyRef::new(style);
-        let hash = line_hash(text, style_ref);
-        let entry_bytes = shaped_line_bytes(text, style_ref, &line);
+        let hash = line_hash(fonts, text, style_ref);
+        let entry_bytes = shaped_line_bytes(text, style_ref, &line) + std::mem::size_of_val(fonts);
         let key = LineKey {
+            fonts: fonts.to_vec(),
             text: text.to_owned(),
             style: style_ref.to_owned(),
         };
         self.lines.insert(hash, key, line, entry_bytes, |stored| {
-            stored.text == text && stored.style.matches(style_ref)
+            stored.fonts == fonts && stored.text == text && stored.style.matches(style_ref)
         });
     }
 
     /// Returns the cached wrapped line for `text`, `style`, and `width`.
     fn cached_wrapped(
         &mut self,
+        fonts: &[FontSpan],
         text: &str,
         style: &TextStyle,
         width: f32,
     ) -> Option<Arc<WrappedLine>> {
         let style_ref = StyleKeyRef::new(style);
-        let hash = wrapped_hash(text, style_ref, width);
+        let hash = wrapped_hash(fonts, text, style_ref, width);
         let line = self.wrapped.get(hash, |key| {
-            key.text == text && key.style.matches(style_ref) && key.width == width.to_bits()
+            key.fonts == fonts
+                && key.text == text
+                && key.style.matches(style_ref)
+                && key.width == width.to_bits()
         })?;
         Some(Arc::clone(line))
     }
 
     /// Stores the wrapped line for `text`, `style`, and `width`.
-    fn store_wrapped(&mut self, text: &str, style: &TextStyle, width: f32, line: Arc<WrappedLine>) {
+    fn store_wrapped(
+        &mut self,
+        fonts: &[FontSpan],
+        text: &str,
+        style: &TextStyle,
+        width: f32,
+        line: Arc<WrappedLine>,
+    ) {
         let style_ref = StyleKeyRef::new(style);
-        let hash = wrapped_hash(text, style_ref, width);
-        let entry_bytes = wrapped_line_bytes(text, style_ref, &line);
+        let hash = wrapped_hash(fonts, text, style_ref, width);
+        let entry_bytes = wrapped_line_bytes(text, style_ref, &line) + std::mem::size_of_val(fonts);
         let key = WrappedKey {
+            fonts: fonts.to_vec(),
             text: text.to_owned(),
             style: style_ref.to_owned(),
             width: width.to_bits(),
         };
         self.wrapped.insert(hash, key, line, entry_bytes, |stored| {
-            stored.text == text
+            stored.fonts == fonts
+                && stored.text == text
                 && stored.style.matches(style_ref)
                 && stored.width == width.to_bits()
         });
@@ -709,16 +820,31 @@ impl CosmicTextEngine {
         text: &str,
         style: &TextStyle,
     ) -> Result<Arc<ShapedLine>, TextError> {
+        self.shape_styled_line_shared(text, style, &[], 0)
+    }
+
+    /// Shape a paragraph with font overrides in document byte coordinates.
+    pub fn shape_styled_line_shared(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        spans: &[TextStyleSpan],
+        offset: usize,
+    ) -> Result<Arc<ShapedLine>, TextError> {
+        let fonts = font_spans(text, spans, offset);
         style.validate()?;
         if text.contains('\n') || text.contains('\r') {
             return Err(TextError::MultilineInput);
         }
-        if let Some(line) = self.cached_line(text, style) {
+        if let Some(line) = self.cached_line(&fonts, text, style) {
             self.hits += 1;
             return Ok(line);
         }
         self.misses += 1;
 
+        if !self.has_fonts() {
+            return Err(TextError::FontNotFound);
+        }
         let (sanitized, offset_map) = sanitize_line(text);
         let shaped_text = sanitized.as_ref();
 
@@ -727,7 +853,7 @@ impl CosmicTextEngine {
             self.has_preferred_fallback,
             self.monospace_family.as_deref(),
         );
-        let attrs_list = AttrsList::new(&attrs);
+        let attrs_list = styled_attrs(&attrs, &fonts, offset_map.as_deref());
         meneau_core::FrameWorkScope::record_shaped_line();
         let shape = ShapeLine::new(
             &mut self.font_system,
@@ -754,7 +880,7 @@ impl CosmicTextEngine {
             offset_map.as_deref(),
             self.strict_line_height,
         ));
-        self.store_line(text, style, Arc::clone(&line));
+        self.store_line(&fonts, text, style, Arc::clone(&line));
         Ok(line)
     }
 
@@ -769,6 +895,19 @@ impl CosmicTextEngine {
         style: &TextStyle,
         width: f32,
     ) -> Result<Arc<WrappedLine>, TextError> {
+        self.shape_styled_wrapped_line_shared(text, style, width, &[], 0)
+    }
+
+    /// Shape a paragraph with font overrides in document byte coordinates.
+    pub fn shape_styled_wrapped_line_shared(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        width: f32,
+        spans: &[TextStyleSpan],
+        offset: usize,
+    ) -> Result<Arc<WrappedLine>, TextError> {
+        let fonts = font_spans(text, spans, offset);
         style.validate()?;
         if text.contains('\n') || text.contains('\r') {
             return Err(TextError::MultilineInput);
@@ -777,12 +916,15 @@ impl CosmicTextEngine {
             return Err(TextError::InvalidWrapWidth);
         }
 
-        if let Some(line) = self.cached_wrapped(text, style, width) {
+        if let Some(line) = self.cached_wrapped(&fonts, text, style, width) {
             self.hits += 1;
             return Ok(line);
         }
         self.misses += 1;
 
+        if !self.has_fonts() {
+            return Err(TextError::FontNotFound);
+        }
         let (sanitized, offset_map) = sanitize_line(text);
         let shaped_text = sanitized.as_ref();
 
@@ -791,7 +933,7 @@ impl CosmicTextEngine {
             self.has_preferred_fallback,
             self.monospace_family.as_deref(),
         );
-        let attrs_list = AttrsList::new(&attrs);
+        let attrs_list = styled_attrs(&attrs, &fonts, offset_map.as_deref());
         meneau_core::FrameWorkScope::record_shaped_line();
         let shape = ShapeLine::new(
             &mut self.font_system,
@@ -891,7 +1033,7 @@ impl CosmicTextEngine {
             height: top,
             rows,
         });
-        self.store_wrapped(text, style, width, Arc::clone(&line));
+        self.store_wrapped(&fonts, text, style, width, Arc::clone(&line));
         Ok(line)
     }
 }
@@ -1102,12 +1244,31 @@ fn repair_wrapped_graphemes(
     // forms at a newly introduced break) widens a multi-grapheme row past
     // `max_width`, trim trailing clusters onto the next row so no
     // multi-grapheme row exceeds `max_width`.
+    let spans = attrs_list.spans();
     let shape_slice = |font_system: &mut FontSystem, range: std::ops::Range<usize>| -> LayoutLine {
         let slice = &shaped_text[range.clone()];
+        // The repair pass shapes a substring. Cosmic expects offsets local to that slice.
+        let local;
+        let attrs = if spans.is_empty() || range.start == 0 {
+            attrs_list
+        } else {
+            let mut row = AttrsList::new(&attrs_list.defaults());
+            let first = spans.partition_point(|(r, _)| r.end <= range.start);
+            for &(r, attrs) in &spans[first..] {
+                if r.start >= range.end {
+                    break;
+                }
+                let start = r.start.saturating_sub(range.start);
+                let end = r.end.min(range.end) - range.start;
+                row.add_span(start..end, &attrs.as_attrs());
+            }
+            local = row;
+            &local
+        };
         let row_shape = ShapeLine::new(
             font_system,
             slice,
-            attrs_list,
+            attrs,
             Shaping::Advanced,
             style.tab_width,
         );
@@ -1313,6 +1474,16 @@ impl GlyphRasterizer for CosmicTextEngine {
             Source::ColorBitmap(StrikeWith::BestFit),
             Source::Outline,
         ]);
+        if weight.value() >= 600
+            && normalized_coords.is_empty()
+            && self
+                .font_system
+                .db()
+                .face(glyph.font.0)
+                .is_some_and(|f| f.weight.0 < 600)
+        {
+            render.embolden(glyph.font_size * 0.035);
+        }
         render.format(Format::Alpha);
         render.offset(swash::zeno::Vector::new(subpixel_x, 0.0));
         if glyph.fake_italic {
@@ -1349,6 +1520,33 @@ impl GlyphRasterizer for CosmicTextEngine {
             }
         }
         GlyphImage::new(width, height, left, top, content, data)
+    }
+
+    /// Shape a paragraph using byte ranges relative to the entire scene run.
+    /// Custom engines can override this to select per-span font faces.
+    fn shape_scene_styled_line(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        spans: &[meneau_core::TextStyleSpan],
+        offset: usize,
+    ) -> Result<Option<Arc<ShapedLine>>, TextError> {
+        self.shape_styled_line_shared(text, style, spans, offset)
+            .map(Some)
+    }
+
+    /// Shape a paragraph using byte ranges relative to the entire scene run.
+    /// Custom engines can override this to select per-span font faces.
+    fn shape_scene_styled_wrapped(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        width: f32,
+        spans: &[meneau_core::TextStyleSpan],
+        offset: usize,
+    ) -> Result<Option<Arc<WrappedLine>>, TextError> {
+        self.shape_styled_wrapped_line_shared(text, style, width, spans, offset)
+            .map(Some)
     }
 
     fn shape_scene_line(
@@ -1457,6 +1655,47 @@ mod tests {
     }
 
     #[test]
+    fn styled_cache_keys_use_local_utf8_offsets_and_only_font_overrides() {
+        let mut engine = CosmicTextEngine::new();
+        let style = TextStyle::default();
+        let line = "a🙂b cd";
+        let offset = "前段\n".len();
+        let mut span = TextStyleSpan {
+            range: offset + 1..offset + 5,
+            weight: None,
+            italic: None,
+            color: Some(meneau_core::Color::WHITE),
+            underline: Some(true),
+            strikethrough: None,
+            background: None,
+        };
+        let base = engine.shape_line_shared(line, &style).unwrap();
+        let paint = engine
+            .shape_styled_line_shared(line, &style, &[span.clone()], offset)
+            .unwrap();
+        assert!(Arc::ptr_eq(&base, &paint));
+        span.weight = Some(700);
+        let bold = engine
+            .shape_styled_line_shared(line, &style, &[span.clone()], offset)
+            .unwrap();
+        assert!(!Arc::ptr_eq(&base, &bold));
+        span.color = None;
+        span.range = 1..5;
+        let local = engine
+            .shape_styled_line_shared(line, &style, &[span.clone()], 0)
+            .unwrap();
+        assert!(Arc::ptr_eq(&bold, &local));
+        let row = engine
+            .shape_styled_wrapped_line_shared(line, &style, 42., &[span.clone()], 0)
+            .unwrap();
+        span.italic = Some(true);
+        let italic = engine
+            .shape_styled_wrapped_line_shared(line, &style, 42., &[span], 0)
+            .unwrap();
+        assert!(!Arc::ptr_eq(&row, &italic));
+    }
+
+    #[test]
     fn the_shape_cache_keeps_its_entries_when_it_is_full() {
         let mut engine = CosmicTextEngine::new();
         let style = TextStyle::default();
@@ -1522,6 +1761,15 @@ mod tests {
     #[test]
     fn empty_engine_and_strict_line_height_configuration() {
         let mut engine = CosmicTextEngine::new_empty();
+        let style = TextStyle::default();
+        assert!(matches!(
+            engine.shape_line_shared("sample", &style),
+            Err(TextError::FontNotFound)
+        ));
+        assert!(matches!(
+            engine.shape_wrapped_line_shared("sample", &style, 42.),
+            Err(TextError::FontNotFound)
+        ));
         assert!(!engine.strict_line_height());
         engine.set_strict_line_height(true);
         assert!(engine.strict_line_height());

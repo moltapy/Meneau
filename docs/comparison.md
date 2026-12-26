@@ -4,8 +4,8 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 
 | Question | Meneau 0.3.1 | Where to check |
 | --- | --- | --- |
-| What owns a view? | A runtime `Entity<T>` lives in one `AppContext`. A weak back edge avoids an ownership cycle. | [Store](../crates/meneau-ui/src/runtime/store.rs) |
-| Can a change skip the parent? | A direct or derived binding to a cached `Div` paint slot for `bg`, `border_color` or `opacity` can. Text content, width, height and tracked render reads rebuild. | [Frame and dispatch tests](../crates/meneau-ui/src/runtime/element.rs) |
+| What owns a view? | A runtime `Entity<T>` lives in one `AppContext`. A weak back edge avoids an ownership cycle. | [Store](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/store.rs) |
+| Can a change skip the parent? | A direct or derived binding to a cached `Div` paint slot for `bg`, `border_color` or `opacity` can. Text content, width, height and tracked render reads rebuild. | [Frame and dispatch tests](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element.rs) |
 | Can I test without a window or adapter? | Use `meneau-render` with defaults off and `software` enabled. The separate GPU tests compare specific CPU reference frames within 1 LSB per RGB channel. | [CPU example](../crates/meneau-render/examples/render_cpu.rs) and [golden tests](../crates/meneau-render/src/golden_tests.rs) |
 | Which features add GPU dependencies? | `window` enables `render`. The facade can also be built with neither. | [Facade manifest](../crates/meneau/Cargo.toml) |
 | How far can I extend the UI? | Use `canvas` for drawing, `observe_bounds` for geometry and `Surface` for resource preparation, input and semantics. | [Consumer test](../crates/meneau/tests/extensions/mod.rs) |

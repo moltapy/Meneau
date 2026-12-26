@@ -1,6 +1,7 @@
 // Dependency-free smoke test with a minimal simulated DOM and blocked storage.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
 const vm = require("node:vm");
 const { createHash } = require("node:crypto");
 const { inflateSync } = require("node:zlib");
@@ -311,7 +312,13 @@ for (const el of elements) {
     else {
       const url = new URL(path);
       const file = url.pathname.match(/^\/moltapy\/Meneau\/(?:blob\/main|actions\/workflows)\/(.+?)(?:\/badge.svg)?$/)?.[1];
-      if (file) assert.ok(fs.existsSync(file.endsWith(".yml") ? ".github/workflows/" + file : file), path);
+      // A development checkout can remove examples that still ship on the public branch.
+      if (file && url.pathname.includes("/blob/main/") && flag !== "--release" && pubVer !== workspaceVersion) {
+        const ref = publicRelease.commit + ":" + file;
+        assert.equal(execFileSync("git", ["cat-file", "-t", ref], { encoding: "utf8" }).trim(), "blob", path);
+      } else if (file) {
+        assert.ok(fs.existsSync(file.endsWith(".yml") ? ".github/workflows/" + file : file), path);
+      }
     }
   }
   if (el.attrs["aria-label"]) assert.ok(el.dataset.aria);

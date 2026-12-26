@@ -10,7 +10,7 @@
 //! the view does not receive pointer hover or press events for it. The system
 //! owns the flyout and the maximize/restore click; the application only paints
 //! the button. Clearing the rectangle with
-//! [`crate::RedrawHandle::set_snap_layout_button`] restores ordinary client
+//! [`SnapLayout::set_button`] restores ordinary client
 //! hit-testing immediately.
 
 use std::sync::{Arc, Mutex};
@@ -32,18 +32,21 @@ use crate::WindowError;
 const SUBCLASS_ID: usize = 0x4D45_4E53; // "MENS"
 
 /// Shared by the event-loop side and every clone of the redraw handle.
-pub(crate) struct SnapLayout {
+#[derive(Default)]
+pub struct SnapLayout {
     button: Mutex<Option<Rect>>,
 }
 
 impl SnapLayout {
-    pub(crate) fn new() -> Self {
+    /// Start with no hit area.
+    pub fn new() -> Self {
         Self {
             button: Mutex::new(None),
         }
     }
 
-    pub(crate) fn set_button(&self, button: Option<Rect>) {
+    /// Update the hit area in client pixels.
+    pub fn set_button(&self, button: Option<Rect>) {
         let mut current = self
             .button
             .lock()
@@ -64,7 +67,7 @@ struct SnapState {
 }
 
 /// Installs the hit-test and non-client click subclass for `window`.
-pub(crate) fn install(window: &Window, layout: &Arc<SnapLayout>) -> Result<(), WindowError> {
+pub fn install(window: &Window, layout: &Arc<SnapLayout>) -> Result<(), WindowError> {
     let handle = window.window_handle().map_err(|error| {
         WindowError::Window(format!("failed to read the window handle: {error}"))
     })?;

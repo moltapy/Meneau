@@ -1,0 +1,90 @@
+{
+  "meneau": {
+    "asset-reload": [
+      "meneau-render?/asset-reload",
+      "meneau-window?/asset-reload"
+    ],
+    "default": [
+      "window",
+      "render",
+      "theme-config",
+      "software"
+    ],
+    "devtools": [
+      "dep:meneau-devtools",
+      "dep:tokio",
+      "dep:concurrent-queue",
+      "dep:serde_json"
+    ],
+    "render": [
+      "dep:wgpu",
+      "dep:pollster",
+      "dep:meneau-render",
+      "meneau-render/gpu"
+    ],
+    "software": [
+      "dep:meneau-render",
+      "meneau-render/software"
+    ],
+    "theme-config": [
+      "meneau-theme/config"
+    ],
+    "ui-testing": [
+      "dep:meneau-test",
+      "software"
+    ],
+    "window": [
+      "dep:meneau-window",
+      "dep:softbuffer",
+      "dep:pollster"
+    ]
+  },
+  "meneau-config": {
+    "default": []
+  },
+  "meneau-core": {
+    "default": []
+  },
+  "meneau-devtools": {},
+  "meneau-editor": {},
+  "meneau-i18n": {
+    "default": []
+  },
+  "meneau-kernel": {},
+  "meneau-render": {
+    "asset-reload": [],
+    "default": [
+      "gpu"
+    ],
+    "gpu": [
+      "dep:vello_cpu",
+      "dep:bytemuck",
+      "dep:ordered-float",
+      "dep:pollster",
+      "dep:wgpu"
+    ],
+    "software": [
+      "dep:vello_cpu",
+      "dep:skrifa"
+    ]
+  },
+  "meneau-test": {},
+  "meneau-text": {
+    "default": [],
+    "editing": []
+  },
+  "meneau-theme": {
+    "config": [
+      "dep:toml"
+    ],
+    "default": [
+      "config"
+    ]
+  },
+  "meneau-view": {},
+  "meneau-widgets": {},
+  "meneau-window": {
+    "asset-reload": [],
+    "default": []
+  }
+}

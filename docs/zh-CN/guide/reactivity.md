@@ -55,4 +55,4 @@ fn main() -> Result<(), meneau::window::WindowError> {
 两扇窗口共享计数时，用 `Signal`。用 `ui.get` 读取会追踪结构依赖。用 `ui.memo` 追踪[未保存标记](why-meneau.md)这类缓存结果。请显式处理不可用值。唯一输出是颜色时，可以试试[直接绑定](../cookbook/paint-only.md)。
 
 > [!TIP]
-> 暂时删除 `tx.notify()`，观察其他原因触发重建前仍显示旧值的标签。恢复后再比较。校验和事件能力请看 [transaction.rs](../../../crates/meneau-ui/src/runtime/transaction.rs)。
+> 暂时删除 `tx.notify()`，观察其他原因触发重建前仍显示旧值的标签。恢复后再比较。校验和事件能力请看 [transaction.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/transaction.rs)。

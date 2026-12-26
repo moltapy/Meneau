@@ -17,6 +17,11 @@ readme = "README.md"
 default = []
 
 [dependencies]
+serde.workspace = true
+ui-events.workspace = true
+kurbo.workspace = true
+peniko.workspace = true
+color.workspace = true
 taffy.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

@@ -48,7 +48,7 @@
     <span class="tok-keyword">let</span> _wake: <span class="tok-type">AppWakeHandle</span> = app.<span class="tok-call">wake_handle</span>();
     <span class="tok-call">assert_eq!</span>(total.<span class="tok-call">get</span>(&amp;app), <span class="tok-type">Some</span>(<span class="tok-number">6</span>));
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/store.rs">store.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/executor.rs">executor.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/store.rs">store.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/executor.rs">executor.rs</a></p>
 <h2 id="explicit-imports">When to import explicitly<a class="permalink" href="#explicit-imports" aria-label="Link · When to import explicitly">#</a></h2>
 <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Need</th><th scope="col">Import</th><th scope="col">Facade feature</th></tr></thead><tbody><tr><td>Runtime button</td><td><code>meneau::prelude::button</code></td><td>None required</td></tr><tr><td>Software renderer</td><td><code>meneau::render::CpuRenderer</code></td><td><code>software</code></td></tr><tr><td>Command registry</td><td><code>meneau::ui::CommandRegistry</code></td><td>None required</td></tr><tr><td>Headless session</td><td><code>meneau::testing::TestSession</code></td><td><code>ui-testing</code> or <code>automation</code></td></tr><tr><td>Native application</td><td><code>meneau::prelude::Application</code></td><td><code>window</code></td></tr><tr><td>Local editor</td><td><code>meneau::prelude::TextAreaModel</code></td><td><code>ui-editing</code></td></tr></tbody></table></div>
 <p>This minimal registry keeps the command identifier independent of its translated title. Dispatch by ID and inspect the outcome before updating the UI.</p>
@@ -62,7 +62,7 @@
     <span class="tok-call">assert_eq!</span>(commands.<span class="tok-call">execute</span>(&amp;<span class="tok-keyword">mut</span> enabled, <span class="tok-string">&quot;wrap&quot;</span>), <span class="tok-type">CommandOutcome</span>::<span class="tok-type">Executed</span>);
     <span class="tok-call">assert!</span>(enabled);
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/input/command.rs">command.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/input/command.rs">command.rs</a></p>
 <h2 id="allowlist">Read the export index<a class="permalink" href="#allowlist" aria-label="Link · Read the export index">#</a></h2>
 <p>The <a href="https://github.com/moltapy/Meneau/blob/main/scripts/prelude_allowlist.json">allowlist</a> groups names by responsibility, defining module and required feature. The static documentation site renders it below. In the repository you can also inspect the <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/src/lib.rs">facade exports</a>.</p>
 <aside class="alert tip"><strong>Tip</strong><p>A source module such as <code>meneau_ui::runtime</code> identifies where an item originates. Consumers depending only on <code>meneau</code> should use the facade import. For missing methods, check that the relevant trait, for example <code>IntoNode</code>, is in scope.</p></aside>

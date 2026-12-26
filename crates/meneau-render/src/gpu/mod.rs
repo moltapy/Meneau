@@ -1,5 +1,12 @@
 //! wgpu GPU rendering backend split into pipelines, encoding, image cache, pass submission, and headless readback.
 
+mod timing;
+pub(crate) mod viewport;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextureSlot {
+    Image(u32),
+    Viewport(u64),
+}
 mod encode;
 mod headless;
 mod images;
@@ -121,7 +128,9 @@ pub struct GpuRenderer {
     gradient_stops: Vec<GradientStopRaw>,
     image_instances: Vec<ImageInstance>,
     /// Texture-cache slot for each image instance, in instance order.
-    image_slots: Vec<u32>,
+    image_slots: Vec<TextureSlot>,
+    profile: Option<Box<timing::Profile>>,
+    viewports: std::collections::HashMap<u64, viewport::Surface>,
     pub(crate) shadow_instances: Vec<ShadowInstance>,
     glyph_instances: Vec<GlyphInstance>,
     rect_cache: Vec<RectInstance>,
@@ -223,6 +232,7 @@ pub(crate) fn create_target(
         format: TARGET_FORMAT,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     (texture, view)

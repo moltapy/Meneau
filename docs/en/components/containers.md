@@ -33,7 +33,7 @@ fn main() {
 }
 ```
 
-Source · [div.rs](../../../crates/meneau-ui/src/runtime/element/div.rs)
+Source · [div.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs)
 
 <!-- anchor: scroll-view -->
 ## scroll_view · ScrollViewModel
@@ -56,7 +56,7 @@ fn main() {
 }
 ```
 
-Source · [scroll_view.rs](../../../crates/meneau-ui/src/runtime/widgets/scroll_view.rs)
+Source · [scroll_view.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/scroll_view.rs)
 
 <!-- anchor: splitter -->
 ## splitter · SplitterModel
@@ -78,7 +78,7 @@ fn main() {
 }
 ```
 
-Source · [splitter.rs](../../../crates/meneau-ui/src/runtime/widgets/splitter.rs)
+Source · [splitter.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/splitter.rs)
 
 <!-- anchor: dock -->
 ## dock · DockModel · DockNode
@@ -104,7 +104,7 @@ fn main() {
 }
 ```
 
-Source · [dock.rs](../../../crates/meneau-ui/src/runtime/widgets/dock.rs)
+Source · [dock.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/dock.rs)
 
 <!-- anchor: variable-height-virtual-list -->
 ## VariableHeightVirtualList
@@ -130,7 +130,7 @@ fn main() {
 
 A zero-height viewport yields an empty range. Update the width and font generation when wrapping changes to invalidate old measurements.
 
-Source · [virtual_list.rs](../../../crates/meneau-ui/src/runtime/widgets/virtual_list.rs)
+Source · [virtual_list.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/virtual_list.rs)
 
 <!-- anchor: tree -->
 ## tree · TreeModel · TreeItem
@@ -158,7 +158,7 @@ fn main() {
 }
 ```
 
-Source · [tree.rs](../../../crates/meneau-ui/src/runtime/widgets/tree.rs)
+Source · [tree.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tree.rs)
 
 <!-- anchor: data-grid -->
 ## data_grid · DataGridModel · DataGridColumn · DataGridRow
@@ -190,7 +190,7 @@ fn main() {
 }
 ```
 
-Source · [data_grid.rs](../../../crates/meneau-ui/src/runtime/widgets/data_grid.rs)
+Source · [data_grid.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/data_grid.rs)
 
 <!-- anchor: inspector -->
 ## inspector · Inspector · InspectorRow
@@ -215,6 +215,6 @@ fn main() {
 }
 ```
 
-Source · [inspector.rs](../../../crates/meneau-ui/src/runtime/widgets/inspector.rs)
+Source · [inspector.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/inspector.rs)
 
 Combine the runtime controls in the [IDE layout recipe](../cookbook/ide-layout.md).

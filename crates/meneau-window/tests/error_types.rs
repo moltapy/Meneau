@@ -6,8 +6,6 @@
 
 use std::error::Error;
 
-use meneau_render::RenderError;
-use meneau_text::TextError;
 use meneau_window::WindowError;
 
 /// Asserts that a type is a standard error that can travel between threads.
@@ -20,9 +18,11 @@ fn every_error_type_is_a_standard_error() {
 
 #[test]
 fn the_source_chain_reaches_the_cause() {
-    let error = WindowError::from(RenderError::from(TextError::FontNotFound));
-    let source = error.source().expect("the render error is the source");
-    assert!(source.downcast_ref::<RenderError>().is_some());
-    let cause = source.source().expect("the text error is the cause");
-    assert!(cause.downcast_ref::<TextError>().is_some());
+    let error = WindowError::Surface(Box::new(std::io::Error::other("surface lost")));
+    assert!(
+        error
+            .source()
+            .and_then(|s| s.downcast_ref::<std::io::Error>())
+            .is_some()
+    );
 }

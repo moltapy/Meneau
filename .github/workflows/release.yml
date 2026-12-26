@@ -1,16 +1,7 @@
 name: Release
 
-# The crates are published one at a time, in dependency order, because
-# crates.io needs a dependency to exist before the crate that uses it can
-# be published. The order below is the dependency order of the workspace:
-#
-#   meneau-config -> meneau-core -> meneau-i18n -> meneau-text
-#   -> meneau-theme -> meneau-ui -> meneau-render -> meneau-window
-#   -> meneau
-#
-# Run the workflow once per crate, with the dry run enabled first. After a
-# crate is published, wait until the index has it before publishing the next
-# one.
+# Dispatch in the order listed below. Wait for each predecessor to be indexed.
+# scripts/verify.py checks the choices against workspace_common.RELEASE_ORDER.
 
 on:
   workflow_dispatch:
@@ -25,9 +16,14 @@ on:
           - meneau-i18n
           - meneau-text
           - meneau-theme
-          - meneau-ui
           - meneau-render
           - meneau-window
+          - meneau-kernel
+          - meneau-editor
+          - meneau-view
+          - meneau-widgets
+          - meneau-devtools
+          - meneau-test
           - meneau
       commit_sha:
         description: Reviewed full commit SHA on main
@@ -104,9 +100,9 @@ jobs:
         # touching the registry, so this job runs before anything is
         # published. The publish job builds the crate it releases.
         run: |
-          for crate in meneau-config meneau-core meneau-i18n meneau-text \
-                      meneau-theme meneau-ui meneau-render meneau-window \
-                      meneau; do
+          set -euo pipefail
+          packages=$(PYTHONPATH=scripts python3 -c 'from workspace_common import RELEASE_ORDER; print(*RELEASE_ORDER)')
+          for crate in $packages; do
             echo "::group::$crate"
             cargo package --locked --list -p "$crate"
             echo "::endgroup::"
@@ -145,7 +141,7 @@ jobs:
           echo "$EVIDENCE_SHA256  $zip" | sha256sum --check -
           python3 -m zipfile -e "$zip" "$RUNNER_TEMP/evidence"
           echo "MENEAU_EVIDENCE_DIR=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
-      - name: Require release authority and one revision across all nine packages
+      - name: Require release authority and one revision across all workspace packages
         env:
           RELEASE_MANIFEST: ${{ vars.MENEAU_RELEASE_MANIFEST }}
         run: |

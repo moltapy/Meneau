@@ -62,4 +62,4 @@ fn main() {
 
 1. 业务数据放在视图模型里。`Surface::State` 用于与键、类型和所有者绑定的缓存，身份改变时缓存可能丢失。
 2. 在 `prepare` 中检查 `SurfaceContext::bounds` 和 `clip`，登记具有唯一键的 `HitRegion`，准备本次绘制数据。用类型化操作传回输入。
-3. 在 `draw` 中根据这些数据记录命令。返回 `SurfaceError` 时会同时丢弃暂存的绘制与注册信息。焦点、输入法及无障碍约束见 [surface.rs](../../../crates/meneau-ui/src/runtime/surface.rs)。
+3. 在 `draw` 中根据这些数据记录命令。返回 `SurfaceError` 时会同时丢弃暂存的绘制与注册信息。焦点、输入法及无障碍约束见 [surface.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/surface.rs)。

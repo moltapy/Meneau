@@ -117,7 +117,8 @@ impl DialogBackend for FileDialog {
     }
 }
 
-pub(crate) type DialogCompletion = Box<dyn FnOnce(DesktopDialogResponse) + Send + 'static>;
+/// A native dialog has a single completion callback.
+pub type DialogCompletion = Box<dyn FnOnce(DesktopDialogResponse) + Send + 'static>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum DialogResponseKind {
@@ -453,7 +454,7 @@ fn spawn_dialog_waiter<F>(
 }
 
 /// Starts an asynchronous native dialog parented to `window` on the event loop thread.
-pub(crate) fn begin_native_dialog(
+pub fn begin_native_dialog(
     window: Option<Arc<winit::window::Window>>,
     request: DesktopDialogRequest,
     complete: DialogCompletion,

@@ -49,7 +49,7 @@
         .<span class="tok-call">child</span>(<span class="tok-call">div</span>().<span class="tok-call">flex_1</span>().<span class="tok-call">child</span>(<span class="tok-call">text</span>(<span class="tok-string">&quot;src/lib.rs&quot;</span>).<span class="tok-call">truncate</span>()))
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
 <h2 id="scroll-view">scroll_view · ScrollViewModel<a class="permalink" href="#scroll-view" aria-label="链接 · scroll_view · ScrollViewModel">#</a></h2>
 <p>给运行时视口一个有限高度，让内容超出视口。模型同时保留当前位置与目标位置。平滑滚动期间，用 <code>offset_y()</code> 判断当前可见内容。布局完成前还无法确定最终滚动上限。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -63,7 +63,7 @@
         .<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(scroll.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">offset_y</span>(), <span class="tok-number">0.0</span>);
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/scroll_view.rs">scroll_view.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/scroll_view.rs">scroll_view.rs</a></p>
 <h2 id="splitter">splitter · SplitterModel<a class="permalink" href="#splitter" aria-label="链接 · splitter · SplitterModel">#</a></h2>
 <p>每个可拖动分隔条对应一个运行时模型。比例表示第一块区域的占比。默认左右排列，调用 <code>vertical()</code> 改为上下排列。最小尺寸会限制拖动，应确保空间能容纳两个区域。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -76,7 +76,7 @@
         .<span class="tok-call">min_sizes</span>(<span class="tok-call">px</span>(<span class="tok-number">120.0</span>), <span class="tok-call">px</span>(<span class="tok-number">300.0</span>)).<span class="tok-call">size_full</span>().<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(ratio.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">ratio</span>(), <span class="tok-number">0.25</span>);
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/splitter.rs">splitter.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/splitter.rs">splitter.rs</a></p>
 <h2 id="dock">dock · DockModel · DockNode<a class="permalink" href="#dock" aria-label="链接 · dock · DockModel · DockNode">#</a></h2>
 <p>运行时停靠布局由分割分支和带标签页的叶节点构成。每个叶节点分配唯一的 <code>DockPaneId</code>。内容回调收到面板 ID、标签索引和标题，可据此查找当前编辑器。标题可能重名，标签关闭后索引也会变化，应独立保存文档身份。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -93,7 +93,7 @@
         <span class="tok-type">AnyElement</span>::<span class="tok-call">new</span>(<span class="tok-call">text</span>(<span class="tok-call">format!</span>(<span class="tok-string">&quot;{} / {title}&quot;</span>, pane.<span class="tok-call">get</span>())))
     }).<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/dock.rs">dock.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/dock.rs">dock.rs</a></p>
 <h2 id="variable-height-virtual-list">VariableHeightVirtualList<a class="permalink" href="#variable-height-virtual-list" aria-label="链接 · VariableHeightVirtualList">#</a></h2>
 <p>长列表或聊天消息适合从正数估计值开始，行出现时再回报实测高度。锚点上方的行变高时，这个运行时模型会补偿滚动偏移。<code>build</code> 向闭包传入相对视口的位置。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -109,7 +109,7 @@
     <span class="tok-call">assert!</span>(visible.<span class="tok-call">contains</span>(&amp;(<span class="tok-number">100</span>, <span class="tok-number">0.0</span>)));
 }</code></pre></figure>
 <p>视口高度为零时范围为空。换行条件变化后更新宽度或字体代数，让旧测量结果失效。</p>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/virtual_list.rs">virtual_list.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/virtual_list.rs">virtual_list.rs</a></p>
 <h2 id="tree">tree · TreeModel · TreeItem<a class="permalink" href="#tree" aria-label="链接 · tree · TreeModel · TreeItem">#</a></h2>
 <p>将带层级深度的扁平 <code>TreeItem</code> 列表存放在 <code>Entity&lt;TreeModel&gt;</code> 中，再用 <code>tree</code> 渲染。折叠分支时会自动隐藏其后代节点。键盘导航支持 <code>ArrowUp</code>/<code>ArrowDown</code>、<code>ArrowRight</code>（展开或进入子项）、<code>ArrowLeft</code>（折叠或返回父项）、<code>Home</code>、<code>End</code> 与 <code>Enter</code>。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -128,7 +128,7 @@
     <span class="tok-keyword">let</span> _files = <span class="tok-call">tree</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Files&quot;</span>).<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">selected_id</span>().<span class="tok-call">map</span>(<span class="tok-type">SharedString</span>::as_str), <span class="tok-type">Some</span>(<span class="tok-string">&quot;lib&quot;</span>));
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/tree.rs">tree.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tree.rs">tree.rs</a></p>
 <h2 id="data-grid">data_grid · DataGridModel · DataGridColumn · DataGridRow<a class="permalink" href="#data-grid" aria-label="链接 · data_grid · DataGridModel · DataGridColumn · DataGridRow">#</a></h2>
 <p>在 <code>Entity&lt;DataGridModel&gt;</code> 中保存列定义和行数据并传给 <code>data_grid</code>。点击可排序表头或调用 <code>toggle_sort</code> 会重排 <code>visible_row_indices()</code> 而不改动原始行顺序，同时保留 <code>Grid</code>、<code>Row</code>、<code>ColumnHeader</code> 与 <code>GridCell</code> 无障碍角色。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -151,7 +151,7 @@
     <span class="tok-keyword">let</span> _table = <span class="tok-call">data_grid</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Source files&quot;</span>).<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">visible_row_indices</span>(), vec![<span class="tok-number">1</span>, <span class="tok-number">0</span>]);
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/data_grid.rs">data_grid.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/data_grid.rs">data_grid.rs</a></p>
 <h2 id="inspector">inspector · Inspector · InspectorRow<a class="permalink" href="#inspector" aria-label="链接 · inspector · Inspector · InspectorRow">#</a></h2>
 <p><code>inspector</code> 用于渲染双列键值属性面板及可选分组标题。通过 <code>label_width</code> 跨分组对齐标签列，并用 <code>section</code>、<code>row</code> 或 <code>rows</code> 追加属性条目。</p>
 <p class="feature">依赖 · 无需默认特性。</p>
@@ -167,7 +167,7 @@
         .<span class="tok-call">rows</span>([<span class="tok-type">InspectorRow</span>::<span class="tok-call">new</span>(<span class="tok-string">&quot;Scale&quot;</span>, <span class="tok-string">&quot;1.0x&quot;</span>)])
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/inspector.rs">inspector.rs</a></p>
+<p>查阅源码 · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/inspector.rs">inspector.rs</a></p>
 <p>通过 <a href="../cookbook/ide-layout.html">IDE 分栏实战</a>组合这些运行时控件。</p>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/components/containers.md">在 GitHub 查看 Markdown 源文 ↗</a>

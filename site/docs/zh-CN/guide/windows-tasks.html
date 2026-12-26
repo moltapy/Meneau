@@ -122,7 +122,7 @@
 <aside class="alert warning"><strong>注意</strong><p>析构 <code>Task&lt;T&gt;</code> 会请求取消。临时句柄可能在首次轮询前就消失。把它保存在模型或有类型的全局对象中，任务失去意义时再释放。</p></aside>
 <h2 id="delivery">把结果送回界面线程<a class="permalink" href="#delivery" aria-label="链接 · 把结果送回界面线程">#</a></h2>
 <p>将 <code>app.wake_handle()</code> 返回的 <code>AppWakeHandle</code> 交给工作线程。调用 <code>post</code> 时传入作用域、投递策略、可选截止时间和接收 <code>&amp;mut AppContext</code> 的回调。对有序操作用 <code>Delivery::Critical</code>，遇到 <code>PostError::Full</code> 要重试或上报。进度消息可以用 <code>Delivery::Latest(WakeKey(7))</code>，让同作用域同键的新消息替换待处理旧消息。</p>
-<aside class="alert tip"><strong>提示</strong><p>消息可能在入队后过期。用 <code>VirtualClock::advance</code> 配合前台轮询或 <a href="../advanced/testing.html">TestSession</a> 测试这种情况。投递计数见 <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/executor/inbox.rs">inbox.rs</a>。</p></aside>
+<aside class="alert tip"><strong>提示</strong><p>消息可能在入队后过期。用 <code>VirtualClock::advance</code> 配合前台轮询或 <a href="../advanced/testing.html">TestSession</a> 测试这种情况。投递计数见 <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/executor/inbox.rs">inbox.rs</a>。</p></aside>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/zh-CN/guide/windows-tasks.md">在 GitHub 查看 Markdown 源文 ↗</a>
 <nav class="pager" aria-label="继续阅读"><a href="../guide/input.html" rel="prev"><small>← 上一篇</small>输入、焦点与命令</a><a href="../components/basic.html" rel="next"><small>下一篇 →</small>基础交互控件</a></nav>

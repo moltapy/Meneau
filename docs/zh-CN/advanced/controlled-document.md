@@ -96,7 +96,7 @@ fn main() {
 <!-- anchor: large-file -->
 ## 复现双视图场景
 
-在工作区根目录执行下列命令。[十万行示例](../../../crates/meneau/examples/controlled_document.rs)每次投影 256 行，用逆向补丁维护撤销和重做，分别进行确认与发布。重复或乱序回复的处理见[协议测试](../../../crates/meneau-ui/tests/controlled_document.rs)。
+在工作区根目录执行下列命令。[十万行示例](../../../crates/meneau/examples/controlled_document.rs)每次投影 256 行，用逆向补丁维护撤销和重做，分别进行确认与发布。重复或乱序回复的处理见[协议测试](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/tests/controlled_document.rs)。
 
 ```bash
 cargo run --locked -p meneau --example controlled_document -- --verify-json

@@ -21,7 +21,28 @@ impl GpuRenderer {
         source: &wgpu::TextureView,
         target: &wgpu::TextureView,
     ) -> Result<(), RenderError> {
-        self.blit_scissored(source, None, target, wgpu::Color::TRANSPARENT, None)
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.encode_blit(&mut encoder, source, target)?;
+        self.queue.submit([encoder.finish()]);
+        Ok(())
+    }
+
+    /// Record a full retained-target copy into an existing frame encoder.
+    /// The source must be sampleable and the target must match the renderer.
+    pub fn encode_blit(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        source: &wgpu::TextureView,
+        target: &wgpu::TextureView,
+    ) -> Result<(), RenderError> {
+        self.blit_scissored(
+            encoder,
+            source,
+            None,
+            target,
+            wgpu::Color::TRANSPARENT,
+            None,
+        )
     }
 
     /// Copies a `source_size` region of a retained target into `target`,
@@ -40,11 +61,15 @@ impl GpuRenderer {
         target: &wgpu::TextureView,
         clear: wgpu::Color,
     ) -> Result<(), RenderError> {
-        self.blit_scissored(source, Some(source_size), target, clear, None)
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.blit_scissored(&mut encoder, source, Some(source_size), target, clear, None)?;
+        self.queue.submit([encoder.finish()]);
+        Ok(())
     }
 
-    pub(super) fn blit_scissored(
+    fn blit_scissored(
         &self,
+        encoder: &mut wgpu::CommandEncoder,
         source: &wgpu::TextureView,
         source_size: Option<(u32, u32)>,
         target: &wgpu::TextureView,
@@ -60,11 +85,6 @@ impl GpuRenderer {
                 resource: wgpu::BindingResource::TextureView(source),
             }],
         });
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("meneau blit encoder"),
-            });
         {
             let color_attachment = Some(wgpu::RenderPassColorAttachment {
                 view: target,
@@ -108,18 +128,18 @@ impl GpuRenderer {
                 pass.draw(0..3, 0..1);
             }
         }
-        self.queue.submit(Some(encoder.finish()));
         Ok(())
     }
 
     pub(super) fn draw(
         &mut self,
+        encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         damage: &Damage,
         opacity_depth: usize,
     ) -> Result<(), RenderError> {
         if opacity_depth > 0 {
-            return self.draw_with_opacity(view, opacity_depth, damage);
+            return self.draw_with_opacity(encoder, view, opacity_depth, damage);
         }
 
         let full = damage.is_full();
@@ -129,11 +149,6 @@ impl GpuRenderer {
             wgpu::LoadOp::Load
         };
         let resolve_target = self.sample_view.is_some().then_some(view);
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("meneau frame encoder"),
-            });
         {
             let color_attachment = Some(wgpu::RenderPassColorAttachment {
                 view: self.attachment_view(view),
@@ -169,12 +184,12 @@ impl GpuRenderer {
             }
         }
         self.last_render_passes = 1;
-        self.queue.submit(Some(encoder.finish()));
         Ok(())
     }
 
-    pub(super) fn draw_with_opacity(
+    fn draw_with_opacity(
         &mut self,
+        encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         max_depth: usize,
         damage: &Damage,
@@ -192,8 +207,9 @@ impl GpuRenderer {
             // Presentation-only views cannot be copied. Replay through a readable target.
             self.ensure_opacity_layers(max_depth + 1);
             let readable = self.opacity_layers[max_depth].composite_view.clone();
-            self.draw_with_opacity(&readable, max_depth, damage)?;
+            self.draw_with_opacity(encoder, &readable, max_depth, damage)?;
             return self.blit_scissored(
+                encoder,
                 &readable,
                 None,
                 view,
@@ -215,6 +231,7 @@ impl GpuRenderer {
                 format: self.format,
                 usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("blend backdrop"),
@@ -264,17 +281,12 @@ impl GpuRenderer {
                 );
             }
         }
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("meneau opacity encoder"),
-            });
         let mut render_passes = 0u32;
         let sample_resolve = self.sample_view.is_some().then_some(view);
         if damage.is_full() {
             let mut index = 0;
             self.draw_sequence(
-                &mut encoder,
+                encoder,
                 self.attachment_view(view),
                 sample_resolve,
                 false,
@@ -306,7 +318,7 @@ impl GpuRenderer {
                 };
                 let mut index = 0;
                 self.draw_sequence(
-                    &mut encoder,
+                    encoder,
                     self.attachment_view(view),
                     resolve,
                     false,
@@ -318,12 +330,11 @@ impl GpuRenderer {
                 );
             }
             if !resolved && sample_resolve.is_some() {
-                self.resolve_sample_target(&mut encoder, view);
+                self.resolve_sample_target(encoder, view);
                 render_passes += 1;
             }
         }
         self.last_render_passes = render_passes;
-        self.queue.submit(Some(encoder.finish()));
         Ok(())
     }
 
@@ -459,6 +470,7 @@ impl GpuRenderer {
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         if self.sample_count <= 1 {
@@ -482,6 +494,7 @@ impl GpuRenderer {
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let composite_view = resolve.create_view(&wgpu::TextureViewDescriptor::default());
         OpacityLayer {
@@ -723,13 +736,20 @@ impl GpuRenderer {
             }
             DrawOp::Images { range, blend } => {
                 if !range.is_empty()
-                    && let Some(cached) = self
-                        .image_slots
-                        .get(range.start as usize)
-                        .and_then(|slot| self.image_textures.get(*slot as usize))
+                    && let Some(cached) =
+                        self.image_slots
+                            .get(range.start as usize)
+                            .and_then(|slot| match *slot {
+                                super::TextureSlot::Image(i) => {
+                                    self.image_textures.get(i as usize).map(|v| &v.bind_group)
+                                }
+                                super::TextureSlot::Viewport(i) => {
+                                    self.viewports.get(&i).map(|v| &v.binding)
+                                }
+                            })
                 {
                     pass.set_pipeline(self.image_pipelines.get(*blend));
-                    pass.set_bind_group(0, &cached.bind_group, &[]);
+                    pass.set_bind_group(0, cached, &[]);
                     pass.set_vertex_buffer(0, self.image_buffer.slice(..));
                     pass.draw(0..6, range.clone());
                 }

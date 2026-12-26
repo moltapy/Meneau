@@ -66,7 +66,7 @@
     <span class="tok-keyword">let</span> current = app.<span class="tok-call">signal</span>(0usize);
     <span class="tok-keyword">let</span> _view = <span class="tok-type">AnyView</span>::<span class="tok-call">from_view</span>(app.<span class="tok-call">new_entity</span>(|_| <span class="tok-type">Tabs</span> { current }));
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/element/div.rs">div.rs</a></p>
 <h2 id="tab-bar">tab_bar · TabBarModel<a class="permalink" href="#tab-bar" aria-label="Link · tab_bar · TabBarModel">#</a></h2>
 <p>Use the runtime bar for arrow-key navigation and close requests. The active index starts at zero here. <code>TabSpec::id</code> supplies a stable identity for typed events. On close, remove the tab in your model and choose a valid successor, including an empty state for the last tab.</p>
 <p class="feature">Features · no default features</p>
@@ -82,7 +82,7 @@
         .<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(tabs.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">active_index</span>(), <span class="tok-number">0</span>);
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/tab_bar.rs">tab_bar.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tab_bar.rs">tab_bar.rs</a></p>
 <h2 id="select">select · SelectModel · SelectOption<a class="permalink" href="#select" aria-label="Link · select · SelectModel · SelectOption">#</a></h2>
 <p>For a single choice, initialize the runtime model with <code>None</code> to display a prompt. The callback receives the index and option value. Persist the value if labels may be translated or options reordered, then remap it to the current index.</p>
 <p class="feature">Features · no default features</p>
@@ -97,7 +97,7 @@
         .<span class="tok-call">on_change</span>(|_, value, _, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Locale {value}&quot;</span>))
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/select.rs">select.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/select.rs">select.rs</a></p>
 <h2 id="menu">menu · MenuModel<a class="permalink" href="#menu" aria-label="Link · menu · MenuModel">#</a></h2>
 <p>Use the runtime menu when each row triggers an action. Keyboard navigation skips disabled items and separators. Moving the active row only highlights a candidate. Commit the command from <code>on_select</code> and handle dismissal separately.</p>
 <p class="feature">Features · no default features</p>
@@ -112,7 +112,7 @@
         .<span class="tok-call">on_close</span>(|_, _| <span class="tok-call">println!</span>(<span class="tok-string">&quot;Restore focus&quot;</span>))
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/menu.rs">menu.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/menu.rs">menu.rs</a></p>
 <h2 id="menu-bar">menu_bar · MenuBarModel · MenuBarItem<a class="permalink" href="#menu-bar" aria-label="Link · menu_bar · MenuBarModel · MenuBarItem">#</a></h2>
 <p>Group top-level menus as <code>MenuBarItem</code> values inside <code>Entity&lt;MenuBarModel&gt;</code> and render them with <code>menu_bar</code>. Dropdown menus paint as deferred popovers that clamp inside the viewport. Arrow keys move across menus and items while skipping separators and disabled entries.</p>
 <p class="feature">Features · no default features</p>
@@ -132,7 +132,7 @@
     <span class="tok-keyword">let</span> _bar = <span class="tok-call">menu_bar</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Main menu&quot;</span>).<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">open_menu</span>(), <span class="tok-type">Some</span>(<span class="tok-number">0</span>));
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/menu_bar.rs">menu_bar.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/menu_bar.rs">menu_bar.rs</a></p>
 <h2 id="toolbar">toolbar · ToolbarModel · ToolbarItem<a class="permalink" href="#toolbar" aria-label="Link · toolbar · ToolbarModel · ToolbarItem">#</a></h2>
 <p>Use <code>toolbar</code> with <code>Entity&lt;ToolbarModel&gt;</code> for a single-tab-stop command strip. Roving focus automatically skips <code>ToolbarItem::separator()</code> and disabled items, and switches between horizontal and vertical arrow navigation when <code>vertical()</code> is set.</p>
 <p class="feature">Features · no default features</p>
@@ -152,7 +152,7 @@
     <span class="tok-keyword">let</span> _strip = <span class="tok-call">toolbar</span>(&amp;model).<span class="tok-call">label</span>(<span class="tok-string">&quot;Tools&quot;</span>).<span class="tok-call">into_node</span>();
     <span class="tok-call">assert_eq!</span>(model.<span class="tok-call">read</span>(&amp;app).<span class="tok-call">unwrap</span>().<span class="tok-call">focused_index</span>(), <span class="tok-number">2</span>);
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/toolbar.rs">toolbar.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/toolbar.rs">toolbar.rs</a></p>
 <h2 id="command-palette">command_palette · CommandPaletteModel · CommandPaletteHost<a class="permalink" href="#command-palette" aria-label="Link · command_palette · CommandPaletteModel · CommandPaletteHost">#</a></h2>
 <p>Project command entries into <code>CommandPaletteModel</code> (directly or via <code>CommandPaletteModel::from_registry</code>) to filter by multi-token substring and fuzzy subsequence matching. Pass a snapshot to <code>command_palette</code>, or bind an <code>Entity&lt;CommandPaletteHost&gt;</code> via <code>CommandPalette::from_host</code> for live keyboard filtering inside a modal overlay.</p>
 <p class="feature">Features · no default features</p>
@@ -174,7 +174,7 @@
     <span class="tok-keyword">let</span> _live = <span class="tok-type">CommandPalette</span>::<span class="tok-call">from_host</span>(&amp;host).<span class="tok-call">into_node</span>();
 }</code></pre></figure>
 <p>For full desktop integration with <code>CommandRegistry</code> and <code>Keymap</code> shortcut hints, see the linked example (requires <code>window</code>, <code>ui-editing</code>, and <code>theme-config</code>).</p>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/command_palette.rs">command_palette.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/command_palette.rs">command_palette.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/command_palette.rs">command_palette.rs</a> · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau/examples/command_palette.rs">command_palette.rs</a></p>
 <h2 id="tooltip">tooltip · Tooltip<a class="permalink" href="#tooltip" aria-label="Link · tooltip · Tooltip">#</a></h2>
 <p>Wrap any trigger with <code>tooltip</code> to display a non-interactive hover hint in the deferred overlay layer, escaping ancestor clips and automatically flipping to stay inside the viewport. Configure <code>PopupPlacement</code> to control preferred side and alignment, or call <code>open(true)</code> to force visibility for focus hints and tests.</p>
 <p class="feature">Features · no default features</p>
@@ -187,7 +187,7 @@
         .<span class="tok-call">open</span>(<span class="tok-keyword">true</span>)
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/tooltip.rs">tooltip.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/tooltip.rs">tooltip.rs</a></p>
 <h2 id="popover">popover<a class="permalink" href="#popover" aria-label="Link · popover">#</a></h2>
 <p>Use a runtime popover for interactive content aligned to a trigger. The trigger stays in the layout while deferred painting lets the floating body escape ancestor clipping. Keep the open flag in the parent and update it on dismissal, or the next build can reopen the panel.</p>
 <p class="feature">Features · no default features</p>
@@ -201,7 +201,7 @@
         .<span class="tok-call">on_close</span>(<span class="tok-keyword">move</span> |_, app| { open.<span class="tok-call">set</span>(<span class="tok-keyword">false</span>, app); })
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/popover.rs">popover.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/popover.rs">popover.rs</a></p>
 <h2 id="modal">modal<a class="permalink" href="#modal" aria-label="Link · modal">#</a></h2>
 <p>Use a runtime modal for a focused decision. Disable backdrop dismissal if an outside click could lose work. Treat <code>on_close</code> as cancellation. Run a destructive command only from its explicit confirmation action.</p>
 <p class="feature">Features · no default features</p>
@@ -216,7 +216,7 @@
         .<span class="tok-call">on_close</span>(<span class="tok-keyword">move</span> |_, app| { open.<span class="tok-call">set</span>(<span class="tok-keyword">false</span>, app); })
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/modal.rs">modal.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/modal.rs">modal.rs</a></p>
 <h2 id="dialog">dialog · Dialog<a class="permalink" href="#dialog" aria-label="Link · dialog · Dialog">#</a></h2>
 <p>Use <code>dialog</code> for a structured modal dialog with title, body slot, optional custom footer, and trailing action buttons. Backed by <code>Modal</code>, it handles the viewport scrim, <code>AccessibilityRole::Dialog</code>, backdrop dismissal, and <code>Escape</code> handling, and supports both <code>on_dismiss</code> (<code>UiAction</code>) and <code>on_close</code>.</p>
 <p class="feature">Features · no default features</p>
@@ -236,7 +236,7 @@
         })
         .<span class="tok-call">into_node</span>();
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/dialog.rs">dialog.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/dialog.rs">dialog.rs</a></p>
 <h2 id="toast">toast · Toast · ToastKind<a class="permalink" href="#toast" aria-label="Link · toast · Toast · ToastKind">#</a></h2>
 <p>Use <code>toast</code> to announce a transient notification without stealing focus. <code>ToastKind::Info</code> and <code>ToastKind::Success</code> map to polite <code>AccessibilityRole::Status</code>, while <code>ToastKind::Warning</code> and <code>ToastKind::Error</code> map to assertive <code>AccessibilityRole::Alert</code>. Attach an inline action or dismiss callback and keep essential recovery commands accessible after dismissal.</p>
 <p class="feature">Features · no default features</p>
@@ -251,7 +251,7 @@
     <span class="tok-call">assert_eq!</span>(<span class="tok-type">ToastKind</span>::<span class="tok-type">Success</span>.<span class="tok-call">role</span>(), <span class="tok-type">AccessibilityRole</span>::<span class="tok-type">Status</span>);
     <span class="tok-call">assert_eq!</span>(<span class="tok-type">ToastKind</span>::<span class="tok-type">Error</span>.<span class="tok-call">role</span>(), <span class="tok-type">AccessibilityRole</span>::<span class="tok-type">Alert</span>);
 }</code></pre></figure>
-<p>Source · <a href="https://github.com/moltapy/Meneau/blob/main/crates/meneau-ui/src/runtime/widgets/toast.rs">toast.rs</a></p>
+<p>Source · <a href="https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/widgets/toast.rs">toast.rs</a></p>
 <p>See <a href="../guide/input.html">input and commands</a> for routing keyboard shortcuts.</p>
 </article>
 <a class="source" href="https://github.com/moltapy/Meneau/blob/main/docs/en/components/navigation.md">View Markdown on GitHub ↗</a>

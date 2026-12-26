@@ -12,7 +12,7 @@ import tempfile
 from workspace_common import ROOT, require
 
 
-MAX_MSRV = (1, 89, 0)
+MAX_MSRV = (1, 92, 0)
 ORDERED_FLOAT_CEILING = (5, 5, 0)
 FORBIDDEN_CARGO_FLAGS = frozenset({"--locked", "--offline", "--frozen", "--ignore-rust-version"})
 
@@ -34,7 +34,7 @@ PROFILES: tuple[ConsumerProfile, ...] = (
         slug="ed2024-default",
         edition="2024",
         resolver="3",
-        rust_version="1.89",
+        rust_version="1.92",
         crate="meneau",
         default_features=True,
         features=(),
@@ -44,17 +44,17 @@ PROFILES: tuple[ConsumerProfile, ...] = (
         slug="ed2024-all-features",
         edition="2024",
         resolver="3",
-        rust_version="1.89",
+        rust_version="1.92",
         crate="meneau",
         default_features=True,
-        features=("devtools", "ui-testing", "automation", "asset-reload", "software"),
+        features=("devtools", "ui-testing", "asset-reload", "software"),
         expects_gpu=True,
     ),
     ConsumerProfile(
         slug="ed2024-minimal",
         edition="2024",
         resolver="3",
-        rust_version="1.89",
+        rust_version="1.92",
         crate="meneau",
         default_features=False,
         features=(),
@@ -64,7 +64,7 @@ PROFILES: tuple[ConsumerProfile, ...] = (
         slug="ed2024-software",
         edition="2024",
         resolver="3",
-        rust_version="1.89",
+        rust_version="1.92",
         crate="meneau",
         default_features=False,
         features=("software",),
@@ -84,7 +84,7 @@ PROFILES: tuple[ConsumerProfile, ...] = (
         slug="ed2021-msrv",
         edition="2021",
         resolver="2",
-        rust_version="1.89",
+        rust_version="1.92",
         crate="meneau",
         default_features=True,
         features=(),
@@ -94,7 +94,7 @@ PROFILES: tuple[ConsumerProfile, ...] = (
         slug="ed2024-render-gpu",
         edition="2024",
         resolver="3",
-        rust_version="1.89",
+        rust_version="1.92",
         crate="meneau-render",
         default_features=False,
         features=("gpu",),
@@ -104,11 +104,11 @@ PROFILES: tuple[ConsumerProfile, ...] = (
         slug="ed2024-window",
         edition="2024",
         resolver="3",
-        rust_version="1.89",
+        rust_version="1.92",
         crate="meneau-window",
         default_features=True,
         features=(),
-        expects_gpu=True,
+        expects_gpu=False,
     ),
 )
 PROFILE_BY_SLUG = {profile.slug: profile for profile in PROFILES}
@@ -127,7 +127,7 @@ def resolve_toolchain(explicit: str | None = None, env: dict | None = None) -> s
     source_env = os.environ if env is None else env
     raw = explicit if explicit is not None else source_env.get("RUSTUP_TOOLCHAIN")
     if raw is None:
-        return "1.89"
+        return "1.92"
     cleaned = raw.strip().lstrip("+")
     return cleaned or None
 
@@ -225,9 +225,9 @@ def inspect_rustc(toolchain: str | None, env: dict[str, str], cwd: Path) -> tupl
             f"unable to parse rustc -vV output:\n{output}")
     host = host_match.group(1)
     release = parse_semver_tuple(release_match.group(1))
-    if toolchain and toolchain.startswith("1.89"):
-        require((release[0], release[1]) == (1, 89),
-                f"expected Rust 1.89.x toolchain for {toolchain!r}, got {release_match.group(1)}")
+    if toolchain and toolchain.startswith("1.92"):
+        require((release[0], release[1]) == (1, 92),
+                f"expected Rust 1.92.x toolchain for {toolchain!r}, got {release_match.group(1)}")
     return host, release
 
 
@@ -288,7 +288,7 @@ def validate_resolved_metadata(
         if name == "ordered-float":
             parsed_ver = parse_semver_tuple(version)
             require(parsed_ver < ORDERED_FLOAT_CEILING,
-                    f"{consumer_name}: ordered-float resolved to {version} (>= 5.5.0 breaks Rust 1.89)")
+                    f"{consumer_name}: ordered-float resolved to {version} (outside reviewed GPU lock range)")
             ordered_float_versions.add(version)
 
     if expect_ordered_float:
@@ -415,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--toolchain",
         default=None,
-        help="rustup toolchain name (defaults to $RUSTUP_TOOLCHAIN or 1.89)",
+        help="rustup toolchain name (defaults to $RUSTUP_TOOLCHAIN or 1.92)",
     )
     parser.add_argument(
         "--metadata-only",

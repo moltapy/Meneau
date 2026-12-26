@@ -1,0 +1,51 @@
+{
+  "os": "Windows",
+  "machine": "AMD64",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "debug": {
+    "seconds": 32.984,
+    "peak_tree_rss_bytes": 4366462976
+  },
+  "release": {
+    "seconds": 45.401,
+    "peak_tree_rss_bytes": 4098596864
+  },
+  "minimal": {
+    "bytes": 494080
+  },
+  "workbench": {
+    "bytes": 5709312
+  },
+  "incremental": {
+    "seconds": 4.814,
+    "peak_tree_rss_bytes": 3299209216
+  },
+  "check": {
+    "seconds": 22.555,
+    "peak_tree_rss_bytes": 3131092992
+  },
+  "delta_percent": {
+    "debug": {
+      "seconds": -3.63,
+      "peak_tree_rss_bytes": 1.45
+    },
+    "release": {
+      "seconds": -6.04,
+      "peak_tree_rss_bytes": -18.85
+    },
+    "minimal": {
+      "bytes": 0.0
+    },
+    "workbench": {
+      "bytes": 1055.54
+    },
+    "incremental": {
+      "seconds": 218.18,
+      "peak_tree_rss_bytes": 94.07
+    },
+    "check": {
+      "seconds": 10.51,
+      "peak_tree_rss_bytes": -10.87
+    }
+  }
+}

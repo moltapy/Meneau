@@ -103,4 +103,4 @@ Close one window. `CloseDecision::Defer` keeps its ticket pending. On the next t
 Send an `AppWakeHandle` from `app.wake_handle()` to a worker. Call `post` with a scope, delivery policy, optional deadline and a callback taking `&mut AppContext`. Choose `Delivery::Critical` for FIFO operations and retry or report `PostError::Full`. Choose `Delivery::Latest(WakeKey(7))` for progress where a newer pending update can replace an older one in that scope.
 
 > [!TIP]
-> Acceptance can precede expiration. Test that case with `VirtualClock::advance` and a foreground pump or use [TestSession](../advanced/testing.md). See [inbox.rs](../../../crates/meneau-ui/src/runtime/executor/inbox.rs) for delivery accounting.
+> Acceptance can precede expiration. Test that case with `VirtualClock::advance` and a foreground pump or use [TestSession](../advanced/testing.md). See [inbox.rs](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/runtime/executor/inbox.rs) for delivery accounting.

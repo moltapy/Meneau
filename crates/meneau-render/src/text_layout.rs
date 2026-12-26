@@ -25,12 +25,6 @@ pub(crate) fn subpixel_origin(x: f32) -> (f32, u8) {
     }
 }
 
-/// Shared upper bound for in-scene text font size and line height, matching
-/// `meneau_config::MAX_TEXT_SIZE` so HiDPI `Scene::scale` or default `1.4x`
-/// line heights never abort rendering with `TextError::InvalidStyle`.
-#[cfg(any(feature = "gpu", feature = "software"))]
-pub(crate) const MAX_SCENE_TEXT_SIZE: f32 = 1024.0;
-
 /// Returns whether a [`meneau_core::SceneTextRun`] has any visible color
 /// (either its base color or at least one styled span).
 #[cfg(any(feature = "gpu", feature = "software"))]
@@ -44,6 +38,54 @@ pub(crate) fn scene_text_has_visible_color(run: &meneau_core::SceneTextRun) -> b
             .spans
             .iter()
             .any(|span| span.background.is_some_and(|c| c.a > 0))
+}
+
+#[cfg(any(feature = "software", feature = "gpu"))]
+pub(crate) struct RunSpans<'a> {
+    run: &'a meneau_core::SceneTextRun,
+    ordered: bool,
+}
+#[cfg(any(feature = "software", feature = "gpu"))]
+impl<'a> RunSpans<'a> {
+    pub fn new(run: &'a meneau_core::SceneTextRun) -> Self {
+        Self {
+            run,
+            ordered: run
+                .spans
+                .windows(2)
+                .all(|s| s[0].range.end <= s[1].range.start),
+        }
+    }
+    fn at(&self, byte: usize) -> Option<&meneau_core::TextStyleSpan> {
+        let spans = &self.run.spans;
+        if self.ordered {
+            spans
+                .get(spans.partition_point(|s| s.range.end <= byte))
+                .filter(|s| s.range.contains(&byte))
+        } else {
+            spans.iter().rev().find(|s| s.range.contains(&byte))
+        }
+    }
+    pub fn ink(&self, byte: usize) -> (Color, meneau_text::FontWeight) {
+        let span = self.at(byte);
+        (
+            span.and_then(|s| s.color).unwrap_or(self.run.color),
+            meneau_text::FontWeight::new(span.and_then(|s| s.weight).unwrap_or(self.run.weight)),
+        )
+    }
+}
+
+#[cfg(any(feature = "software", feature = "gpu"))]
+pub(crate) fn has_decorations(run: &meneau_core::SceneTextRun) -> bool {
+    run.decoration == meneau_core::TextDecoration::Wavy
+        || run.rotation == meneau_core::QuarterTurn::None
+            && (run.underline
+                || run.strikethrough
+                || run.spans.iter().any(|s| {
+                    s.background.is_some_and(|c| c.a > 0)
+                        || s.underline == Some(true)
+                        || s.strikethrough == Some(true)
+                }))
 }
 
 /// Upper bound on wavy underline segments emitted for a single shaped row so
@@ -101,10 +143,49 @@ pub(crate) fn span_background_rects(
                 }
             }
         }
-        if !run.spans.iter().any(|s| s.background.is_some()) {
-            return out;
+    }
+    let spans = RunSpans::new(run);
+    if run.rotation == meneau_core::QuarterTurn::None {
+        let thickness = (line.style.font_size / 15.).round().max(1.);
+        for (struck, y) in [(false, line.ascent + thickness), (true, line.ascent * 0.62)] {
+            let base = if struck {
+                run.strikethrough
+            } else {
+                run.underline
+            };
+            let mut start = None;
+            for g in &line.glyphs {
+                let byte = row_byte_offset + g.start;
+                let span = spans.at(byte);
+                if !span
+                    .and_then(|s| if struck { s.strikethrough } else { s.underline })
+                    .unwrap_or(base)
+                {
+                    start = None;
+                    continue;
+                }
+                let color = span.and_then(|s| s.color).unwrap_or(run.color);
+                let x = origin.x + g.x;
+                let end = x + g.width;
+                if let Some(index) = start {
+                    let (prev, ink): &mut (Rect, Color) = &mut out[index];
+                    if *ink == color && (prev.right() - x).abs() < 0.5 {
+                        prev.width = end - prev.x;
+                        continue;
+                    }
+                }
+                start = Some(out.len());
+                out.push((
+                    Rect::new(x, (origin.y + y).round(), g.width, thickness),
+                    color,
+                ));
+            }
         }
     }
+    if !run.spans.iter().any(|s| s.background.is_some()) {
+        return out;
+    }
+    let decorations = out.len();
     let pad_x = (line_height * 0.08).clamp(1.0, 2.0);
     let pad_y = (line_height * 0.06).clamp(0.5, 2.0);
     let row_h = line.line_height.max(line_height);
@@ -131,11 +212,8 @@ pub(crate) fn span_background_rects(
 
     for glyph in &line.glyphs {
         let abs_byte = row_byte_offset.saturating_add(glyph.start);
-        let bg = run
-            .spans
-            .iter()
-            .rev()
-            .find(|span| span.range.contains(&abs_byte))
+        let bg = spans
+            .at(abs_byte)
             .and_then(|span| span.background)
             .filter(|c| c.a > 0);
         let gx0 = glyph.x;
@@ -155,42 +233,12 @@ pub(crate) fn span_background_rects(
         }
     }
     flush(current, &mut out);
+    out.rotate_left(decorations);
     out
 }
 
-/// Builds a validated [`meneau_text::TextStyle`] for one in-scene text run,
-/// clamping finite positive HiDPI/scaled sizes to [`MAX_SCENE_TEXT_SIZE`].
 #[cfg(any(feature = "gpu", feature = "software"))]
-pub(crate) fn scene_text_style(run: &meneau_core::SceneTextRun) -> meneau_text::TextStyle {
-    let font_size = if run.font_size.is_finite() && run.font_size > 0.0 {
-        run.font_size.min(MAX_SCENE_TEXT_SIZE)
-    } else {
-        14.0
-    };
-    let line_height = if run.line_height.is_finite() && run.line_height > 0.0 {
-        run.line_height.min(MAX_SCENE_TEXT_SIZE)
-    } else {
-        (font_size * 1.4).min(MAX_SCENE_TEXT_SIZE)
-    };
-    meneau_text::TextStyle {
-        family: match run.font_family.as_deref() {
-            Some("monospace") => meneau_text::FontFamily::Monospace,
-            Some("serif") => meneau_text::FontFamily::Serif,
-            Some("sans-serif") | None => meneau_text::FontFamily::SansSerif,
-            Some(name) => meneau_text::FontFamily::Named(name.to_owned()),
-        },
-        font_size,
-        line_height,
-        weight: meneau_text::FontWeight::new(run.weight),
-        italic: run.italic,
-        letter_spacing: if run.letter_spacing.is_finite() {
-            run.letter_spacing
-        } else {
-            0.0
-        },
-        ..meneau_text::TextStyle::default()
-    }
-}
+pub(crate) use meneau_text::scene_text_style;
 
 #[cfg(all(test, any(feature = "gpu", feature = "software")))]
 mod tests {
