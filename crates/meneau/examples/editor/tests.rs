@@ -217,3 +217,70 @@ fn scroll_and_blink_counters() {
     assert_eq!(editor.fonts.shape_cache_stats().misses, before);
     println!("8 caret frames, no shape misses, no layout, damage <= 2 x 20");
 }
+
+#[test]
+fn preedit_at_line_end_never_moves_the_caret_to_the_next_hard_line() {
+    for separator in ["\r\n", "\n"] {
+        let text = format!("wrapping{separator}000001");
+        let mut app = Editor::new(text.clone(), false);
+        let mut k = Kernel::new(A, Size::new(740., 180.));
+        app.views.get_mut(&A).unwrap().selection = RawSelection::caret(RawByteOffset(8));
+        frame(&mut app, &mut k);
+        let root = k.root().unwrap();
+        k.set_focus(Some(root));
+        let original = k.caret_rect(root).unwrap();
+        for (preedit, cursor) in [("abc", 3), ("abc", 2), ("中文", 6), ("👩‍💻", 11)] {
+            app.input(
+                &mut k,
+                &Native::Ime(Ime::Preedit(preedit.into(), Some((cursor, cursor)))),
+                None,
+            );
+            frame(&mut app, &mut k);
+            let caret = k.caret_rect(root).unwrap();
+            let first = &app.views[&A].runs[0];
+            assert_eq!(first.text, format!("wrapping{preedit}"));
+            assert_eq!(caret.y, original.y, "{preedit:?} cursor {cursor}");
+            assert_eq!(
+                caret.x,
+                first.x(8 + grapheme_indices(&preedit[..cursor]).count())
+            );
+            assert_eq!(app.doc.text, text);
+        }
+        app.input(
+            &mut k,
+            &Native::Ime(Ime::Preedit(String::new(), None)),
+            None,
+        );
+        frame(&mut app, &mut k);
+        assert_eq!(k.caret_rect(root), Some(original));
+    }
+}
+
+#[test]
+fn wrapping_preedit_has_its_own_run_keys_and_stays_on_the_composing_line() {
+    let mut app = Editor::new("a\r\nnext".into(), false);
+    app.views.get_mut(&B).unwrap().selection = RawSelection::caret(RawByteOffset(1));
+    let mut k = Kernel::new(B, Size::new(40., 220.));
+    frame(&mut app, &mut k);
+    k.set_focus(k.root());
+    let preedit = "abc abc abc";
+    let end = preedit.len();
+    app.input(
+        &mut k,
+        &Native::Ime(Ime::Preedit(preedit.into(), Some((end, end)))),
+        None,
+    );
+    frame(&mut app, &mut k);
+    let rows = app.views[&B]
+        .runs
+        .iter()
+        .take_while(|r| r.composing)
+        .count();
+    assert!(rows > 1);
+    let caret = k.caret_rect(k.root().unwrap()).unwrap();
+    assert_eq!(caret.y, (rows - 1) as f32 * HEIGHT);
+    app.input(&mut k, &Native::Ime(Ime::Commit("中".into())), None);
+    frame(&mut app, &mut k);
+    assert_eq!(app.doc.text, "a中\r\nnext");
+    assert_eq!(k.caret_rect(k.root().unwrap()).unwrap().y, 0.);
+}

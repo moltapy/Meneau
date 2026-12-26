@@ -473,6 +473,11 @@ struct Host<P> {
 }
 impl<P: DesktopProgram> Host<P> {
     fn reconcile(&mut self, el: &ActiveEventLoop) {
+        // AppKit synchronously destroys windows while the event loop exits.
+        // Their final notifications must not recreate the application windows.
+        if el.exiting() {
+            return;
+        }
         #[cfg(feature = "render")]
         {
             let graphics = self.app.graphics();

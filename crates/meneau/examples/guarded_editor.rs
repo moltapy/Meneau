@@ -271,4 +271,110 @@ mod tests {
         assert_eq!(p.doc.read().text(), format!("你{old}"));
         assert!(p.doc.read().is_modified());
     }
+
+    #[test]
+    fn accessible_text_and_selection_follow_commits_and_navigation() {
+        use meneau::kernel::accesskit::Role;
+        let mut k = Kernel::new(MAIN, Size::new(640., 360.));
+        let mut pad = Pad::new(false);
+        pad.project(&mut k).unwrap();
+        let initial = k.prepare_frame().unwrap();
+        let root = initial.accessibility.focus;
+        let field = &initial
+            .accessibility
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == root)
+            .unwrap()
+            .1;
+        assert_eq!(field.role(), Role::MultilineTextInput);
+        assert_eq!(field.label(), Some("Scratch pad"));
+        assert_eq!(field.value(), Some(pad.doc.read().text()));
+        let first = field.children()[0];
+        assert_eq!(field.text_selection().unwrap().focus.character_index, 0);
+        assert!(k.acknowledge_frame(initial.token));
+
+        pad.input(&mut k, &Native::Ime(Ime::Commit("中👩‍💻a".into())), None);
+        pad.project(&mut k).unwrap();
+        let frame = k.prepare_frame().unwrap();
+        let node = |id| {
+            &frame
+                .accessibility
+                .nodes
+                .iter()
+                .find(|(n, _)| *n == id)
+                .unwrap()
+                .1
+        };
+        assert_eq!(node(root).value(), Some(pad.doc.read().text()));
+        let sel = node(root).text_selection().unwrap();
+        assert_eq!(sel.focus.node, first);
+        assert_eq!(sel.anchor, sel.focus);
+        assert_eq!(sel.focus.character_index, 3);
+        assert_eq!(node(first).role(), Role::TextRun);
+        assert_eq!(&node(first).character_lengths()[..3], &[3, 11, 1]);
+        assert!(node(first).value().unwrap().ends_with('\n'));
+        assert!(k.acknowledge_frame(frame.token));
+
+        pad.view
+            .as_mut()
+            .unwrap()
+            .select(
+                pad.doc.read(),
+                meneau::editor::RawSelection {
+                    anchor: RawByteOffset("中👩‍💻a".len()),
+                    focus: RawByteOffset(0),
+                },
+            )
+            .unwrap();
+        pad.doc.update([Scope::Selection], |_| ());
+        pad.project(&mut k).unwrap();
+        let frame = k.prepare_frame().unwrap();
+        let field = &frame
+            .accessibility
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == root)
+            .unwrap()
+            .1;
+        let selection = field.text_selection().unwrap();
+        assert_eq!(
+            (
+                selection.anchor.character_index,
+                selection.focus.character_index
+            ),
+            (3, 0)
+        );
+        assert!(k.acknowledge_frame(frame.token));
+    }
+
+    #[test]
+    fn scratch_pad_text_survives_software_presentation() {
+        let mut k = Kernel::new(MAIN, Size::new(640., 360.));
+        let mut p = Pad::new(false);
+        p.project(&mut k).unwrap();
+        p.input(&mut k, &Native::Ime(Ime::Commit("abc".into())), None);
+        p.project(&mut k).unwrap();
+        let frame = k.prepare_frame().unwrap();
+        assert!(p.doc.read().text().starts_with("abc"));
+        let image = meneau::render::retained_image(&k.scene(), 640, 360, &mut p.fonts.borrow_mut())
+            .unwrap();
+        let bg = image.pixel(600, 330).unwrap();
+        assert_eq!(bg[3], 255, "the window needs an opaque canvas");
+        let caret = k.caret_rect(k.root().unwrap()).unwrap();
+        let visible = |x, y| {
+            let px = image.pixel(x, y).unwrap();
+            (0..3).any(|i| px[i].abs_diff(bg[i]) > 55)
+        };
+        assert!(caret.x > 10.);
+        assert!(
+            (2..caret.x as u32 - 1).any(|x| (2..20).any(|y| visible(x, y))),
+            "typed glyphs"
+        );
+        assert!(
+            (caret.x as u32..=caret.x.ceil() as u32).any(|x| visible(x, 10)),
+            "caret"
+        );
+        assert!(k.acknowledge_frame(frame.token));
+    }
 }

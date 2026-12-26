@@ -777,8 +777,13 @@ impl Kernel {
         if let Some(s) = n.selection {
             out.set_text_selection(s)
         }
+        if let Some(value) = &n.accessible_value {
+            out.set_value(value.to_string());
+        }
         if let Some(m) = &p.run {
-            out.set_value(p.text.to_string());
+            if n.accessible_value.is_none() {
+                out.set_value(p.text.to_string());
+            }
             out.set_character_lengths(m.lengths.clone());
             out.set_character_positions(m.positions.clone());
             out.set_character_widths(m.widths.clone());
