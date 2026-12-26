@@ -52,6 +52,7 @@ pub struct WidgetNode {
     pub region: Option<(RegionId, Option<DataVersion>)>,
     pub(crate) transform: Affine,
     pub(crate) scroll: f64,
+    pub(crate) accessible_value: Option<std::sync::Arc<str>>,
     pub(crate) selection: Option<accesskit::TextSelection>,
     caret: Option<Rect>,
     caret_visible: bool,
@@ -401,6 +402,7 @@ impl Kernel {
             clip: Rect::ZERO,
             transform: Affine::IDENTITY,
             scroll: 0.,
+            accessible_value: d.accessible_value.clone(),
             selection: None,
             caret: None,
             caret_visible: false,
@@ -504,6 +506,15 @@ impl Kernel {
                     .set_style(layout, d.style.clone())
                     .expect("live layout");
                 changes |= D::STYLE;
+            }
+            if self.nodes[id.1].accessible_value != d.accessible_value {
+                if d.accessible_value.is_none() && d.kind == WidgetKind::Editor {
+                    self.nodes[id.1].selection = None;
+                }
+                self.nodes[id.1]
+                    .accessible_value
+                    .clone_from(&d.accessible_value);
+                changes |= D::SEMANTICS;
             }
             let props = &self.props[id.1];
             if *props != d.props {
@@ -623,6 +634,21 @@ impl Kernel {
         self.nodes[id.1].children = children;
         if changed {
             self.sync_children(id)
+        }
+        if let Some([anchor, focus]) = d.run_selection {
+            let resolve = |(index, character_index): (usize, usize)| {
+                let child = *self.nodes[id.1].children.get(index)?;
+                Some(accesskit::TextPosition {
+                    node: accesskit::NodeId::from(self.nodes[child.1].semantic.0.get()),
+                    character_index,
+                })
+            };
+            let selection = resolve(anchor)
+                .zip(resolve(focus))
+                .map(|(anchor, focus)| accesskit::TextSelection { anchor, focus });
+            if !self.set_text_selection(id, selection) {
+                self.set_text_selection(id, None);
+            }
         }
         id
     }

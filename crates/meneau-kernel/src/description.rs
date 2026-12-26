@@ -253,6 +253,8 @@ pub struct NodeDesc {
     pub props: Props,
     /// Explicit invalidation boundary.
     pub region: Option<(RegionId, DataVersion)>,
+    pub(crate) accessible_value: Option<Arc<str>>,
+    pub(crate) run_selection: Option<[(usize, usize); 2]>,
     pub(crate) children: std::ops::Range<usize>,
 }
 impl NodeDesc {
@@ -268,6 +270,16 @@ impl NodeDesc {
         };
         self
     }
+    /// Expose editable text independently of its label and painted glyphs.
+    /// A text run may include an unpainted line ending in this value.
+    pub fn set_text_value(&mut self, value: impl Into<Arc<str>>) {
+        self.accessible_value = Some(value.into());
+    }
+    /// Resolve an editor's anchor and focus after its child runs are mounted.
+    /// Each pair is a direct child index and a character index within that run.
+    pub fn set_run_selection(&mut self, anchor: (usize, usize), focus: (usize, usize)) {
+        self.run_selection = Some([anchor, focus]);
+    }
     /// Empty primitive.
     pub fn new(kind: WidgetKind) -> Self {
         Self {
@@ -276,6 +288,8 @@ impl NodeDesc {
             style: Default::default(),
             props: Props::default(),
             region: None,
+            accessible_value: None,
+            run_selection: None,
             children: 0..0,
         }
     }
