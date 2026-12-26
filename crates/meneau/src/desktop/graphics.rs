@@ -3,6 +3,7 @@
 mod acquire;
 use super::*;
 use crate::render::{DeviceGeneration, GpuRenderer};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// Host times for one successful GPU presentation. The background
@@ -38,6 +39,7 @@ pub struct PresentTimings {
 
 /// A graphics device and the adapter used to configure each of its surfaces.
 pub struct Graphics {
+    lost: Arc<AtomicBool>,
     timings: Option<std::sync::Mutex<Option<(WindowKey, u64, PresentTimings)>>>,
     profile: bool,
     incremental: bool,
@@ -109,6 +111,7 @@ impl Graphics {
         )
         .map_err(|e| e.to_string())?;
         Ok(Self {
+            lost: Arc::new(AtomicBool::new(false)),
             profile,
             timings: None,
             incremental: false,
@@ -149,7 +152,9 @@ impl Graphics {
     }
     pub(super) fn listen(&self, proxy: EventLoopProxy<Wake>) {
         let generation = self.generation;
+        let lost = self.lost.clone();
         self.device.set_device_lost_callback(move |_, _| {
+            lost.store(true, Ordering::Release);
             let _ = proxy.send_event(Wake::DeviceLost(generation));
         });
     }
@@ -242,6 +247,11 @@ impl Target {
         let window = &surface.window;
         let k = &surface.kernel;
         let gfx = app.graphics().ok_or("missing graphics device")?;
+        // A different window (or the acquire worker) may have just detected
+        // loss. Wait for the queued DeviceLost event before configuring again.
+        if gfx.lost.load(Ordering::Acquire) {
+            return Ok(false);
+        }
         if slot.as_ref().is_none_or(|t| t.generation != gfx.generation) {
             *slot = None;
             *slot = Some(Self::new(gfx, window.clone(), size)?);
@@ -307,6 +317,9 @@ impl Target {
                 t.surface.configure(&gfx.device, &t.config);
                 return Ok(false);
             }
+            // wgpu can report Validation during removal before the event
+            // loop delivers the loss callback to the application.
+            Acquired::Validation if gfx.lost.load(Ordering::Acquire) => return Ok(false),
             Acquired::Validation => return Err("invalid presentation surface".into()),
         };
         let acquire = lap();
