@@ -50,7 +50,7 @@ meneau-widgets = { default-features = false, version = "0.4.0", path = "crates/m
 meneau-devtools = { default-features = false, version = "0.4.0", path = "crates/meneau-devtools" }
 meneau-test = { default-features = false, version = "0.4.0", path = "crates/meneau-test" }
 meneau-window = { default-features = false, version = "0.4.0", path = "crates/meneau-window" }
-ordered-float = { version = ">=5.4, <5.5", default-features = false }
+ordered-float = { version = ">=5.4, <5.6", default-features = false }
 parking_lot = "0.12"
 pollster = "1.0"
 serde = { version = "1.0.229", features = ["derive"] }
