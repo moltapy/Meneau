@@ -329,6 +329,9 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("node scripts/site-test.cjs --public", pages_yml)
         self.assertIn('git worktree add --detach "$PUBLIC_TREE" "$PUBLIC_COMMIT"', pages_yml)
         self.assertIn('test "$(git rev-parse "${PUBLIC_TAG}^{commit}")" = "$PUBLIC_COMMIT"', pages_yml)
+        consumer = 'MENEAU_DOC_SOURCE="$PUBLIC_TREE" python3 scripts/docs_consumer.py'
+        self.assertEqual(pages_yml.count("python3 scripts/docs_consumer.py"), 1)
+        self.assertLess(pages_yml.index('cd "$PUBLIC_TREE"'), pages_yml.index(consumer))
         self.assertIn('cp -R "$PUBLIC_TREE/target/doc" target/pages/api', pages_yml)
         self.assertIn('<span class=\\"version\\">$PUBLIC_VERSION</span>', pages_yml)
 

@@ -61,7 +61,6 @@ jobs:
         run: |
           set -euo pipefail
           cargo fetch --locked
-          python3 scripts/docs_consumer.py
           # Verify current workspace rustdoc builds cleanly with zero warnings.
           RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --all-features --no-deps
 
@@ -93,6 +92,9 @@ jobs:
             CARGO_TARGET_DIR="$PUBLIC_TREE/target" RUSTDOCFLAGS="-D warnings" \
               cargo doc --locked --workspace --all-features --no-deps
           )
+
+          # Published examples must use the same revision as the public API docs.
+          MENEAU_DOC_SOURCE="$PUBLIC_TREE" python3 scripts/docs_consumer.py
 
           rm -rf target/pages
           cp -R site target/pages
