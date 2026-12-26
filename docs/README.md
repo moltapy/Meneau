@@ -1,6 +1,12 @@
-# Meneau 0.3.1 documentation
+# Meneau 0.4.0 documentation
 
-> This document describes 0.3.1. For 0.4.0 see the [developer guide](https://moltapy.github.io/Meneau/en-index.html) and [migration notes](implementation/0.4.0-migration.en.md).
+[Get started](getting-started.md) · [Guide](implementation/0.4.0-authoring.en.md) · [Widgets](https://moltapy.github.io/Meneau/en-catalog.html) · [Migration](implementation/0.4.0-migration.en.md) · [Platform matrix](verification/0.4.0-matrix.md)
+
+[快速开始](https://moltapy.github.io/Meneau/install.html) · [开发指南](implementation/0.4.0-authoring.md) · [控件图鉴](https://moltapy.github.io/Meneau/catalog.html) · [迁移指南](implementation/0.4.0-migration.md)
+
+Use Rust 1.92 or later. Follow the [portal instructions](portal/README.md) to build the current documentation for offline use.
+
+## 0.3.1 archive · 历史文档
 
 **[Developer guide](en/index.md) · [简体中文开发者文档](zh-CN/index.md) · [Offline site / 本地文档站](../site/docs/index.html)**
 
