@@ -1844,7 +1844,6 @@ dependencies = [
  "base64",
  "epaint_default_fonts",
  "meneau-devtools",
- "meneau-editor",
  "meneau-kernel",
  "meneau-render",
  "meneau-text",

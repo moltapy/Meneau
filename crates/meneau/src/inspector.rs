@@ -154,8 +154,7 @@ mod timeline {
                     12.,
                     MUTED,
                 ));
-                for i in first..end {
-                    let n = &tree.rows[i];
+                for (i, n) in tree.rows.iter().enumerate().take(end).skip(first) {
                     let y = 124. + (i - first) as f32 * 30.;
                     let [x0, y0, w, h] = n.bounds;
                     let indent = 14. + f32::from(n.depth.min(16)) * 13.;
