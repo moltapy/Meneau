@@ -1,5 +1,7 @@
 # Meneau Architecture & API Layers
 
+> This document describes 0.3.1. For 0.4.0 see the [developer guide](https://moltapy.github.io/Meneau/en-index.html) and [migration notes](implementation/0.4.0-migration.en.md).
+
 Meneau 0.3.1 groups its nine crates into five layers. Each arrow below points to a production dependency. L4 is the facade. L3 separates UI from native windows. L2 contains rendering, text, theme and localization. L1 is the core and L0 is configuration. `meneau-window` always brings in the GPU backend. Use `meneau-render` with defaults off and `software` enabled for CPU-only work.
 
 ## Workspace Crate Layering

@@ -1,6 +1,6 @@
 # Release requirements for Meneau 0.4.0
 
-This branch prepares the 0.4.0 candidate. Check the [gate register](verification/0.4.0-gate-signoff.md)
+Use this checklist for the 0.4.0 release. Check the [gate register](verification/0.4.0-gate-signoff.md)
 and [platform matrix](verification/0.4.0-matrix.md) before promotion. A passing
 [RFC-0406 replay](../scripts/route_e_acceptance.py) covers the runtime probes only.
 The [public version](../scripts/public_release.json) tracks the last published site.
@@ -64,7 +64,7 @@ registry index to reflect each dependency before proceeding.
 
 ## Release workflow checks
 
-Use `python scripts/verify.py --mode candidate` for the current tree. Both the
+Use `python scripts/verify.py --mode candidate` before signing the release. Both the
 dry run and publication require `--mode release` after sign-off and conversion
 of installation examples to crates.io versions. Keep versioned workspace paths
 for local development. Cargo strips them when packaging.
@@ -84,6 +84,7 @@ package from crates.io. A missing package or different commit blocks the run.
 ## Public evidence
 
 Bind the tag, GitHub release and fourteen crate identities to the reviewed revision.
+After pushing the release tag, dispatch the Pages workflow on main.
 Before announcing, record HTTP 200 and correct content on GitHub, Pages,
 crates.io and docs.rs. Confirm all seven gates on that revision, verify the
 release date, and document the supported versions explicitly. Stop if any

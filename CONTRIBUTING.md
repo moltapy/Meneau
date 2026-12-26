@@ -21,65 +21,19 @@ For project decision-making, maintainer roles, and versioning rules, see
 
 ## Build and test
 
-Meneau 0.3.1 uses Rust 1.89+, Python 3.11+ and Node.js.
-Start desktop apps with `Application::run_view`. Review the [migration guide](docs/migration-0.3.md)
-and [gate register](docs/verification/0.3.1-gate-signoff.md). Prepare an empty
-Cargo cache with `cargo fetch --locked` before the offline checks.
+Meneau 0.4.0 uses Rust 1.92+, Python 3.11+ and Node.js. See the [migration notes](docs/implementation/0.4.0-migration.en.md) and [platform matrix](docs/verification/0.4.0-matrix.md).
 
 ```sh
-python scripts/verify.py --examples
-python scripts/m4_guard.py
-python -m unittest discover -s scripts -p "test_*.py"
-node --check site/app.js
-node scripts/site-test.cjs --structure
-cargo test --locked --offline -p meneau --features ui-testing --test devtools_host default_build_passes_f12_to_business -- --exact
+cargo fetch --locked
 cargo fmt --all -- --check
-cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets
-cargo test --locked --workspace --doc
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --all-features
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --no-default-features
+python scripts/layer_guard.py
+python scripts/prelude_guard.py
+python scripts/build_portal.py
 ```
 
-On PowerShell, set `$env:RUSTDOCFLAGS = "-D warnings"` before `cargo doc`.
-
-The default F12 test must run exactly once. The structure check covers the
-page skeleton. After capture also run `node scripts/site-test.cjs` and
-`python scripts/gallery.py --check` with Pillow installed. Record untested
-targets in the [platform matrix](docs/verification/0.3.1-matrix.md).
-
-### MSRV and feature matrix
-
-The workspace declares Rust **1.89** as its MSRV. CI checks it on Windows,
-macOS, and Linux, along with `--all-features`, `--no-default-features`, and
-`meneau-render --no-default-features --features software`.
-
-Set `RUSTUP_TOOLCHAIN` when testing a specific toolchain: `rust-toolchain.toml`
-pins `stable` by default and rustup prefers it over the default toolchain.
-
-### GPU adapter note
-
-Rendering tests need a GPU adapter. On Linux CI installs `mesa-vulkan-drivers`
-(lavapipe); on a developer machine, install a vendor driver. Tests that require
-no GPU adapter run under `--no-default-features --features software`.
-
-## Code conventions
-
-- **No `unwrap` and no `panic!` outside test code.** `crates/meneau/tests/panicking_calls.rs` scans library sources and checks `assert!` and tracks documented exceptions. Examples and benchmarks are excluded.
-- **Every public item is documented.** All crates enable `warn(missing_docs)`
-  (and `meneau-ui` enables `deny(missing_docs)`).
-- **Zero `unsafe` outside `meneau-window`.** Every other crate sets
-  `#![forbid(unsafe_code)]`. Inside `meneau-window`, every `unsafe` block must
-  carry a `// SAFETY:` comment enforced by
-  `crates/meneau-window/tests/safety_notes.rs`.
-- **Public enums are `#[non_exhaustive]`** unless they are an exhaustive
-  rendering protocol enum (`SceneCommand`, `Gradient`, `BlendMode`,
-  `GlyphContent`), enforced by `crates/meneau/tests/public_enums.rs`.
-- **Public tree and builder types are `#[must_use]`**, enforced by
-  `crates/meneau/tests/builder_types.rs`.
-- **All public error types implement `std::error::Error` with `source()`**,
-  enforced by `crates/meneau/tests/error_types.rs`.
+Document public items, keep unsafe library code inside `meneau-window` and cover behavior changes with tests. Check [API compatibility](docs/api/0.4/README.md) before changing exports.
 
 ## Commits
 

@@ -7,6 +7,6 @@ publish = false
 default-run = "hello"
 
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau", default-features = false, features = ["window", "software", "ui-testing"] }
+meneau = { version = "0.4.0", default-features = false, features = ["window", "software", "ui-testing"] }
 
 [workspace]

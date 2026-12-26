@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.0] - Unreleased
+## [0.4.0] - 2026-12-26
 
 - Added controlled editing over application snapshots with checked proposals, paged projections, shared history and IME rebasing.
 - Added scoped state updates and guarded asynchronous results in `meneau_view::Store`.
@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added fluent widget builders, rich text, virtual lists and grids, subscriptions, headless sessions and bounded frame diagnostics.
 - Added incremental desktop painting, optional compact GPU heaps, deferred GPU attachment and per-stage presentation timings.
 - Split the desktop host and retained UI libraries into 14 packages. The workspace now requires Rust 1.92.
+- Fixed desktop recovery when DX12 reports a lost device during frame acquisition and stopped window recreation during AppKit shutdown.
+- Kept the IME caret on the composing line when preedit text extends beyond the next line's document offset.
+- Paired default text field colors with the current theme and exposed editable values, text runs and selections to screen readers.
 
 ### Migration
 

@@ -10,13 +10,13 @@ For your first desktop app, start with [installation](install) and [your first w
 Try the [button lab](controls-guide#s2) to style a control. For a larger tool, jump to [tables and trees](tables), [text editing](editing) or [multiple windows](windows). If you have a 0.3.1 app, read the [migration guide](migration) first.
 ## Use this site
 Press `Ctrl K` or `/` to search headings, types and methods. Try `on_value_change`. Switching language keeps the current page and section. Blocks with line ranges are excerpts. Find the complete programs in [Examples](examples).
-> This site covers the 0.4.0 development version. Check [platform status](status) before committing to a target. See the [stable site](stable) for the released version.
+> This site covers Meneau 0.4.0. Check [platform status](status) or visit the [0.3.1 archive](stable).
 
 # install Installation and quick start
-Run an example from a checkout, then build a separate application. Both paths use the same local source.
+Download the starter to build a standalone app. To run the native examples in the framework repository, check out the matching source first.
 ## Prepare a checkout
 Use Rust 1.92 or newer, Cargo and a system linker. An MSVC build on Windows needs C++ build tools. On macOS install the command line developer tools. Linux window examples need a graphical session. Use the headless test on a terminal.
-Use a `dev/0.4` checkout containing these docs in a directory called `Meneau`. Run these commands at the repository root. The first build downloads dependencies.
+For this example, check out the `v0.4.0` tag and run the commands at the repository root. The first build downloads dependencies.
 ```shell
 rustc --version
 cargo run --locked -p meneau --no-default-features --features window,software --example controls
@@ -24,17 +24,17 @@ cargo run --locked -p meneau --no-default-features --features window,software --
 Press Start. Drag the slider to change the interval and press Pause. Seeing this window confirms that the native host and software renderer are connected.
 @image timer Controls
 ## Create a separate app
-[Download the starter](starter) and place `meneau-lab` beside `Meneau`. Alternatively copy the manifest from `docs/portal/programs` into a new sibling directory and put the Rust files in its `src/bin` folder.
+[Download the starter](starter), extract it, then open the `meneau-lab` directory. The manifest uses crates.io.
 @manifest
-The path points to the facade crate. Adjust it if your checkout lives elsewhere. The snapshot program needs `ui-testing`. A regular desktop app can use just `window` and `software`.
+The snapshot program needs `ui-testing`. A regular desktop app can use just `window` and `software`.
 ```shell
-cd ../meneau-lab
+cd meneau-lab
 cargo run --bin hello
 cargo test --bins
 ```
 ## Check your setup
-Close the counter before running the tests. Eight checks cover identity, undo, commands and keyboard focus among other behaviors. For a missing `meneau` dependency check the sibling paths. For a missing `desktop` import check [features](features).
-> This preview uses a local path dependency. The starter contains the examples. Building them requires the Meneau workspace and its dependencies.
+Close the counter before running tests for identity, undo, commands and keyboard focus. If you cannot import `desktop`, check [features](features).
+> The first build generates Cargo.lock. Check it in with your app and use `--locked` on subsequent builds.
 
 # first Your first window
 Build a counter from a blank file. One value controls both the visible number and whether Reset is available.
@@ -522,7 +522,7 @@ This policy covers Rust source from the 0.4 development baseline. It excludes bi
 # migration Migrate from 0.3.1
 Migrate one window on a separate branch. Capture the old first frame and behavior, and keep a runnable build of the previous version.
 ## Get one window running
-Configure a local dependency using [installation](install). Split the window into initial state, `view` and `apply` and launch with `SingleWindow::new`. Display a title and one button using software rendering.
+Add the registry dependency using [installation](install). Split the window into initial state, `view` and `apply` and launch with `SingleWindow::new`. Display a title and one button using software rendering.
 @example hello
 ## Move one responsibility at a time
 
@@ -553,9 +553,9 @@ Run the [headless test](testing) and then `controls` with software rendering. If
 Record `rustc -Vv`, revision, OS, feature set, reproduction command, expected and actual results. Include minimal source and screenshots with private data removed.
 
 # status Version and platform status
-This manual describes the 0.4.0 development version. The public stable version is 0.3.1.
+This manual covers Meneau 0.4.0 and requires Rust 1.92 or newer.
 ## Choose a version
-For released dependencies consult the [stable documentation](stable). To try new APIs, use source, examples and locally generated reference pages from the same checkout. The starter uses a local path dependency.
+Install with `meneau = "0.4.0"`. For an existing 0.3 project see the [0.3.1 archive](stable).
 ## Scope of verification
-Development benchmarks include dual-window presentation on a designated Windows machine. Other devices, operating systems and native assistive technologies need separate testing. Platform and release signoff are pending. Release status is `NO-GO`.
+See the matrix for Windows x64 and macOS ARM64 desktop coverage. Cross builds for Windows ARM64 and Linux ARM64 do not establish hardware support. Linux X11 and Wayland desktop support remains experimental.
 See `docs/verification/0.4.0-matrix.md` and `docs/verification/0.4.0-gate-signoff.md` in the repository. Begin an upgrade with the [migration checklist](migration).

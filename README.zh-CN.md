@@ -1,172 +1,91 @@
 # Meneau
 
-**面向复杂桌面应用的可验证增量式 Rust 原生 UI 运行时。**
+`v0.4.0` · Rust 1.92+ · MIT / Apache-2.0 · [English](README.md)
 
-[English](README.md) · [开发者文档](docs/zh-CN/index.md) · [Developer Docs](docs/en/index.md) · [架构设计](docs/architecture.md) · [验证记录](docs/verification.md)
+Meneau 是面向 Rust 的原生桌面 UI 框架。应用保存状态，框架按需更新布局与绘制。
 
-> **当前状态：** `v0.3.1` · 最低 **Rust 1.89** · **Tier 1** Windows x64（DX12）与 macOS arm64（Metal）实机已验证 · **Tier 2** Linux X11 / Linux Wayland 与 ARM64 经 CI 验证（物理桌面实验性支持）。
+[快速开始](https://moltapy.github.io/Meneau/install.html) · [控件图鉴](https://moltapy.github.io/Meneau/catalog.html) · [示例](https://moltapy.github.io/Meneau/examples.html) · [API](https://moltapy.github.io/Meneau/api.html) · [从 0.3 迁移](https://moltapy.github.io/Meneau/migration.html)
 
----
+## 第一个窗口
 
-## 为什么选择 Meneau
-
-用 Rust 写复杂桌面应用（尤其是编辑器、IDE 与多面板工具）时，常常要在开发体验、状态归属和可预测帧率之间妥协。Meneau 围绕四条硬性设计边界构建：
-
-- **只读视图，事务化变更**
-  `View::view(&self, ui)` 强制只读——渲染阶段不可能修改业务状态或触发重入借用冲突。所有交互统一收口到 `ui.action` 事务内执行，并自动合并同批次通知。
-- **可验证的增量渲染**
-  基于细粒度 `Signal` 与 `Memo` 依赖追踪，颜色、边框、透明度等绘制槽（`bg`、`border_color`、`opacity`）变化时可直接原地更新，跳过视图重建、重新布局与整份场景拷贝。每一帧都会输出结构化 `FrameReport`；启用 `devtools` 后按 **F12**（已在 10,000 节点压测），可直接回看最近 30 帧的脏区、命中槽位与全量回退原因。
-- **三层自定义图形与视口扩展**
-  不止于标准表单控件：用 `canvas` 实现自定义 2D 矢量与图像绘制，用 `observe_bounds` 做几何感知浮层与布局锚点，用 `Surface` 构建带独立资源准备、命中测试、焦点、IME 与无障碍的图像插件、终端或 3D 视口。
-- **应用主导的受控文档编辑**
-  应用始终拥有原文、版本号与撤销栈的唯一真相源。通过 `TextSnapshot` 将 100,000 行文档同时投影到多个独立分屏视图，并在提交每条 `EditRequest` 前校验文档、视图与版本——原生覆盖中文 IME、CRLF 与过期编辑拦截。
-- **确定性测试、语义自动化与安全热重载**
-  启用 `ui-testing` 即可用 `TestSession` 在纯软件环境下跑虚拟时钟、CPU 像素快照与语义断言，测试失败自动生成单文件 HTML 视觉差异报告；`automation` 提供显式 stdio 或带令牌的本机回环语义驱动；`asset-reload` 支持主题、键位、多语言目录与 WGSL 着色器热重载，出错自动回滚到上一个有效版本。
-
----
-
-## 快速开始
-
-在 `Cargo.toml` 中引入依赖：
+运行 `cargo new counter`，在 Cargo.toml 中加入依赖，再用以下代码替换 src/main.rs。
 
 ```toml
 [dependencies]
-meneau = "0.3.1"
+meneau = "0.4.0"
 ```
 
-编写一个带事务交互的最小原生窗口（`src/main.rs`）：
-
 ```rust
-use meneau::prelude::*;
+use meneau::{desktop::SingleWindow, prelude::*};
 
-struct Counter {
-    count: usize,
+struct Counter;
+#[derive(Clone)]
+enum Action {
+    Add,
+    Reset,
 }
 
-impl View for Counter {
-    fn view(&self, ui: &Ui<Self>) -> Node {
-        div()
-            .size_full()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(12.0)
-            .child(text(format!("计数：{}", self.count)))
-            .child(
-                div()
-                    .px(16.0)
-                    .py(8.0)
-                    .rounded(6.0)
-                    .child(text("加一"))
-                    .on_activate(ui.action(|this, tx| {
-                        this.count += 1;
-                        tx.notify();
-                    })),
-            )
-            .into_node()
+impl AppProjection for Counter {
+    type State = u32;
+    type Action = Action;
+
+    fn view(&self, count: &u32, ui: &mut ViewBuilder<'_, Action>) -> Node {
+        ui.row([
+            ui.button("Add")
+                .icon(Icon::Add)
+                .primary()
+                .on_click(Action::Add),
+            ui.text(*count).font_size(22).build(),
+            ui.button("Reset")
+                .disabled(*count == 0)
+                .on_click(Action::Reset),
+        ])
+        .gap(16)
+        .padding(24)
+        .align_center()
+        .build()
+    }
+
+    fn apply(&mut self, count: &mut u32, action: Action, _: &mut CommandQueue<Action>) {
+        *count = match action {
+            Action::Add => count.saturating_add(1),
+            Action::Reset => 0,
+        };
     }
 }
 
-fn main() -> Result<(), meneau::window::WindowError> {
-    Application::new()
-        .title("Meneau")
-        .size(480, 240)
-        .run_view(|_, app| app.new_entity(|_| Counter { count: 0 }))
+fn main() -> Result<(), String> {
+    SingleWindow::new("Counter", (360, 112), Counter, 0).run()
 }
 ```
 
-### 运行内置示例
+运行 `cargo run`。点击 Add 更新计数，再点击 Reset。计数为零时，重置按钮自动禁用。
 
-```sh
-cargo run -p meneau --example hello                                                    # 最小窗口
-cargo run -p meneau --example pane_shell                                               # 多面板桌面工作台
-cargo run -p meneau --features devtools --example incremental_inspector -- --nodes 10000  # F12 30 帧增量透视器
-cargo run -p meneau --example controlled_document -- --verify-json                     # 100,000 行双视图受控文档
-cargo run -p meneau --features asset-reload --example asset_reload                     # 主题/键位/WGSL 资产热重载
-cargo test -p meneau --no-default-features --features ui-testing --test html_report    # 无头测试与 HTML 差异报告
-```
+## 开发工具
 
-更多 `Signal`/`Memo` 反应式用法、无头测试与平台依赖见 [快速上手指南](docs/getting-started.md)。
+小应用可从 `SingleWindow`、`AppProjection` 和 `WidgetExt` 开始。多窗口使用 `DesktopProgram`。受控编辑使用 `ControlledEditor`。用 `FrameTraceRecord` 分析帧更新。
 
----
+## 平台
 
-## 架构分层
+Windows x64 与 macOS 的实机范围见[平台矩阵](docs/verification/0.4.0-matrix.md)。Windows ARM64 与 Linux ARM64 仅交叉编译。Linux X11 与 Linux Wayland 桌面为 EXPERIMENTAL。
 
-Meneau 按严格的 5 层单向依赖组织工作区，无头工具、自定义宿主与完整桌面应用可以按需裁剪。
+## Crates
 
-```mermaid
-flowchart TD
-    facade["L4 · meneau"] --> ui["L3 · meneau-ui"]
-    facade --> win["L3 · meneau-window"]
-    win --> render["L2 · meneau-render"]
-    win --> i18n["L2 · meneau-i18n"]
-    ui --> theme["L2 · meneau-theme"]
-    ui --> text["L2 · meneau-text"]
-    render --> text
-    text --> config["L0 · meneau-config"]
-    text --> core["L1 · meneau-core"]
-    i18n --> core
-    theme --> core
-```
-
-| Crate | 职责 | 默认 Features | 可选 Features |
+| Crate | 用途 | 默认功能 | 可选功能 |
 | --- | --- | --- | --- |
-| [`meneau`](crates/meneau/README.md) | 门面、prelude、`Application` 与 `WindowHost` | `theme-config`, `ui-editing`, `render`, `window` | `software`, `ui-testing`, `devtools`, `automation`, `asset-reload` |
-| [`meneau-ui`](crates/meneau-ui/README.md) | 反应式运行时、控件、快捷键、命令路由、作用域任务 | — | `editing`, `testing`, `diagnostics`, `devtools`, `semantic-driver`, `automation` |
-| [`meneau-core`](crates/meneau-core/README.md) | 几何、保留式 Taffy 布局、Scene、无障碍、RTL | — | — |
-| [`meneau-render`](crates/meneau-render/README.md) | `wgpu` GPU 渲染器与确定性 CPU 光栅器 | `gpu` | `software`, `asset-reload` |
-| [`meneau-window`](crates/meneau-window/README.md) | `winit` 事件循环、`wgpu` Surface、AccessKit、剪贴板、对话框 | — | `asset-reload` |
-| [`meneau-text`](crates/meneau-text/README.md) | `cosmic-text` 整形、软换行、`swash` 字形光栅化 | — | `editing` |
-| [`meneau-theme`](crates/meneau-theme/README.md) | 语义配色、WCAG AA/AAA 校验、`ColorVision`、TOML 配置 | `config` | — |
-| [`meneau-i18n`](crates/meneau-i18n/README.md) | 语言标签协商、消息目录、部分 CLDR 整数基数规则 | — | — |
-| [`meneau-config`](crates/meneau-config/README.md) | 共享默认值、应用路径与 TOML 校验 | — | — |
+| [`meneau-config`](https://docs.rs/meneau-config/0.4.0/) | Typed configuration and application defaults for Meneau desktop UIs | — | — |
+| [`meneau-core`](https://docs.rs/meneau-core/0.4.0/) | Geometry, layout, accessible semantics and retained scene primitives for Meneau | — | — |
+| [`meneau-i18n`](https://docs.rs/meneau-i18n/0.4.0/) | Locale negotiation and localized message catalogs for Meneau applications | — | — |
+| [`meneau-text`](https://docs.rs/meneau-text/0.4.0/) | Text shaping, glyph layout and line geometry for Meneau editors | — | `editing` |
+| [`meneau-theme`](https://docs.rs/meneau-theme/0.4.0/) | Semantic palettes, component overrides and contrast checks for Meneau | `config` | — |
+| [`meneau-render`](https://docs.rs/meneau-render/0.4.0/) | CPU and wgpu rendering with incremental damage tracking for Meneau scenes | `gpu` | `asset-reload`, `software` |
+| [`meneau-window`](https://docs.rs/meneau-window/0.4.0/) | Native window hosting, IME, clipboard and desktop integration for Meneau | — | `asset-reload` |
+| [`meneau-kernel`](https://docs.rs/meneau-kernel/0.4.0/) | Retained trees, input routing and frame transactions | — | — |
+| [`meneau-editor`](https://docs.rs/meneau-editor/0.4.0/) | Versioned editing and document projections | — | — |
+| [`meneau-view`](https://docs.rs/meneau-view/0.4.0/) | Application projections, actions and docking | — | — |
+| [`meneau-widgets`](https://docs.rs/meneau-widgets/0.4.0/) | Reusable controls and virtual views | — | — |
+| [`meneau-devtools`](https://docs.rs/meneau-devtools/0.4.0/) | Structured kernel diagnostics | — | — |
+| [`meneau-test`](https://docs.rs/meneau-test/0.4.0/) | Headless interaction and rendering tests | — | — |
+| [`meneau`](https://docs.rs/meneau/0.4.0/) | A Rust desktop UI framework with incremental rendering, controlled text editing and headless testing | `window`, `render`, `theme-config`, `software` | `asset-reload`, `devtools`, `ui-testing` |
 
----
-
-## 平台支持
-
-- **Tier 1（实机硬件已验证）**：**Windows x64**（物理 RTX 5080 全部 9 项 DX12/CPU/交互验收通过）与 **macOS arm64**（物理 Apple M1 Metal 4 桌面会话通过中文 IME、VoiceOver、原生对话框与多窗口验证）。
-- **Tier 2（CI 已验证 / 实验性）**：**Linux X11** 与 **Linux Wayland**（Ubuntu CI 测试、Clippy、MSRV 1.89、Miri 与特性组合全绿；物理 Linux 桌面会话在 `0.3.1` 中标记为 **EXPERIMENTAL**），以及 **Windows ARM64**、**Linux ARM64**（`CI-CHECKED` 交叉编译通过）。
-
-详见 [平台验证矩阵](docs/verification/0.3.1-matrix.md) 与 [门禁登记](docs/verification/0.3.1-gate-signoff.md)。
-
-| 能力 | Windows | macOS | Linux |
-| --- | --- | --- | --- |
-| 窗口与 GPU | `winit` + `wgpu`（DX12 / Vulkan） | `winit` + `wgpu`（Metal） | `winit` + `wgpu`（Vulkan / GL） |
-| 剪贴板（文本、RGBA、文件） | Win32 | `NSPasteboard` | `arboard`（Wayland / X11） |
-| 文件对话框 | 原生 | 原生 | XDG Desktop Portal |
-| 打开 / 文件管理器定位 | `ShellExecuteW` / Explorer | `open` / Finder | `xdg-open` / 打开父目录 |
-| 系统托盘 | 原生 | `Unsupported` | `Unsupported` |
-| 系统语言检测 | Win32 | `NSLocale` | POSIX 环境变量 |
-
----
-
-## 测试与基准
-
-```sh
-cargo test --locked --workspace --lib --tests --no-fail-fast
-cargo test --locked --workspace --doc
-cargo bench -p meneau-core --bench layout --offline
-python scripts/verify.py --examples
-```
-
-纯软件 / 最小配置构建检查：
-
-```sh
-cargo check --locked -p meneau --no-default-features
-cargo check --locked -p meneau --no-default-features --features ui-testing
-cargo test --locked -p meneau-render --no-default-features --features software --lib --tests
-```
-
----
-
-## 文档与社区
-
-- **文档**：[开发者文档（中文）](docs/zh-CN/index.md) · [Developer Docs (EN)](docs/en/index.md) · [离线文档站](site/docs/index.html) · [文档总索引](docs/README.md)
-- **架构与设计**：[架构说明](docs/architecture.md) · [ADR 决策记录](docs/adr/README.md) · [与 GPUI / MyGo 对比](docs/comparison.md) · [路线图](docs/roadmap.md)
-- **版本与致谢**：[0.3 迁移指南](docs/migration-0.3.md) · [CHANGELOG](CHANGELOG.md) · [第三方依赖声明](THIRD_PARTY_NOTICES.md)
-- **治理与安全**：[参与贡献](CONTRIBUTING.zh-CN.md) · [治理说明](GOVERNANCE.md) · [安全策略](SECURITY.md) · [支持](SUPPORT.md) · [行为准则](CODE_OF_CONDUCT.md)
-
-## 许可协议
-
-本项目采用 [Apache-2.0](LICENSE-APACHE) 或 [MIT](LICENSE-MIT) 双许可，可任选其一。
+[Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)

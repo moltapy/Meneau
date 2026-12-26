@@ -1,161 +1,179 @@
-# Getting Started with Meneau
+# Getting started with Meneau 0.4.0
 
-This guide walks you through setting up Meneau 0.3.1, running your first
-native window, adding fine-grained reactive updates, and testing UI frames
-headlessly.
-
-## Prerequisites
-
-Windows x64 and macOS arm64 are hardware-verified Tier 1 targets; Linux X11,
-Linux Wayland, and ARM64 targets are Tier 2 (CI-verified / experimental). Check
-the [platform matrix](verification/0.3.1-matrix.md) before deployment.
-
-- **Rust 1.89 or newer** (MSRV is checked in CI across Windows, macOS, and Linux).
-- **Platform notes**:
-  - **Windows**: Standard MSVC toolchain (`x86_64-pc-windows-msvc` or
-    `aarch64-pc-windows-msvc`). DirectX 12 / Vulkan GPU adapter via `wgpu`.
-  - **macOS**: Xcode Command Line Tools; Metal rendering via `wgpu`.
-  - **Linux**: Vulkan or OpenGL driver for GPU rendering. In headless CI or
-    software-only environments, install `mesa-vulkan-drivers` (lavapipe) or use
-    `meneau-render` with `--no-default-features --features software`.
-
-## 1. Add Meneau to `Cargo.toml`
-
-Install Meneau 0.3.1 from crates.io. See [migration](migration-0.3.md) for
-breaking changes from 0.2.
+Use Rust 1.92 or later with the platform linker. Run `cargo new counter` and add the following dependency to Cargo.toml.
 
 ```toml
 [dependencies]
-meneau = "0.3.1"
+meneau = "0.4.0"
 ```
 
-Default features enable `theme-config`, `ui-editing`, `render` (`wgpu` GPU
-backend), and `window` (`winit` host).
+## Counter
 
-For headless layout or CPU snapshot rendering without a window or GPU:
-
-```toml
-[dependencies]
-meneau = { version = "0.3.1", default-features = false, features = ["software"] }
-```
-
-## 2. Your first native window
-
-Use the **default** dependency above for all three desktop examples. Save each program separately in `src/main.rs` and run `cargo run`.
+Replace src/main.rs and run `cargo run`. Click Add twice and then Reset.
 
 ```rust
-use meneau::prelude::*;
+use meneau::{desktop::SingleWindow, prelude::*};
 
-struct Hello;
+struct Counter;
+#[derive(Clone)]
+enum Action {
+    Add,
+    Reset,
+}
 
-impl View for Hello {
-    fn view(&self, _: &Ui<Self>) -> Node {
-        div()
-            .size_full()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .p(24.0)
-            .child(text("Hello, Meneau!"))
-            .into_node()
+impl AppProjection for Counter {
+    type State = u32;
+    type Action = Action;
+
+    fn view(&self, count: &u32, ui: &mut ViewBuilder<'_, Action>) -> Node {
+        ui.row([
+            ui.button("Add")
+                .icon(Icon::Add)
+                .primary()
+                .on_click(Action::Add),
+            ui.text(*count).font_size(22).build(),
+            ui.button("Reset")
+                .disabled(*count == 0)
+                .on_click(Action::Reset),
+        ])
+        .gap(16)
+        .padding(24)
+        .align_center()
+        .build()
     }
-}
 
-fn main() -> Result<(), meneau::window::WindowError> {
-    Application::new()
-        .title("Meneau")
-        .size(480, 240)
-        .run_view(|_, app| app.new_entity(|_| Hello))
-}
-```
-
-## 3. Updating a model with an action
-
-The view reads the current count. On activation, the action receives the
-live model and a transaction. Calling `tx.notify()` schedules a rebuild.
-The binding expires when the view unmounts.
-
-```rust
-use meneau::prelude::*;
-
-struct Counter {
-    count: u32,
-}
-
-impl View for Counter {
-    fn view(&self, ui: &Ui<Self>) -> Node {
-        let tint = match self.count % 2 {
-            0 => Color::rgb(34, 67, 144),
-            _ => Color::rgb(18, 104, 85),
+    fn apply(&mut self, count: &mut u32, action: Action, _: &mut CommandQueue<Action>) {
+        *count = match action {
+            Action::Add => count.saturating_add(1),
+            Action::Reset => 0,
         };
-        div()
-            .size_full()
-            .bg(tint)
-            .items_center()
-            .justify_center()
-            .on_activate(ui.action(|model, tx| {
-                model.count = model.count.wrapping_add(1);
-                tx.notify();
-            }))
-            .child(text(format!("Clicks: {}", self.count)).color(Color::WHITE))
-            .into_node()
     }
 }
 
-fn main() -> Result<(), meneau::window::WindowError> {
-    Application::new().run_view(|_, app| app.new_entity(|_| Counter { count: 0 }))
+fn main() -> Result<(), String> {
+    SingleWindow::new("Counter", (360, 112), Counter, 0).run()
 }
 ```
 
-For a color-only change, bind a `Signal<Color>` to `bg` and write through
-`tx.set`. Direct paint bindings can reuse cached slots. Reading the value
-with `ui.get` subscribes the view to structural updates. Text, width and
-height changes require layout.
+## Edit a document
 
-### A foreground task with an app scope and a view-owned handle
-
-Keep each `Task` in named state. Dropping the handle cancels pending work. The local future posts a UI update. The changed text requires layout. `AppWakeHandle` supports 1,024 critical posts and 256 latest values keyed by scope. Handle backpressure at the producer.
+This headless example uses a text buffer and a saved revision. Try undo after a line edit.
 
 ```rust
-use meneau::prelude::*;
+use meneau::editor::{DocumentId, LineEdit, TextBuffer};
 
-struct Status {
-    label: Signal<SharedString>,
-    _task: Task<()>,
+fn main() {
+    let mut text = TextBuffer::new(DocumentId(7), "one\r\ntwo".to_owned());
+    text.mark_saved();
+    text.select_all();
+    assert!(text.edit_lines(LineEdit::ToggleComment("//")));
+    assert!(text.is_modified());
+    assert!(text.text().contains("\r\n"));
+    assert!(text.undo());
+    assert!(!text.is_modified());
+    text.select_all();
+    text.set_preedit("中文");
+    assert_eq!(text.displayed(), "中文");
+    assert_eq!(text.text(), "one\r\ntwo");
+    text.set_preedit("");
+    assert!(text.insert("中文"));
+    println!("{}", text.text());
 }
 
-impl View for Status {
-    fn view(&self, _: &Ui<Self>) -> Node {
-        div().p(24.).child(text(self.label.clone())).into_node()
+#[test]
+fn composition_and_history() {
+    main()
+}
+```
+
+## Keep task identities stable
+
+Choose a task, change its position, then toggle it. The task ID follows the task through the reorder.
+
+```rust
+use meneau::{desktop::SingleWindow, prelude::*};
+
+struct Checklist;
+struct Task {
+    id: u64,
+    title: &'static str,
+    done: bool,
+}
+#[derive(Clone)]
+enum Action {
+    Toggle(u64),
+    Reset,
+}
+
+fn tasks() -> Vec<Task> {
+    [
+        "Design the layout",
+        "Connect actions",
+        "Test keyboard input",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, title)| Task {
+        id: i as u64,
+        title,
+        done: i == 0,
+    })
+    .collect()
+}
+
+impl AppProjection for Checklist {
+    type State = Vec<Task>;
+    type Action = Action;
+
+    fn view(&self, tasks: &Vec<Task>, ui: &mut ViewBuilder<'_, Action>) -> Node {
+        let done = tasks.iter().filter(|t| t.done).count();
+        let rows = tasks.iter().map(|task| {
+            ui.checkbox(task.title, task.done)
+                .key(task.id)
+                .on_click(Action::Toggle(task.id))
+        });
+        let summary = format!("{done} / {} complete", tasks.len());
+        let progress = done as f32 / tasks.len().max(1) as f32;
+        ui.column([
+            ui.text(summary).semibold().build(),
+            ui.progress(progress).name("Completion").build(),
+            ui.column(rows).build(),
+            ui.button("Reset").ghost().on_click(Action::Reset),
+        ])
+        .gap(12)
+        .padding(24)
+        .full_width()
+        .build()
+    }
+
+    fn apply(&mut self, items: &mut Vec<Task>, action: Action, _: &mut CommandQueue<Action>) {
+        match action {
+            Action::Toggle(id) => {
+                if let Some(t) = items.iter_mut().find(|t| t.id == id) {
+                    t.done = !t.done;
+                }
+            }
+            Action::Reset => *items = tasks(),
+        }
     }
 }
 
-fn main() -> Result<(), meneau::window::WindowError> {
-    Application::new().run_view(|_, app| {
-        let label = app.signal(SharedString::from("Starting"));
-        let output = label.clone();
-        let wake = app.wake_handle();
-        let task = app.spawn_local(TaskScope::App, async move {
-            let status = wake.post(TaskScope::App, Delivery::Latest(WakeKey(1)), None, move |cx| {
-                output.set(SharedString::from("Ready"), cx);
-            });
-            if let Err(error) = status { eprintln!("Status update failed: {error}"); }
-        });
-        app.new_entity(|_| Status { label, _task: task })
-    })
+fn main() -> Result<(), String> {
+    SingleWindow::new("Checklist", (420, 320), Checklist, tasks()).run()
+}
+
+#[test]
+fn identity_survives_reordering() {
+    let mut items = tasks();
+    items.reverse();
+    Checklist.apply(&mut items, Action::Toggle(0), &mut CommandQueue::new());
+    assert!(items.iter().all(|t| !t.done));
 }
 ```
 
-## 4. Headless CPU test
+## Render on the CPU
 
-Run `cargo run -p meneau-render --no-default-features --features software --example render_cpu`. For an independent binary use these dependencies together.
-
-```toml
-[dependencies]
-meneau-core = "0.3.1"
-meneau-text = "0.3.1"
-meneau-render = { version = "0.3.1", default-features = false, features = ["software"] }
-```
+From the v0.4.0 workspace run `cargo run --locked -p meneau-render --no-default-features --features software --example render_cpu`.
 
 ```rust
 use meneau_core::{Color, Rect, Scene, SceneCommand};
@@ -182,49 +200,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`TestSession` needs only `ui-testing`. Default features already include `window` and hence GPU support.
-
-## 5. Runnable workspace examples
-
-Clone the repository and explore the built-in examples:
-
-| Command | Demonstrates |
-| --- | --- |
-| `cargo run -p meneau --example hello` | Minimal `Application` + `View` desktop window |
-| `cargo run -p meneau --example background_updates` | Runtime · two windows sharing a Signal, foreground interval and deferred close |
-| `cargo run -p meneau --example pane_shell` | Multi-pane IDE-style shell using the `0.3` reactive runtime |
-| `cargo run -p meneau --example text_field` | Runtime `text_field`, single-line input, selection, clipboard, and IME |
-| `cargo run -p meneau --example scroll_view` | Clipped viewport, overlay scrollbars, and wheel/thumb interaction |
-| `cargo run -p meneau --example virtual_list` | Virtualized rendering for large item counts |
-| `cargo run -p meneau --example command_palette` | Command registry, keymap hints, and modal filtering |
-| `cargo run -p meneau --no-default-features --example headless` | Zero-window layout and scene generation |
-| `cargo run -p meneau-render --no-default-features --features software --example render_cpu` | Deterministic CPU snapshot rendering without a GPU |
-| `cargo run --release -p meneau-window --example frame_gate -- --gate --json` | Frame budget measurement and JSON timing statistics |
-| `cargo run -p meneau --features devtools --example incremental_inspector -- --nodes 10000` | Press F12, browse with arrows, pin a frame with Enter and return to live with End |
-| `cargo run -p meneau --example controlled_document -- --verify-json` | Check 100,000 lines, two views, stale rejection, IME, CRLF and undo/redo |
-| `cargo test -p meneau --no-default-features --features ui-testing --test html_report` | Exercise self-contained failure reports. To retain copies, set `MENEAU_M3_REPORT_DIR` to an existing output directory |
-| `cargo test -p meneau --no-default-features --features automation,ui-testing,ui-editing --test automation_transport` | Exercise private stdio and authenticated loopback |
-| `cargo run -p meneau --features asset-reload --example asset_reload` | Load declarative assets and retain the last valid version on error |
-
-## 6. Building an application
-
-- **Multi-window**. Register two `WindowSpec` values on `Application`, call `run_multi_view`, and create a separate root per window. Clone one signal from shared application state. Save deferred close tickets and resolve them on the next interval as in [background_updates](../crates/meneau/examples/background_updates.rs).
-- **Themes**. Enable `theme-config`. Parse the following with `ThemeConfig::from_toml`, resolve the base palette with `config.theme(system_scheme)` and use the component override when drawing the button. Handle invalid colors before installing a theme.
-
-```toml
-mode = "dark"
-[components.button]
-accent = "#3366ff"
-```
-
-- **Keymap**. Load this separate file with `Keymap::from_toml(source, |name| (name == "save").then_some(Save))` for your own unit action `Save`. Resolve against the active context stack. In runtime views, use `.key_context("editor")`, `window.bind_key` and `.on_action::<Save>` for typed dispatch. See the [loader tests](https://github.com/moltapy/Meneau/blob/v0.3.1/crates/meneau-ui/src/input/keymap_config.rs).
-
-```toml
-[[bindings]]
-key = "ctrl+s"
-action = "save"
-context = "editor"
-```
-
-- **IME**. Enable `ui-editing` and retain a `TextFieldModel` entity across frames. Focus the runtime `text_field`, compose a word, check preedit, cancel, then commit once. Keep temporary composition separate from committed document revisions. For an external buffer, handle `EditRequest` and resolve its ticket with `EditOutcome`. See the [input example](../crates/meneau/examples/text_field.rs) and [controlled editing guide](migration-0.3.md).
-- **Custom controls**. Use `canvas` for drawing, `observe_bounds` or `layout_anchor` for geometry and `Surface` for persistent resources and input. See the [extension fixtures](../crates/meneau/tests/extensions/mod.rs). Low-level controls may still implement `UiElement` for layout and drawing. Wrap the leaf in a `div()` for focus, capture and bubble callbacks as in the [external consumer test](../crates/meneau/tests/custom_element.rs). `AnyElement` phase methods and hit-node registration are crate-private.
+[Developer guide](https://moltapy.github.io/Meneau/en-intro.html) · [中文教程](https://moltapy.github.io/Meneau/intro.html) · [Migration](implementation/0.4.0-migration.en.md)

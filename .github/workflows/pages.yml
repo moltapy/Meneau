@@ -7,6 +7,7 @@ on:
       - "site/**"
       - "docs/**"
       - "scripts/build_docs.py"
+      - "scripts/build_portal.py"
       - "scripts/docs_assets/**"
       - "scripts/docs_guard.py"
       - "scripts/docs_consumer.py"
@@ -43,6 +44,18 @@ jobs:
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Require the published tag before updating Pages
+        id: live
+        run: |
+          tag=$(python3 -c 'import json; print(json.load(open("scripts/public_release.json"))["tag"])')
+          if git rev-parse --verify --quiet "$tag^{commit}" >/dev/null; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "Release tag is missing"
+            exit 1
+          else
+            echo "Keep the existing site until the tag is published"
+          fi
       - name: Validate bilingual sources and offline site
         run: |
           set -euo pipefail
@@ -93,11 +106,21 @@ jobs:
               cargo doc --locked --workspace --all-features --no-deps
           )
 
-          # Published examples must use the same revision as the public API docs.
-          MENEAU_DOC_SOURCE="$PUBLIC_TREE" python3 scripts/docs_consumer.py
+          # Validate the archived manual against its own source tree.
+          ARCHIVE_TREE="$RUNNER_TEMP/archived-manual"
+          ARCHIVE_COMMIT=$(PYTHONPATH=scripts python3 -c 'import workspace_common as wc; print(wc.archive_release()["commit"])')
+          test "$(git rev-parse 'v0.3.1^{commit}')" = "$ARCHIVE_COMMIT"
+          git worktree add --detach "$ARCHIVE_TREE" "$ARCHIVE_COMMIT"
+          trap 'git worktree remove --force "$ARCHIVE_TREE"; git worktree remove --force "$PUBLIC_TREE"' EXIT
+          (cd "$ARCHIVE_TREE" && cargo fetch --locked)
+          MENEAU_DOC_SOURCE="$ARCHIVE_TREE" python3 scripts/docs_consumer.py
+          python3 scripts/build_portal.py
 
           rm -rf target/pages
-          cp -R site target/pages
+          cp -R target/portal-0.4 target/pages
+          cp -R site target/pages/0.3.1
+          test -s target/pages/en-index.html
+          test -s target/pages/meneau-lab.zip
           cp -R "$PUBLIC_TREE/target/doc" target/pages/api
 
           assert_not_contains() {
@@ -115,10 +138,11 @@ jobs:
           }
 
           test -s target/pages/index.html
-          test -s target/pages/app.js
-          assert_not_contains 'NO-GO' target/pages/index.html target/pages/app.js
-          assert_not_contains '../Meneau/crates/' target/pages/index.html target/pages/app.js
-          for crate in meneau meneau_{config,core,i18n,render,text,theme,ui,window}; do
+          test -s target/pages/site.js
+          assert_not_contains 'NO-GO' target/pages/index.html target/pages/site.js
+          assert_not_contains '../Meneau/crates/' target/pages/index.html target/pages/site.js
+          packages=$(PYTHONPATH=scripts python3 -c 'import workspace_common as wc; print(*(n.replace("-", "_") for n in wc.PUBLIC_CRATES))')
+          for crate in $packages; do
             page="target/pages/api/$crate/index.html"
             test -s "$page"
             grep -Fq "<span class=\"version\">$PUBLIC_VERSION</span>" "$page"
@@ -127,9 +151,12 @@ jobs:
               assert_not_contains "$WORKSPACE_VERSION" "$page"
             fi
           done
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - if: steps.live.outputs.ready == 'yes'
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - if: steps.live.outputs.ready == 'yes'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: target/pages
       - id: deployment
+        if: steps.live.outputs.ready == 'yes'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

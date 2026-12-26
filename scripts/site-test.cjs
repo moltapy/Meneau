@@ -1,3 +1,4 @@
+// Archived 0.3.1 site. The current portal is checked by build_portal.py.
 // Dependency-free smoke test with a minimal simulated DOM and blocked storage.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -13,7 +14,7 @@ assert.ok(
   "expected [--public | --release | --structure]"
 );
 const read = file => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
-const publicRelease = JSON.parse(read("scripts/public_release.json"));
+const publicRelease = JSON.parse(read("scripts/archive_031.json"));
 assert.equal(publicRelease.schema_version, 1, "public_release.json schema_version");
 assert.match(publicRelease.version, /^\d+\.\d+\.\d+$/, "public_release.json version");
 assert.equal(publicRelease.tag, "v" + publicRelease.version, "public_release.json tag");
@@ -313,7 +314,7 @@ for (const el of elements) {
       const url = new URL(path);
       const file = url.pathname.match(/^\/moltapy\/Meneau\/(?:blob\/main|actions\/workflows)\/(.+?)(?:\/badge.svg)?$/)?.[1];
       // A development checkout can remove examples that still ship on the public branch.
-      if (file && url.pathname.includes("/blob/main/") && flag !== "--release" && pubVer !== workspaceVersion) {
+      if (file && url.pathname.includes("/blob/main/") && pubVer !== workspaceVersion) {
         const ref = publicRelease.commit + ":" + file;
         assert.equal(execFileSync("git", ["cat-file", "-t", ref], { encoding: "utf8" }).trim(), "blob", path);
       } else if (file) {
@@ -338,7 +339,7 @@ const context = vm.createContext({
 });
 vm.runInContext(app, context);
 const tabs = attr("data-tab");
-const snippets = [...read("docs/getting-started.md").matchAll(/```rust\n([^`]+)```/g)];
+const snippets = [...execFileSync("git", ["show", publicRelease.commit + ":docs/getting-started.md"], {encoding: "utf8"}).replaceAll("\r\n", "\n").matchAll(/```rust\n([^`]+)```/g)];
 assert.equal(tabs.length, 4);
 const rich = attr("data-i18n").filter(el => el.inline.length);
 assert.ok(rich.length >= 13);

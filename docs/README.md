@@ -1,5 +1,7 @@
 # Meneau 0.3.1 documentation
 
+> This document describes 0.3.1. For 0.4.0 see the [developer guide](https://moltapy.github.io/Meneau/en-index.html) and [migration notes](implementation/0.4.0-migration.en.md).
+
 **[Developer guide](en/index.md) · [简体中文开发者文档](zh-CN/index.md) · [Offline site / 本地文档站](../site/docs/index.html)**
 
 Open `site/docs/index.html` directly from your checkout for offline search.
