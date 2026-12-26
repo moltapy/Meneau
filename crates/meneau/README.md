@@ -1,46 +1,65 @@
-# Meneau
+# `meneau`
 
-**0.4.0 development branch** · Rust 1.92+
+**0.4.0** · Rust 1.92+
 
-Meneau is a retained desktop UI framework for Rust. The application owns its state.
-Use `AppProjection` to build controls and handle actions. The default features
-include the native host, software and GPU presentation, and theme configuration.
+Build native Rust applications with retained layout, incremental painting and application-owned state.
+Use `SingleWindow` for a small application or `DesktopProgram` for a multi-window host.
+
+Default features are `window`, `render`, `theme-config` and `software`.
+Add `devtools` for diagnostics, `ui-testing` for headless sessions or `asset-reload` for development.
+For CPU-only desktop builds, disable defaults and enable `window` and `software`.
+
+## Usage
 
 ```toml
 [dependencies]
-meneau = { path = "../Meneau/crates/meneau" }
+meneau = "0.4.0"
 ```
 
 ```rust
 use meneau::{desktop::SingleWindow, prelude::*};
 
 struct Counter;
+#[derive(Clone)]
+enum Action {
+    Add,
+    Reset,
+}
 
 impl AppProjection for Counter {
-    type State = u64;
-    type Action = ();
+    type State = u32;
+    type Action = Action;
 
-    fn view(&self, count: &u64, ui: &mut ViewBuilder<'_, ()>) -> Node {
-        ui.button(format!("Count {count}")).primary().on_click(())
+    fn view(&self, count: &u32, ui: &mut ViewBuilder<'_, Action>) -> Node {
+        ui.row([
+            ui.button("Add")
+                .icon(Icon::Add)
+                .primary()
+                .on_click(Action::Add),
+            ui.text(*count).font_size(22).build(),
+            ui.button("Reset")
+                .disabled(*count == 0)
+                .on_click(Action::Reset),
+        ])
+        .gap(16)
+        .padding(24)
+        .align_center()
+        .build()
     }
 
-    fn apply(&mut self, count: &mut u64, _: (), _: &mut CommandQueue<()>) {
-        *count += 1;
+    fn apply(&mut self, count: &mut u32, action: Action, _: &mut CommandQueue<Action>) {
+        *count = match action {
+            Action::Add => count.saturating_add(1),
+            Action::Reset => 0,
+        };
     }
 }
 
 fn main() -> Result<(), String> {
-    SingleWindow::new("Counter", (400, 240), Counter, 0).run()
+    SingleWindow::new("Counter", (360, 112), Counter, 0).run()
 }
 ```
 
-## Desktop workspaces
+[API reference](https://docs.rs/meneau/0.4.0/) · [Migration from 0.3](https://github.com/moltapy/Meneau/blob/v0.4.0/docs/implementation/0.4.0-migration.en.md)
 
-- Use `view::Store` to version independent regions and guard asynchronous completions.
-- Use `editor::ControlledEditor` for each view of a document. The owner approves each pending transaction. `widgets::ControlledTextArea` provides bounded text windows.
-- Use `SingleWindow::on_close` or `desktop::DesktopProgram::close_requested` for cancellation, native confirmation and asynchronous saving. A managed tray is available on Windows.
-
-Run `cargo run --locked -p meneau --example guarded_editor` from the workspace
-to try editing and close confirmation. The scratch pad never writes to disk.
-
-[Application guide](../../docs/implementation/0.4.0-authoring.en.md) · [Migration notes](../../docs/implementation/0.4.0-migration.en.md) · [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)
+Licensed under MIT or Apache-2.0 at your option.

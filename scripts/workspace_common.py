@@ -144,12 +144,14 @@ def exclusive(lock_path=None):
             handle.truncate(0)
 
 
-def public_features(name):
-    """Read published feature declarations even during a breaking transition."""
+def public_crate_file(name, filename):
+    """Read the released source even when the workspace has moved to a new API."""
     release = public_release()
-    path = f"crates/{name}/Cargo.toml"
+    path = f"crates/{name}/{filename}"
     if release["version"] == workspace_version():
-        manifest = (ROOT / path).read_bytes()
-    else:
-        manifest = subprocess.check_output(["git", "show", f"{release['commit']}:{path}"], cwd=ROOT)
-    return tomllib.loads(manifest.decode("utf-8"))["features"]
+        return (ROOT / path).read_text(encoding="utf-8")
+    return subprocess.check_output(["git", "show", f"{release['commit']}:{path}"], cwd=ROOT, encoding="utf-8")
+
+
+def public_features(name):
+    return tomllib.loads(public_crate_file(name, "Cargo.toml")).get("features", {})

@@ -10,7 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added controlled editing over application snapshots with checked proposals, paged projections, shared history and IME rebasing.
 - Added scoped state updates and guarded asynchronous results in `meneau_view::Store`.
 - Added native close confirmation, deferred close requests and managed Windows tray support. Run `cargo run -p meneau --example guarded_editor` for a scratch pad.
-- Split the desktop host and retained UI libraries. The workspace now requires Rust 1.92.
+- Added fluent widget builders, rich text, virtual lists and grids, subscriptions, headless sessions and bounded frame diagnostics.
+- Added incremental desktop painting, optional compact GPU heaps, deferred GPU attachment and per-stage presentation timings.
+- Split the desktop host and retained UI libraries into 14 packages. The workspace now requires Rust 1.92.
+
+### Migration
+
+The 0.3 view and entity APIs have changed. Applications can start with
+`SingleWindow`, `AppProjection` and `WidgetExt`. See the [migration guide](docs/implementation/0.4.0-migration.en.md)
+or [中文迁移指南](docs/implementation/0.4.0-migration.md) before updating dependencies.
 
 ## [0.3.1] - 2026-12-24
 

@@ -284,7 +284,6 @@ class DocumentationTests(unittest.TestCase):
                 ("README.md", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
                 ("README.md", f"`v{pub_ver}`", f"`v{pub_ver}` NO-GO"),
                 ("README.zh-CN.md", f"`v{pub_ver}`", f"`v{pub_ver}` 未发布候选版"),
-                ("crates/meneau/README.md", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
                 ("docs/getting-started.md", f'meneau = "{pub_ver}"', 'meneau = { path = "../Meneau/crates/meneau" }'),
                 ("CITATION.cff", f'date-released: "{pub_date}"\n', ""),
                 ("CITATION.cff", f"version: {pub_ver}", f"version: {unreleased_ver}"),
@@ -295,6 +294,12 @@ class DocumentationTests(unittest.TestCase):
                 with self.subTest(path=path, after=after), replace_text(path, before, after):
                     with self.assertRaises(ValueError):
                         verify.verify_public_portal()
+
+    def test_released_readme_cannot_refer_to_candidate(self):
+        source = verify.public_crate_file("meneau", "README.md")
+        with patch.object(verify, "public_crate_file", return_value=source.replace(verify.PUBLIC_VERSION, "9.9.9")):
+            with self.assertRaisesRegex(ValueError, "stale README"):
+                verify.verify_public_portal()
 
     def test_docs_guard_public_version_and_registry_blocks(self):
         pub_ver = common.public_version()
@@ -327,6 +332,14 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('cp -R "$PUBLIC_TREE/target/doc" target/pages/api', pages_yml)
         self.assertIn('<span class=\\"version\\">$PUBLIC_VERSION</span>', pages_yml)
 
+    def test_release_order_covers_dispatch_and_dependencies(self):
+        with replace_text(".github/workflows/release.yml", "          - meneau-editor", "          - meneau-ui"):
+            with self.assertRaisesRegex(ValueError, "workflow crate choices"):
+                verify.verify_workspace_contract()
+        with patch.object(verify, "RELEASE_ORDER", list(reversed(common.RELEASE_ORDER))):
+            with self.assertRaisesRegex(ValueError, "must publish"):
+                verify.workspace_dependencies()
+
     def test_workflow_release_inputs(self):
         ci = verify.read(".github/workflows/ci.yml")
         release = verify.read(".github/workflows/release.yml")
@@ -350,9 +363,14 @@ class DocumentationTests(unittest.TestCase):
         for mode, expect_path in [("development", True), ("candidate", True), ("release", False)]:
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
-                with patch.object(verify.subprocess, "run") as mocked_run, patch("builtins.print"):
+                released = {name: verify.public_crate_file(name, "README.md") for name in common.PUBLIC_CRATES}
+                with patch.object(verify, "public_crate_file", side_effect=lambda n, _: released[n]), \
+                        patch.object(verify.subprocess, "run") as mocked_run, patch("builtins.print"):
                     verify.readme_examples(folder, mode)
-                    self.assertEqual(mocked_run.call_count, 9)
+                    expected = len(common.PUBLIC_CRATES)
+                    if verify.PUBLIC_VERSION != verify.WORKSPACE_VERSION:
+                        expected += len(common.CRATES)
+                    self.assertEqual(mocked_run.call_count, expected)
                 facade_toml = (folder / "meneau/Cargo.toml").read_text(encoding="utf-8")
                 import tomllib
 
@@ -502,7 +520,7 @@ class DocumentationTests(unittest.TestCase):
             ("README.md", "Linux Wayland", "Linux desktop"),
             ("README.md", "`editing`, `testing`", "`editing`"),
             ("CITATION.cff", f'date-released: "{pub_date}"', 'date-released: "2020-01-01"'),
-            ("crates/meneau-ui/README.md", pub_ver, "0.2.0"),
+            ("crates/meneau/README.md", verify.WORKSPACE_VERSION, "0.2.0"),
             ("docs/RELEASING.md", "1. `meneau-config`", "1. `meneau-ui`"),
         ]:
             source = original(path)
@@ -536,6 +554,19 @@ class DocumentationTests(unittest.TestCase):
                 self.assertIn(["cargo", "run", "--locked", "--offline", "-p", package,
                                "--example", example], commands)
                 self.assertTrue((Path("crates") / package / "examples" / f"{example}.rs").is_file())
+
+    def test_partial_bundle_checks_completed_records_only_before_release(self):
+        rows = completed_rows()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            bundle(folder, rows)
+            rows[3].update(result="PENDING")
+            verify.validate_matrix(rows, folder, candidate_bundle=True)
+            with self.assertRaisesRegex(ValueError, "unresolved"):
+                verify.validate_matrix(rows, folder, require_evidence_files=True)
+            (folder / "evidence-0.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                verify.validate_matrix(rows, folder, candidate_bundle=True)
 
     def test_duplicate_or_missing_matrix_fields(self):
         rows = verify.record(verify.MATRIX, "matrix")
