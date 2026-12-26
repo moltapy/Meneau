@@ -451,6 +451,17 @@ class DocumentationTests(unittest.TestCase):
                 with patch.object(os, "environ", dict(os.environ, GITHUB_SHA="0" * 40, MENEAU_EVIDENCE_DIR=ev_dir)):
                     with self.assertRaisesRegex(ValueError, "commit drift"):
                         checked_release()
+            for guide, stale, message in (
+                ("migration.md", "尚未发布", "stale development status"),
+                ("migration.en.md", "NO-GO", "conflicting status"),
+                ("authoring.en.md", "release approval remains pending", "stale development status"),
+                ("migration.md", '```toml\n[dependencies]\nmeneau = { path = "../meneau" }\n```', "must use crates.io"),
+            ):
+                target = f"docs/implementation/{verify.WORKSPACE_VERSION}-{guide}"
+                with self.subTest(target=target, message=message), \
+                     patch.object(verify, "read", side_effect=lambda p: stale if str(p) == target else fixture(p)), \
+                     self.assertRaisesRegex(ValueError, message):
+                    verify.release_documentation(expected_sha=sha, evidence_dir=Path(ev_dir))
             # Unreleased marker in CHANGELOG.md must fail in release mode.
             unreleased_cl = f"## [{verify.WORKSPACE_VERSION}] - Unreleased\n\n## [0.2.0] - 2026-12-20\n"
             with patch.object(

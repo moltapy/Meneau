@@ -1,5 +1,7 @@
 # Development baseline
 
+This log preserves the decisions for each measured build. For the release verdict and current hardware results, see the [0.4.0 gate register](../../verification/0.4.0-gate-signoff.md) and [platform matrix](../../verification/0.4.0-matrix.md).
+
 Run `python scripts/build_budget.py --baseline docs/baselines/0.4.0/build-budget.json`
 with Python 3.11+ and psutil. The script copies workspace sources into an isolated
 directory. Debug and Release start with empty profile directories and a warm Cargo
@@ -200,7 +202,7 @@ python scripts/route_e_acceptance.py --reference-adapter $gpu '--positions=-2400
 
 The [platform matrix](../../verification/0.4.0-matrix.md) and
 [release signoff](../../verification/0.4.0-gate-signoff.md) are independent.
-Release remains NO-GO.
+The benchmark alone did not authorize publication.
 
 ## Widget and input regression
 
@@ -216,4 +218,4 @@ Each window contributed 240 measured intervals and no steady-state view calls.
 
 Individual intervals reached 9.696 and 8.686 ms in the last pair.
 The 8.33 ms requirement applies to P99. The script measures host presentation
-callbacks. These results cover the benchmark, with platform signoff still pending.
+callbacks. These results cover the benchmark, with platform signoff pending at the time of measurement.

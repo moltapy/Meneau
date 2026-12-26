@@ -502,17 +502,25 @@ def release_documentation(evidence_dir=None, expected_sha=None):
     require(sha == subprocess.check_output(
         ["git", "rev-parse", "HEAD"], text=True).strip(), "release commit drift")
     workspace_dependencies()
+    migration_guides = [f"docs/implementation/{WORKSPACE_VERSION}-migration{lang}.md"
+                        for lang in ("", ".en")]
+    authoring_guides = [f"docs/implementation/{WORKSPACE_VERSION}-authoring{lang}.md"
+                        for lang in ("", ".en")]
     for path in [SIGNOFF, MATRIX, "docs/RELEASING.md", "docs/verification.md",
+                 "docs/README.md", "docs/portal/README.md", *migration_guides, *authoring_guides,
                  "README.md", "README.zh-CN.md", "docs/getting-started.md", "docs/portal/zh.guide",
                  "docs/portal/en.guide", "docs/portal/programs/Cargo.toml", "CHANGELOG.md", *(f"crates/{name}/README.md" for name in CRATES)]:
         text = read(path).partition("## [0.2.0]")[0]
         require(not PUBLIC_PORTAL_CONFLICT.search(text), f"{path}: conflicting status")
         require("Unreleased" not in text, f"{path}: Unreleased marker forbidden in release mode")
+        if path in authoring_guides or path in migration_guides:
+            require(not re.search(r"development branch|remains? pending|开发分支|仍待平台验证|尚未发布", text, re.I),
+                    f"{path}: stale development status")
         require("../Meneau/crates/" not in text, f"{path}: local consumer path")
     changelog = read("CHANGELOG.md").partition("## [0.2.0]")[0]
     require(re.search(rf"(?m)^## \[{re.escape(WORKSPACE_VERSION)}\] - \d{{4}}-\d{{2}}-\d{{2}}$", changelog),
             f"CHANGELOG.md: missing dated release entry for {WORKSPACE_VERSION}")
-    for path in ["README.md", "README.zh-CN.md", "docs/getting-started.md"]:
+    for path in ["README.md", "README.zh-CN.md", "docs/getting-started.md", *migration_guides]:
         registry_dependencies(path, "meneau", version=WORKSPACE_VERSION)
     for name in CRATES:
         registry_dependencies(f"crates/{name}/README.md", name, version=WORKSPACE_VERSION)
