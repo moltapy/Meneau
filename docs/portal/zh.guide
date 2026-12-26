@@ -10,13 +10,13 @@
 想先做一个漂亮的按钮，可以打开[按钮实验室](controls-guide#s2)。正在做工具类应用，直接查看[表格与树](tables)、[代码编辑](editing)和[多窗口](windows)。已有 0.3.1 项目，请先读[迁移指南](migration)。
 ## 使用这份文档
 按 `Ctrl K` 或 `/` 搜索标题、类型和方法。输入 `on_value_change` 可直达方法签名。右上角切换语言会保留当前位置。代码块顶部带行号的是摘录，完整程序在[示例库](examples)。
-> 本站对应 0.4.0 开发版。正式项目请核对[平台状态](status)。已发布版本的文档在[稳定版官网](stable)。
+> 本站对应 Meneau 0.4.0。查看[平台状态](status)或[0.3.1 历史文档](stable)。
 
 # install 安装与快速开始
-用本地工作区运行示例，再创建一个独立工程。完成后你将拥有一套能从命令行重复验证的开发环境。
+可直接下载入门工程。要运行框架仓库中的原生示例，请先获取相同版本的源码。
 ## 准备本地源码
 需要 Rust 1.92 或更新版本、Cargo 和系统链接器。Windows 使用 MSVC 工具链时需要 C++ 生成工具，macOS 需要命令行开发工具。在 Linux 上用图形桌面会话运行窗口，纯终端可以先运行无头测试。
-取得包含这份文档的 `dev/0.4` 工作区，目录名设为 `Meneau`。以下命令从仓库根目录执行。首轮构建会下载依赖。
+如需运行以下示例，请检出仓库标签 `v0.4.0` 并在仓库根目录执行命令。首次编译会下载依赖。
 ```shell
 rustc --version
 cargo run --locked -p meneau --no-default-features --features window,software --example controls
@@ -24,17 +24,17 @@ cargo run --locked -p meneau --no-default-features --features window,software --
 点击 Start。拖动滑杆观察计时间隔变化。按 Pause 暂停。若能看到这个窗口，原生事件和软件渲染都已接通。
 @image timer Controls
 ## 创建独立应用
-[下载入门工程](starter)，将 `meneau-lab` 与 `Meneau` 放在同一个父目录。也可以把仓库的 `docs/portal/programs` 目录中的清单复制到同级新目录，再把所有 Rust 文件放入其 `src/bin`。
+[下载入门工程](starter) 并解压，进入 `meneau-lab` 目录。工程使用 crates.io 上的 Meneau。
 @manifest
-`path` 指向门面 crate 的目录。若工作区放在别处，只改这一项。`ui-testing` 供快照程序使用，普通桌面程序可以只保留 `window` 和 `software`。
+`ui-testing` 用来生成快照，普通桌面程序可只保留 `window` 和 `software`。
 ```shell
-cd ../meneau-lab
+cd meneau-lab
 cargo run --bin hello
 cargo test --bins
 ```
 ## 检查结果
-关闭计数器后，测试命令会验证八个行为，包括稳定键、撤销、命令和键盘焦点。若 Cargo 找不到 `meneau`，先检查两个目录是否同级。若 `desktop` 无法导入，查看[功能开关](features)。
-> 本地路径依赖是开发预览的安装方式。入门包包含示例源代码，编译时仍需要本地 Meneau 工作区及依赖。
+关闭计数器后，运行测试验证稳定键、撤销、命令和键盘焦点等行为。如果无法导入 `desktop`，请检查[功能开关](features)。
+> 首次构建会生成 Cargo.lock。将它和应用一起提交，后续构建可使用 `--locked`。
 
 # first 第一个窗口
 从空白文件写出一个计数器。观察一个数值如何决定文本和按钮是否可用。
@@ -522,7 +522,7 @@ cargo tree --locked -p meneau --no-default-features --features window,software -
 # migration 从 0.3.1 迁移
 在独立分支试迁移一个窗口。先记录旧版首帧和交互结果，保留可运行的旧版。
 ## 先让一个窗口工作
-按[安装说明](install)设置本地路径依赖。把原窗口拆成初始状态、`view` 和 `apply`，用 `SingleWindow::new` 启动。先用软件渲染显示标题和一个按钮。
+按[安装说明](install)添加 crates.io 依赖。把原窗口拆成初始状态、`view` 和 `apply`，用 `SingleWindow::new` 启动。先用软件渲染显示标题和一个按钮。
 @example hello
 ## 按职责逐项替换
 
@@ -553,9 +553,9 @@ cargo tree --locked -p meneau --no-default-features --features window,software -
 记录 `rustc -Vv`、提交号、操作系统、功能组合、复现命令、预期与实际结果。附上去除私人数据的最小源码和截图。
 
 # status 版本与平台状态
-本手册描述 0.4.0 开发版本。公开稳定版为 0.3.1。
+本手册适用于 Meneau 0.4.0，要求 Rust 1.92 或更高版本。
 ## 选择版本
-使用已发布依赖的项目请查阅[稳定版文档](stable)。体验新接口时使用同一检出的源码、示例和本地生成的参考。入门工程的路径依赖指向本地工作区。
+用 `meneau = "0.4.0"` 安装框架。维护旧项目时可查阅 [0.3.1 文档](stable)。
 ## 验证范围
-开发基准已覆盖指定 Windows 机器上的双窗呈现。其他设备、操作系统和原生辅助技术需要各自验证。平台矩阵和发布签核仍在进行，当前发布状态为 `NO-GO`。
+Windows x64 和 macOS ARM64 的实测范围见平台矩阵。Windows ARM64 与 Linux ARM64 的交叉编译不覆盖实机运行。Linux X11 和 Wayland 桌面支持为实验性。
 在仓库中查阅 `docs/verification/0.4.0-matrix.md` 和 `docs/verification/0.4.0-gate-signoff.md`。规划升级时从[迁移清单](migration)开始。

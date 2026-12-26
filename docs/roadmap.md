@@ -1,5 +1,7 @@
 # Meneau roadmap
 
+> This document describes 0.3.1. For 0.4.0 see the [developer guide](https://moltapy.github.io/Meneau/en-index.html) and [migration notes](implementation/0.4.0-migration.en.md).
+
 Meneau 0.3.1 delivers one read-only view model, scoped tasks, incremental scene
 patches, three-tier custom graphics surfaces, controlled editing, a 30-frame F12
 inspector, semantic automation, and declarative asset reload. See

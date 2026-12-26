@@ -263,12 +263,12 @@ def render_page_source(page, lang, doc_version=None):
         html.append(table([tr("Group", "分组"), tr("Source", "来源"), "Feature", tr("Exports", "导出")], rows))
     if pid == "api/rustdoc":
         section(2, "packages", tr("Crate sources and API", "各 crate 源码与 API"))
-        from workspace_common import PUBLIC_CRATES, workspace_version
+        from workspace_common import ARCHIVE_CRATES, workspace_version
         members = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["members"]
         source_ref = "main"
         if doc_version and doc_version != workspace_version():
             source_ref = "v" + doc_version
-            members = [f"crates/{name}" for name in sorted(PUBLIC_CRATES)]
+            members = [f"crates/{name}" for name in sorted(ARCHIVE_CRATES)]
         rows = []
         for member in members:
             crate = escape(posixpath.basename(member))

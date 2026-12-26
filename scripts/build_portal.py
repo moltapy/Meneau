@@ -1,4 +1,4 @@
-"""Build the isolated 0.4 developer portal with the local Rust toolchain."""
+"""Build the bilingual 0.4 portal with the local Rust toolchain."""
 
 import argparse
 import json
@@ -26,7 +26,7 @@ EXAMPLES = ROOT / "crates/meneau/examples"
 PROGRAMS = {p.stem: p for p in sorted((SRC / "programs").glob("*.rs"))}
 MANIFEST = (SRC / "programs/Cargo.toml").read_text(encoding="utf-8")
 REPO = "https://github.com/moltapy/Meneau"
-STABLE = "https://moltapy.github.io/Meneau/"
+STABLE = "https://moltapy.github.io/Meneau/0.3.1/"
 EXAMPLES_MAP = {
     "controls": "controls.rs",
     "gallery": "gallery.rs",
@@ -64,7 +64,7 @@ def starter(test):
     if test:
         for name, code in files.items():
             if name == "Cargo.toml":
-                code = code.replace("../Meneau/crates/meneau", "../../crates/meneau")
+                code = code.replace('version = "0.4.0"', 'path = "../../crates/meneau"')
             write(folder / name, code)
         shutil.copyfile(ROOT / "Cargo.lock", folder / "Cargo.lock")
         cargo(
@@ -86,7 +86,7 @@ def starter(test):
             "run", "--locked", "--offline", "--manifest-path", str(folder / "Cargo.toml"),
             "--bin", "rich", "--", "--preview", str(OUT / "rich.png"),
         )
-    files["Cargo.lock"] = read(folder / "Cargo.lock")
+    # The local check uses path dependencies. Registry users resolve their own lockfile.
     with zipfile.ZipFile(OUT / "meneau-lab.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         for name, code in files.items():
             archive.writestr("meneau-lab/" + name, code)
@@ -558,8 +558,8 @@ def topbar(key, active):
     )
     switch = url(key, tr("en", "zh"))
     return f"""<a href="#main" class="skip">{tr("跳到正文", "Skip to content")}</a>
-<header><div class="bar">{brand()}<details class="versions"><summary>0.4 <b>DEV</b>⌄</summary>
-<div>{link("status", tr("0.4.0 · 开发预览", "0.4.0 · Preview"))}<a href="{STABLE}">{tr("0.3.1 · 稳定版", "0.3.1 · Stable")} ↗</a></div></details>
+<header><div class="bar">{brand()}<details class="versions"><summary>0.4 <b>STABLE</b>⌄</summary>
+<div>{link("status", tr("0.4.0 · 稳定版", "0.4.0 · Stable"))}<a href="{STABLE}">{tr("0.3.1 · 历史文档", "0.3.1 · Archive")} ↗</a></div></details>
 <nav>{nav}</nav>
 <button class="find" data-search aria-label="{tr("搜索", "Search")}"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>{tr("搜索文档", "Search docs")}</span><kbd>Ctrl K</kbd></button>
 <a data-lang href="{switch}" hreflang="{tr("en", "zh-CN")}">{tr("EN", "中文")}</a>
@@ -649,7 +649,7 @@ def article(key, title, desc, body, toc, active):
     )
     content = f"""<div class="layout"><button class="chapters" aria-controls="chapters" aria-expanded="false">☷　{tr("目录", "Chapters")}　⌄</button>
 {sidebar(key, active)}
-<main id="main" class="doc"><div class="crumb">{breadcrumb} <span>/</span> 0.4.0 · {tr("开发预览", "Preview")}</div>
+<main id="main" class="doc"><div class="crumb">{breadcrumb} <span>/</span> 0.4.0 · {tr("稳定版", "Stable")}</div>
 <h1>{esc(title)}</h1><p class="lede">{esc(desc)}</p>
 {body}<footer>{foot}{more}</footer></main>
 <aside class="toc"><strong>{tr("本页内容", "On this page")}</strong>{jump}{more}</aside></div>"""
@@ -1174,7 +1174,7 @@ def home():
     ]:
         features += f'<section class="feature"><img loading="lazy" src="{img}.png" alt="{title}"><div><small>MENEAU / {img.upper()}</small><h2>{title}</h2><p>{text}</p>{link(key, PAGES[key][0] + " →", "more")}</div></section>'
     body = f"""<main id="main" class="home"><div class="sky"><section class="hero">
-<div class="pitch"><a class="eyebrow" href="{url("status")}"><i></i>0.4.0　{tr("开发预览", "Developer preview")}　→</a>
+<div class="pitch"><a class="eyebrow" href="{url("status")}"><i></i>0.4.0　{tr("稳定版", "Stable")}　→</a>
 <h1>{headline}</h1><p>{desc}</p>
 <div class="cta">{link("install", tr("快速开始", "Get started") + "　→", "btn")}{link("examples", tr("浏览示例", "See examples"), "btn secondary")}</div>
 <div class="hint">Rust 1.92+　 ·　 {tr("已有项目？", "Existing project?")} {link("migration", tr("迁移指南", "Migration guide") + " ↗")}</div></div>
@@ -1347,6 +1347,21 @@ def main():
         }
     )
     verify(paths)
+    expected = tomllib.loads(read(ROOT / "Cargo.toml"))["workspace"]["package"]
+    for lang in LOCALES:
+        for key in ("home", "status", "install"):
+            page = read(OUT / url(key, lang))
+            if expected["version"] not in page or any(
+                s in page for s in ("NO-GO", "../Meneau/crates/", "开发预览", "Developer preview")
+            ):
+                raise ValueError(f"Incorrect release copy on {lang}/{key}")
+    with zipfile.ZipFile(OUT / "meneau-lab.zip") as z:
+        manifest = tomllib.loads(z.read("meneau-lab/Cargo.toml").decode())
+        dependency = manifest["dependencies"]["meneau"]
+        if (dependency.get("version") != expected["version"]
+                or manifest["package"]["rust-version"] != expected["rust-version"]
+                or {"path", "registry", "git"} & dependency.keys()):
+            raise ValueError("Starter must install this release from crates.io")
     bundle = OUT.parent / (OUT.name + ".zip")
     with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
         for p in paths:

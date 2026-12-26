@@ -15,11 +15,11 @@ vulnerability details. For coordinated disclosure you can also contact
 
 ## Version scope
 
-Meneau 0.3.1 is an early 0.3.x release without a fixed LTS maintenance schedule.
+Meneau 0.4.0 is a desktop framework release without a fixed LTS maintenance schedule.
 Include the exact source revision in reports. Maintainers will assess affected
 versions and possible fixes individually.
 
-The optional `automation` feature requires explicit binding. Report unexpected
+The optional `devtools` IPC service requires explicit binding. Report unexpected
 activation, authentication failures that allow access, exposure of loopback
 tokens or disclosure of application data privately. Remove credentials, private
 text and screenshots from public reproductions.

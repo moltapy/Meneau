@@ -361,9 +361,9 @@ def portal(path, expected_version=None):
     source = read(path)
     require(not PUBLIC_PORTAL_CONFLICT.search(source), f"{path}: conflicting status")
     require("../Meneau/crates/" not in source, f"{path}: local consumer path")
-    for token in (f"v{target_version}", "1.89", "EXPERIMENTAL", *TARGETS, "run_view", "ui.action",
-                  "Signal", "Memo", "FrameReport", "TestSession", "EditRequest", "10,000", "100,000",
-                  "F12", "HTML", "devtools", "automation", "asset-reload", "ui-testing"):
+    for token in (f"v{target_version}", "1.92", "EXPERIMENTAL", *TARGETS, "SingleWindow", "AppProjection",
+                  "WidgetExt", "DesktopProgram", "ControlledEditor", "FrameTraceRecord",
+                  "devtools", "asset-reload", "ui-testing"):
         require(token in source, f"{path}: missing {token}")
     require(not re.search(r"Linux (?:X11|Wayland)[^.\n。]*(?:VERIFIED-HARDWARE|fully supported|正式支持)",
                           source, re.I), f"{path}: unverified Linux hardware claim")
@@ -372,7 +372,7 @@ def portal(path, expected_version=None):
         features = public_features(name)
         row, = [line for line in source.splitlines() if line.startswith(f"| [`{name}`]")]
         defaults, options = (set(re.findall(r"`([^`]+)`", cell)) for cell in row.split("|")[3:5])
-        require(defaults == set(features["default"]) and options == set(features) - {"default"} - defaults,
+        require(defaults == set(features.get("default", [])) and options == set(features) - {"default"} - defaults,
                 f"{path}: feature drift for {name}")
 
 
@@ -412,14 +412,15 @@ def verify_workspace_contract():
 def verify_public_portal():
     pub = validate_public_release(json.loads(read("scripts/public_release.json")))
     pub_ver = pub["version"]
-    require(pub["rust_version"] == "1.89", "public_release.json rust_version drift")
+    require(pub["rust_version"] == "1.92", "public_release.json rust_version drift")
     portal_paths = [
         "README.md",
         "README.zh-CN.md",
         "docs/getting-started.md",
         "CITATION.cff",
-        "site/index.html",
-        "site/app.js",
+        "docs/portal/zh.guide",
+        "docs/portal/en.guide",
+        "docs/portal/programs/Cargo.toml",
     ]
     for path in portal_paths:
         text = read(path)
@@ -436,13 +437,15 @@ def verify_public_portal():
             f"CITATION.cff must match public release version {pub_ver}")
     require(re.search(rf'(?m)^date-released:\s*"{re.escape(pub["date_released"])}"$', citation),
             f"CITATION.cff must preserve public release date {pub['date_released']}")
-    for site_path, snippet_token in (
-        ("site/index.html", f'meneau = "{pub_ver}"'),
-        ("site/app.js", f'meneau = \\"{pub_ver}\\"'),
-    ):
-        site_text = read(site_path)
-        for token in (f"Meneau {pub_ver}", pub["tag"], snippet_token):
-            require(token in site_text, f"{site_path}: missing public portal token {token}")
+    for lang in ("zh", "en"):
+        path = f"docs/portal/{lang}.guide"
+        source = read(path)
+        for token in (pub["tag"], pub["rust_version"], f'meneau = "{pub_ver}"', "@manifest", "# migration "):
+            require(token in source, f"{path}: missing {token}")
+    starter = tomllib.loads(read("docs/portal/programs/Cargo.toml"))
+    dependency = starter["dependencies"]["meneau"]
+    require(dependency.get("version") == pub_ver and not {"path", "git", "registry"} & dependency.keys(),
+            "starter must use the public registry version")
     for name in PUBLIC_CRATES:
         crate_readme_path = f"crates/{name}/README.md"
         source = public_crate_file(name, "README.md")
@@ -500,8 +503,8 @@ def release_documentation(evidence_dir=None, expected_sha=None):
         ["git", "rev-parse", "HEAD"], text=True).strip(), "release commit drift")
     workspace_dependencies()
     for path in [SIGNOFF, MATRIX, "docs/RELEASING.md", "docs/verification.md",
-                 "README.md", "README.zh-CN.md", "docs/getting-started.md", "site/index.html",
-                 "site/app.js", "CHANGELOG.md", *(f"crates/{name}/README.md" for name in CRATES)]:
+                 "README.md", "README.zh-CN.md", "docs/getting-started.md", "docs/portal/zh.guide",
+                 "docs/portal/en.guide", "docs/portal/programs/Cargo.toml", "CHANGELOG.md", *(f"crates/{name}/README.md" for name in CRATES)]:
         text = read(path).partition("## [0.2.0]")[0]
         require(not PUBLIC_PORTAL_CONFLICT.search(text), f"{path}: conflicting status")
         require("Unreleased" not in text, f"{path}: Unreleased marker forbidden in release mode")
@@ -621,8 +624,7 @@ def examples(mode="development"):
                 tree.extractall(source, filter="data")
             subprocess.run(["cargo", "fetch", "--locked"], cwd=source, check=True)
         readme_examples(Path(folder), mode, source)
-        subprocess.run([sys.executable, "scripts/docs_consumer.py"], check=True,
-                       env={**os.environ, "MENEAU_DOC_SOURCE": str(source)})
+        subprocess.run([sys.executable, "scripts/build_portal.py"], check=True)
 
 
 def readme_examples(folder, mode, source_root=Path.cwd()):
@@ -716,6 +718,9 @@ if __name__ == "__main__":
         if args.evidence_dir is not None:
             validate_matrix(record(MATRIX, "matrix"), args.evidence_dir, candidate_bundle=True)
             print("Completed candidate evidence verified. Pending checks still block release.")
+    if mode == "release":
+        verify_workspace_contract()
+        verify_public_portal()
     metadata = load_metadata()
     verify_layers(metadata, Path.cwd())
     references()

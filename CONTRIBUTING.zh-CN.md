@@ -14,43 +14,19 @@
 
 ## 本地构建与验证
 
-Meneau 0.3.1 使用 Rust 1.89+、Python 3.11+ 和 Node.js。桌面应用从 `Application::run_view` 开始。请先阅读[迁移指南](docs/migration-0.3.md)与[门禁登记](docs/verification/0.3.1-gate-signoff.md)。首次构建可用 `cargo fetch --locked` 准备缓存。
+Meneau 0.4.0 需要 Rust 1.92+、Python 3.11+ 和 Node.js。请查阅[迁移指南](docs/implementation/0.4.0-migration.md)和[平台矩阵](docs/verification/0.4.0-matrix.md)。
 
 ```sh
-python scripts/verify.py --examples
-python scripts/m4_guard.py
-python -m unittest discover -s scripts -p "test_*.py"
-node --check site/app.js
-node scripts/site-test.cjs --structure
-cargo test --locked --offline -p meneau --features ui-testing --test devtools_host default_build_passes_f12_to_business -- --exact
+cargo fetch --locked
 cargo fmt --all -- --check
-cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets
-cargo test --locked --workspace --doc
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --all-features
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --no-default-features
+python scripts/layer_guard.py
+python scripts/prelude_guard.py
+python scripts/build_portal.py
 ```
 
-在 PowerShell 下请先执行 `$env:RUSTDOCFLAGS = "-D warnings"` 再运行 `cargo doc`。
-
-默认 F12 测试必须恰好执行一项。站点结构检查只验证页面结构。正式采集后还需运行 `node scripts/site-test.cjs` 和 `python scripts/gallery.py --check`（需要 Pillow）。各平台待验证项见[平台矩阵](docs/verification/0.3.1-matrix.md)。
-
-### MSRV 与 Feature 矩阵
-
-本工作区声明的最低支持 Rust 版本（MSRV）为 **1.89**。CI 会在 Windows、macOS、Linux 三端验证 MSRV，同时验证 `--all-features`、`--no-default-features` 以及 `meneau-render --no-default-features --features software`。
-
-### GPU 适配器说明
-
-GPU 渲染测试需要图形适配器。Linux CI 安装了 `mesa-vulkan-drivers`（lavapipe 软件光栅器）；无 GPU 环境可先验证纯软件路径 `--no-default-features --features software`。
-
-## 代码与工程规范
-
-- **测试代码之外禁止 `unwrap` 与 `panic!`**：`crates/meneau/tests/panicking_calls.rs` 扫描库源码，检查 `assert!`，逐项维护带说明的例外。示例和基准不在范围内。
-- **所有公共 API 必须有文档注释**：全仓启用 `warn(missing_docs)`（`meneau-ui` 为 `deny(missing_docs)`）。
-- **`meneau-window` 之外零 `unsafe`**：其余 8 个 crate 均开启 `#![forbid(unsafe_code)]`；`meneau-window` 内每一处 `unsafe` 必须附带 `// SAFETY:` 说明（由 `safety_notes.rs` 门禁检查）。
-- **公共枚举默认 `#[non_exhaustive]`**：除 4 个渲染协议枚举（`SceneCommand`、`Gradient`、`BlendMode`、`GlyphContent`）外全部开放扩展，由 `public_enums.rs` 检查。
-- **构建器与树类型标注 `#[must_use]`**，且公共错误类型实现标准 `Error::source()` 链（分别由 `builder_types.rs`、`error_types.rs` 检查）。
+请为公开接口编写文档，将库中的 unsafe 代码限定在 `meneau-window`，行为变更需要补充测试。调整导出前请检查[接口兼容性](docs/api/0.4/README.md)。
 
 ## 提交与 PR 规范
 

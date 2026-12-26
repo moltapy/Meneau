@@ -52,7 +52,7 @@ class WorkspaceCommonTests(unittest.TestCase):
         common.validate_public_release(pub)
         self.assertEqual(common.public_version(), pub["version"])
         self.assertEqual(pub["tag"], f"v{pub['version']}")
-        self.assertEqual(pub["rust_version"], "1.89")
+        self.assertEqual(pub["rust_version"], "1.92")
         if pub["commit"] == "HEAD":
             self.assertEqual(pub["version"], ws_ver)
         else:
@@ -287,9 +287,9 @@ class DocumentationTests(unittest.TestCase):
                 ("docs/getting-started.md", f'meneau = "{pub_ver}"', 'meneau = { path = "../Meneau/crates/meneau" }'),
                 ("CITATION.cff", f'date-released: "{pub_date}"\n', ""),
                 ("CITATION.cff", f"version: {pub_ver}", f"version: {unreleased_ver}"),
-                ("site/index.html", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
-                ("site/index.html", f"v{pub_ver}", f"v{pub_ver} NO-GO"),
-                ("site/app.js", f'meneau = \\"{pub_ver}\\"', 'meneau = { path = \\"../Meneau/crates/meneau\\" }'),
+                ("docs/portal/en.guide", f'meneau = "{pub_ver}"', f'meneau = "{unreleased_ver}"'),
+                ("docs/portal/en.guide", f"v{pub_ver}", f"v{pub_ver} NO-GO"),
+                ("docs/portal/programs/Cargo.toml", f'version = "{pub_ver}"', 'path = "../Meneau/crates/meneau"'),
             ]:
                 with self.subTest(path=path, after=after), replace_text(path, before, after):
                     with self.assertRaises(ValueError):
@@ -301,8 +301,8 @@ class DocumentationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "stale README"):
                 verify.verify_public_portal()
 
-    def test_docs_guard_public_version_and_registry_blocks(self):
-        pub_ver = common.public_version()
+    def test_docs_guard_archive_version_and_registry_blocks(self):
+        pub_ver = common.archive_release()["version"]
         unreleased_ver = "9.9.9" if verify.WORKSPACE_VERSION == pub_ver else verify.WORKSPACE_VERSION
         pages = docs_guard.navigation()
         self.assertEqual(len(pages), len(common.DOC_PAGES))
@@ -329,9 +329,12 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("node scripts/site-test.cjs --public", pages_yml)
         self.assertIn('git worktree add --detach "$PUBLIC_TREE" "$PUBLIC_COMMIT"', pages_yml)
         self.assertIn('test "$(git rev-parse "${PUBLIC_TAG}^{commit}")" = "$PUBLIC_COMMIT"', pages_yml)
-        consumer = 'MENEAU_DOC_SOURCE="$PUBLIC_TREE" python3 scripts/docs_consumer.py'
+        consumer = 'MENEAU_DOC_SOURCE="$ARCHIVE_TREE" python3 scripts/docs_consumer.py'
         self.assertEqual(pages_yml.count("python3 scripts/docs_consumer.py"), 1)
-        self.assertLess(pages_yml.index('cd "$PUBLIC_TREE"'), pages_yml.index(consumer))
+        self.assertLess(pages_yml.index('cd "$ARCHIVE_TREE"'), pages_yml.index(consumer))
+        self.assertIn('cp -R target/portal-0.4 target/pages', pages_yml)
+        self.assertIn('for n in wc.PUBLIC_CRATES', pages_yml)
+        self.assertEqual(pages_yml.count("if: steps.live.outputs.ready == 'yes'"), 3)
         self.assertIn('cp -R "$PUBLIC_TREE/target/doc" target/pages/api', pages_yml)
         self.assertIn('<span class=\\"version\\">$PUBLIC_VERSION</span>', pages_yml)
 
@@ -518,10 +521,10 @@ class DocumentationTests(unittest.TestCase):
         for path, before, after in [
             ("docs/architecture.md", "Application::run_view", "Application::run"),
             ("docs/migration-0.2.md", "Historical guide", "Current guide"),
-            ("README.zh-CN.md", "FrameReport", "frames"),
+            ("README.zh-CN.md", "FrameTraceRecord", "frames"),
             ("README.md", "EXPERIMENTAL", "SUPPORTED"),
             ("README.md", "Linux Wayland", "Linux desktop"),
-            ("README.md", "`editing`, `testing`", "`editing`"),
+            ("README.md", "`ui-testing`", "`testing`"),
             ("CITATION.cff", f'date-released: "{pub_date}"', 'date-released: "2020-01-01"'),
             ("crates/meneau/README.md", verify.WORKSPACE_VERSION, "0.2.0"),
             ("docs/RELEASING.md", "1. `meneau-config`", "1. `meneau-ui`"),
@@ -546,8 +549,17 @@ class DocumentationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify.documentation()
 
-    def test_published_macos_desktop_commands_cover_native_checks(self):
-        rows = verify.record(Path(f"docs/verification/{verify.PUBLIC_VERSION}-matrix.md"), "matrix")
+    def test_macos_desktop_commands_cover_current_examples(self):
+        rows = verify.record(verify.MATRIX, "matrix")
+        mac, = [row for row in rows if row["platform"] == "macOS"]
+        if verify.documentation_mode() == "release" or mac["result"] in {"PASS", "VERIFIED-HARDWARE"}:
+            for example in ("editor", "guarded_editor", "gpu_studio"):
+                self.assertIn(f"--example {example}", mac["command"])
+            self.assertIn("Metal", mac["backend"])
+            self.assertIn("VoiceOver", mac["assistive_technology"])
+
+    def test_archived_macos_desktop_commands_cover_native_checks(self):
+        rows = verify.record(Path("docs/verification/0.3.1-matrix.md"), "matrix")
         mac = next(row for row in rows if row["platform"] == "macOS"
                    and row["check"] == "Desktop session")
         commands = [part.strip().split() for part in mac["command"].split("&&")]

@@ -1,5 +1,7 @@
 # Choosing a desktop UI stack
 
+> This document describes 0.3.1. For 0.4.0 see the [developer guide](https://moltapy.github.io/Meneau/en-index.html) and [migration notes](implementation/0.4.0-migration.en.md).
+
 Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo and modern reactive UI systems. Compare the actual paths your application needs. Desktop support can vary by target, feature and upstream revision.
 
 | Question | Meneau 0.3.1 | Where to check |

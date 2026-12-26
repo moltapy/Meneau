@@ -1,11 +1,11 @@
 # Meneau Lab
 
-将解压后的 `meneau-lab` 放在 `Meneau` 工作区旁，确保 `../Meneau/crates/meneau/Cargo.toml` 存在。若目录名不同，请调整本工程的 `Cargo.toml`。需要 Rust 1.92+ 和包含这套示例的 0.4 开发版源码。首次编译需要下载依赖。
+解压后进入 `meneau-lab`，使用 Rust 1.92 或更新版本。Cargo 首次运行时从 crates.io 下载依赖。
 
-Place the extracted `meneau-lab` directory next to a checkout of the matching 0.4 development source named `Meneau`. Adjust the path in `Cargo.toml` if necessary. Use Rust 1.92 or newer. The first build downloads dependencies.
+Open the extracted `meneau-lab` directory with Rust 1.92 or newer. The first build downloads dependencies from crates.io.
 
 ```shell
-cargo test --locked --bins
+cargo test --bins
 cargo run --locked --bin hello
 ```
 

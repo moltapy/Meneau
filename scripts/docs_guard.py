@@ -8,7 +8,7 @@ import re
 import tomllib
 from urllib.parse import unquote, urlsplit
 
-from workspace_common import PUBLIC_CRATES as CRATES, public_features, DOC_PAGES, ROOT, public_version, require, workspace_version
+from workspace_common import ARCHIVE_CRATES as CRATES, archive_features, DOC_PAGES, ROOT, archive_release, require, workspace_version
 import prelude_guard
 
 DOCS = ROOT / "docs"
@@ -79,7 +79,7 @@ def validate_block(kind, code, features, *, require_version=False):
                         f"non-registry {target_pkg} dependency")
                 if "version" in spec or require_version:
                     if expected_version is None:
-                        expected_version = public_version()
+                        expected_version = archive_release()["version"]
                     require(spec.get("version") == expected_version,
                             f"expected {target_pkg} version {expected_version}")
         dep = deps.get("meneau")
@@ -158,7 +158,7 @@ def scan(path, title, features, *, require_version=False):
 
 def navigation():
     nav = json.loads((DOCS / "nav.json").read_bytes())
-    version = public_version()
+    version = archive_release()["version"]
     require(nav["version"] == version and nav["locales"] == list(LANGS), "public docs version or locale drift")
     require([p["id"] for p in nav["pages"]] == DOC_PAGES, "page inventory or order drift")
     for item in nav["pages"]:
@@ -179,7 +179,7 @@ def check_feature_table(path, lang, flags):
 
 def sources():
     pages = {}
-    facade = public_features("meneau")
+    facade = archive_features("meneau")
     features = set(facade)
     for _, flags in PROFILES.values():
         require(set(flags) <= features, f"feature drift: {flags}")
@@ -259,7 +259,7 @@ def check():
     pages = sources()
     workspace_groups = json.loads(prelude_guard.ALLOWLIST.read_bytes())
     prelude_guard.verify(prelude_guard.FACADE.read_text(encoding="utf8"), workspace_groups)
-    pub_ver, ws_ver = public_version(), workspace_version()
+    pub_ver, ws_ver = archive_release()["version"], workspace_version()
     if pub_ver != ws_ver:
         pub_allowlist = DOCS / "baselines" / pub_ver / "prelude_allowlist.json"
         require(pub_allowlist.is_file(), f"missing public prelude baseline {pub_allowlist}")

@@ -12,7 +12,8 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_RELEASE = ROOT / "scripts/public_release.json"
 CRATES = ["meneau-" + n for n in "config core i18n text theme render window kernel editor view widgets devtools test".split()] + ["meneau"]
-PUBLIC_CRATES = ["meneau-" + n for n in "config core i18n text theme ui render window".split()] + ["meneau"]
+PUBLIC_CRATES = list(CRATES)
+ARCHIVE_CRATES = ["meneau-" + n for n in "config core i18n text theme ui render window".split()] + ["meneau"]
 RELEASE_ORDER = list(CRATES)
 DOC_PAGES = """index guide/why-meneau guide/getting-started guide/views guide/reactivity
 guide/layout guide/input guide/windows-tasks components/basic components/text
@@ -151,6 +152,17 @@ def public_crate_file(name, filename):
     if release["version"] == workspace_version():
         return (ROOT / path).read_text(encoding="utf-8")
     return subprocess.check_output(["git", "show", f"{release['commit']}:{path}"], cwd=ROOT, encoding="utf-8")
+
+
+def archive_release():
+    return public_release(ROOT / "scripts/archive_031.json")
+
+
+def archive_features(name):
+    path = f"crates/{name}/Cargo.toml"
+    ref = archive_release()["commit"]
+    manifest = subprocess.check_output(["git", "show", f"{ref}:{path}"], cwd=ROOT, encoding="utf8")
+    return tomllib.loads(manifest).get("features", {})
 
 
 def public_features(name):

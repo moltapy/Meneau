@@ -1,45 +1,23 @@
-# Verification for Meneau 0.3.1
+# Verifying Meneau 0.4.0
 
-**Public release GO.** Gates A–G are verified on locked production fingerprint
-`976cafd8b513a13e97e81fffb63f23e475e30e8d20186352c555b073c638c9df`. Tier 1
-targets (**Windows x64** RTX 5080 DX12 and **macOS arm64** Apple M1 Metal 4)
-are hardware-verified; **Windows ARM64** and **Linux ARM64** are CI
-cross-checked; **Linux X11** and **Linux Wayland** are Tier 2 (Ubuntu CI
-verified, physical desktop **EXPERIMENTAL**).
+The [gate register](verification/0.4.0-gate-signoff.md) records the release decision.
+The [platform matrix](verification/0.4.0-matrix.md) separates live desktop checks, CPU rendering and cross builds.
+The [release procedure](RELEASING.md) describes the artifact digest and per-package provenance checks.
 
-- [Platform matrix](verification/0.3.1-matrix.md) separates software, physical hardware, CI and manual checks.
-- [Gate register](verification/0.3.1-gate-signoff.md) maps the [SPEC](spec/0.3.0-spec.md) to commands, verified evidence, and release scope.
+## Reproduce the checks
 
-## Reproduce selected checks
-
-Use Python 3.11+, Node.js and Rust 1.89+ from the workspace root.
-Populate a cold Cargo cache once with `cargo fetch --locked`.
+Use Rust 1.92+, Python 3.11+ and Node.js. Run these commands in a clean workspace.
 
 ```sh
+cargo fetch --locked
+cargo test --workspace --all-targets --locked
+python scripts/build_portal.py
 python scripts/verify.py --mode release --expected-sha <COMMIT_SHA> --evidence-dir <EVIDENCE_DIR>
-cargo test --locked --workspace
-cargo run --locked --offline -p meneau-render --no-default-features --features software --example render_cpu
-cargo run --locked --offline -p meneau --example controlled_document -- --verify-json
-cargo test --locked --offline -p meneau --features ui-testing --test devtools_host default_build_passes_f12_to_business -- --exact
-cargo test --locked --offline -p meneau --no-default-features --features ui-testing --test html_report
-node scripts/site-test.cjs --release
 ```
 
-The F12 command must execute exactly one test. To check the inspector itself,
-run `cargo run --locked --offline -p meneau --features devtools --example incremental_inspector -- --nodes 10000`.
-Run `cargo bench -p meneau-core --bench layout` for Criterion layout benchmarks.
-Full site capture verification uses `python scripts/gallery.py --check` and
-`node scripts/site-test.cjs` after runtime capture.
+On the Windows reference machine, use `python scripts/dwm_resize.py` to sample the edges of two live DX12 windows.
+Run `python scripts/dx12_removal.py` to mark only the test process's device as removed. Each window must present with the replacement device.
+The probe does not restart the system graphics driver.
+The cadence command in the matrix binds the designated adapter and display positions.
 
-## Interpret the evidence
-
-A successful injected [device recovery test](../crates/meneau-window/src/tests.rs)
-leaves real device removal open. [Golden tests](../crates/meneau-render/src/golden_tests.rs)
-allow 1 LSB per channel for selected scenes. Incremental versus full GPU
-rendering requires zero differing pixels. A desktop cadence probe records
-session availability separately from those deterministic tests.
-
-Review [CI](https://github.com/moltapy/Meneau/actions/workflows/ci.yml)
-and [supply-chain](https://github.com/moltapy/Meneau/actions/workflows/supply-chain.yml)
-runs for the precise candidate commit. Historical [desktop decisions](adr/0002-desktop-capabilities.md)
-describe their own revisions.
+For earlier results, see the [0.3.1 gate register](verification/0.3.1-gate-signoff.md).
