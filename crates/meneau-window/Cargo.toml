@@ -70,7 +70,7 @@ objc2-app-kit = { version = "0.2.2", features = [
     "NSView",
     "NSWindow",
 ] }
-objc2-foundation = { version = "0.2.2", features = [
+objc2-foundation = { version = "0.3.2", features = [
     "NSArray",
     "NSData",
     "NSDictionary",
