@@ -5,6 +5,11 @@ use meneau_core::{
     kurbo::{self, Shape},
     peniko::{Blob, FontData},
 };
+use skrifa::{
+    FontRef, GlyphId, MetadataProvider,
+    instance::{LocationRef, Size},
+    raw::TableProvider,
+};
 use std::sync::Arc;
 use vello_cpu::{Glyph, Pixmap, RenderContext, RenderSettings, Resources};
 
@@ -39,21 +44,29 @@ pub fn reference_image(
     height: u16,
     font: &'static [u8],
 ) -> Result<Image, ReferenceError> {
-    let face = ttf_parser::Face::parse(font, 0).map_err(|_| ReferenceError::Font)?;
+    let face = FontRef::from_index(font, 0).map_err(|_| ReferenceError::Font)?;
+    // Missing tables otherwise yield default metrics, even for malformed input.
+    let metrics = face.metrics(Size::unscaled(), LocationRef::default());
+    if !(16..=16384).contains(&metrics.units_per_em) || face.hhea().is_err() || face.maxp().is_err()
+    {
+        return Err(ReferenceError::Font);
+    }
+    let charmap = face.charmap();
+    let advances = face.glyph_metrics(Size::unscaled(), LocationRef::default());
     let data = FontData::new(Blob::new(Arc::new(font)), 0);
     raster(scene, width, height, |ctx, resources, run| {
         let size = run.font_size;
-        let scale = size / face.units_per_em() as f32;
+        let scale = size / f32::from(metrics.units_per_em);
         let mut x = run.bounds.x;
-        let y = run.bounds.y + face.ascender() as f32 * scale;
+        let y = run.bounds.y + metrics.ascent * scale;
         let glyphs = run.text.chars().map(|c| {
-            let id = face.glyph_index(c).unwrap_or(ttf_parser::GlyphId(0));
+            let id = charmap.map(c).unwrap_or(GlyphId::NOTDEF);
             let glyph = Glyph {
-                id: id.0 as u32,
+                id: id.to_u32(),
                 x,
                 y,
             };
-            x += face.glyph_hor_advance(id).unwrap_or_default() as f32 * scale;
+            x += advances.advance_width(id).unwrap_or_default() * scale;
             glyph
         });
         ctx.set_paint(rgba(run.color));
@@ -113,8 +126,8 @@ pub fn retained_image(
                     let data = engine.font_data(first.font, weight);
                     let bold = data.as_ref().is_some_and(|f| {
                         weight.value() >= 600
-                            && ttf_parser::Face::parse(f.data.as_ref(), f.index).is_ok_and(|face| {
-                                !face.is_variable() && face.weight().to_number() < 600
+                            && FontRef::from_index(f.data.as_ref(), f.index).is_ok_and(|face| {
+                                face.axes().is_empty() && face.attributes().weight.value() < 600.
                             })
                     });
                     (data, bold)

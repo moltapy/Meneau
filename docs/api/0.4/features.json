@@ -65,7 +65,7 @@
     ],
     "software": [
       "dep:vello_cpu",
-      "dep:ttf-parser"
+      "dep:skrifa"
     ]
   },
   "meneau-test": {},

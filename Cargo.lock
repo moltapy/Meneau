@@ -1830,9 +1830,9 @@ dependencies = [
  "ordered-float",
  "parking_lot",
  "pollster",
+ "skrifa 0.40.0",
  "thiserror 2.0.21",
  "tracing",
- "ttf-parser",
  "vello_cpu",
  "wgpu",
 ]

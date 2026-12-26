@@ -33,13 +33,13 @@ Meneau is an independently developed Rust UI framework inspired by GPUI, MyGo an
 | [slotmap](https://docs.rs/crate/slotmap/1.1.1) | `1.1.1` | `Zlib` |
 | [smallvec](https://docs.rs/crate/smallvec/1.16.6) | `1.16.6` | `MIT OR Apache-2.0` |
 | [softbuffer](https://docs.rs/crate/softbuffer/0.4.8) | `0.4.8` | `MIT OR Apache-2.0` |
+| [skrifa](https://docs.rs/crate/skrifa/0.40.0) | `0.40.0` | `MIT OR Apache-2.0` |
 | [swash](https://docs.rs/crate/swash/0.2.11) | `0.2.11` | `Apache-2.0 OR MIT` |
 | [taffy](https://docs.rs/crate/taffy/0.17.0) | `0.17.0` | `MIT` |
 | [thiserror](https://docs.rs/crate/thiserror/2.0.21) | `2.0.21` | `MIT OR Apache-2.0` |
 | [tokio](https://docs.rs/crate/tokio/1.54.1) | `1.54.1` | `MIT` |
 | [toml](https://docs.rs/crate/toml/1.2.2+spec-1.1.0) | `1.2.2+spec-1.1.0` | `MIT OR Apache-2.0` |
 | [tracing](https://docs.rs/crate/tracing/0.1.44) | `0.1.44` | `MIT` |
-| [ttf-parser](https://docs.rs/crate/ttf-parser/0.25.1) | `0.25.1` | `MIT OR Apache-2.0` |
 | [ui-events](https://docs.rs/crate/ui-events/0.3.0) | `0.3.0` | `Apache-2.0 OR MIT` |
 | [unicode-script](https://docs.rs/crate/unicode-script/0.5.9) | `0.5.9` | `MIT OR Apache-2.0` |
 | [unicode-segmentation](https://docs.rs/crate/unicode-segmentation/1.13.3) | `1.13.3` | `MIT OR Apache-2.0` |

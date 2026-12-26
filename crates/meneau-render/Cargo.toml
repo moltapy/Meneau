@@ -19,12 +19,12 @@ default = ["gpu"]
 # to `<5.5` so unlocked Rust 1.92 consumers never resolve 5.5+ (MSRV 1.90).
 gpu = ["dep:vello_cpu","dep:bytemuck", "dep:ordered-float", "dep:pollster", "dep:wgpu"]
 # The CPU backend: a full frame snapshot renderer with no GPU dependency.
-software = ["dep:vello_cpu", "dep:ttf-parser"]
+software = ["dep:vello_cpu", "dep:skrifa"]
 
 asset-reload = []
 
 [dependencies]
-ttf-parser = { version = "0.25", optional = true }
+skrifa = { version = "0.40", optional = true, default-features = false, features = ["std"] }
 vello_cpu = { workspace = true, optional = true }
 bytemuck = { workspace = true, optional = true }
 meneau-core.workspace = true
