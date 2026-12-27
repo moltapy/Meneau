@@ -97,6 +97,7 @@ pub fn meneau::desktop::Graphics::present_timings(&self, &meneau_kernel::frame::
 pub fn meneau::desktop::Graphics::profiled(meneau_render::gpu::viewport::DeviceGeneration) -> core::result::Result<Self, alloc::string::String>
 pub fn meneau::desktop::Graphics::with_incremental_paint(self) -> Self
 pub fn meneau::desktop::Graphics::with_present_timings(self) -> Self
+pub fn meneau::desktop::Graphics::with_srgb(self, bool) -> Self
 pub fn meneau::desktop::PresentTimings::clone(&self) -> Self
 pub fn meneau::desktop::PresentTimings::default() -> Self
 pub fn meneau::desktop::PresentTimings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

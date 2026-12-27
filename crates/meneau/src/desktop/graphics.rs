@@ -43,6 +43,7 @@ pub struct Graphics {
     timings: Option<std::sync::Mutex<Option<(WindowKey, u64, PresentTimings)>>>,
     profile: bool,
     incremental: bool,
+    srgb: Option<bool>,
     instance: wgpu::Instance,
     adapter: wgpu::Adapter,
     /// Shared plugin device.
@@ -115,6 +116,7 @@ impl Graphics {
             profile,
             timings: None,
             incremental: false,
+            srgb: None,
             instance,
             adapter,
             device,
@@ -137,6 +139,17 @@ impl Graphics {
     #[must_use]
     pub fn with_present_timings(mut self) -> Self {
         self.timings = Some(Default::default());
+        self
+    }
+
+    /// Select the surface transfer function before creating the first window.
+    /// Passing false requests encoded-space blending, matching the default CPU
+    /// renderer. True requests linear-light blending through an sRGB view.
+    /// With no preference, or if the paired format is unavailable, the
+    /// platform's preferred format is preserved.
+    #[must_use]
+    pub fn with_srgb(mut self, srgb: bool) -> Self {
+        self.srgb = Some(srgb);
         self
     }
 
@@ -169,6 +182,23 @@ pub(super) struct Target {
     previous: Option<crate::core::Scene>,
     generation: DeviceGeneration,
 }
+fn preferred_format(
+    default: wgpu::TextureFormat,
+    formats: &[wgpu::TextureFormat],
+    srgb: bool,
+) -> wgpu::TextureFormat {
+    let paired = if srgb {
+        default.add_srgb_suffix()
+    } else {
+        default.remove_srgb_suffix()
+    };
+    if formats.contains(&paired) {
+        paired
+    } else {
+        default
+    }
+}
+
 impl Target {
     fn color_target(
         gfx: &Graphics,
@@ -200,9 +230,15 @@ impl Target {
             .instance
             .create_surface(window)
             .map_err(|e| e.to_string())?;
-        let config = surface
+        let mut config = surface
             .get_default_config(&gfx.adapter, size.0, size.1)
             .ok_or("incompatible presentation adapter")?;
+        if let Some(srgb) = gfx.srgb
+            && (config.format.remove_srgb_suffix() != config.format) != srgb
+        {
+            let caps = surface.get_capabilities(&gfx.adapter);
+            config.format = preferred_format(config.format, &caps.formats, srgb);
+        }
         let renderer = GpuRenderer::new_with_device(
             gfx.device.clone(),
             gfx.queue.clone(),
@@ -390,5 +426,54 @@ impl Target {
             t.surface.configure(t.renderer.device(), &t.config)
         }
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::*;
+    use wgpu::TextureFormat::*;
+    #[test]
+    fn paired_surface_formats_preserve_channel_order_and_fallback() {
+        let formats = [Bgra8UnormSrgb, Rgba8Unorm, Bgra8Unorm];
+        assert_eq!(
+            preferred_format(Bgra8UnormSrgb, &formats, false),
+            Bgra8Unorm
+        );
+        assert_eq!(preferred_format(Bgra8Unorm, &formats, true), Bgra8UnormSrgb);
+        assert_eq!(
+            preferred_format(Bgra8UnormSrgb, &formats[..2], false),
+            Bgra8UnormSrgb
+        );
+        assert_eq!(
+            preferred_format(Rgba16Float, &[Rgba16Float], true),
+            Rgba16Float
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires an interactive Windows desktop and a GPU"]
+    fn desktop_surface_format_live() {
+        use crate::window::winit::platform::windows::EventLoopBuilderExtWindows;
+        let event_loop = EventLoop::builder().with_any_thread(true).build().unwrap();
+        #[allow(deprecated)]
+        let window = Arc::new(
+            event_loop
+                .create_window(Window::default_attributes().with_visible(false))
+                .unwrap(),
+        );
+        let gfx = Graphics::compact(DeviceGeneration(1))
+            .unwrap()
+            .with_incremental_paint();
+        let original = Target::new(&gfx, window.clone(), (320, 240)).unwrap();
+        let before = original.config.format;
+        drop(original);
+        let target = Target::new(&gfx.with_srgb(false), window, (320, 240)).unwrap();
+        eprintln!("desktop surface: {before:?} -> {:?}", target.config.format);
+        assert_eq!(
+            target.config.format,
+            target.config.format.remove_srgb_suffix()
+        );
     }
 }

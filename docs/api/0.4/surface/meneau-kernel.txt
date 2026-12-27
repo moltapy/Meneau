@@ -308,6 +308,8 @@ pub fn meneau_kernel::NodeDesc::at(self, meneau_core::geometry::Rect) -> Self
 pub fn meneau_kernel::NodeDesc::clone(&self) -> Self
 pub fn meneau_kernel::NodeDesc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn meneau_kernel::NodeDesc::new(meneau_kernel::WidgetKind) -> Self
+pub fn meneau_kernel::NodeDesc::set_run_selection(&mut self, (usize, usize), (usize, usize))
+pub fn meneau_kernel::NodeDesc::set_text_value(&mut self, impl core::convert::Into<alloc::rcs::arc::Arc<str>>)
 pub fn meneau_kernel::NodeId::clone(&self) -> Self
 pub fn meneau_kernel::NodeId::eq(&self, &Self) -> bool
 pub fn meneau_kernel::NodeId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
