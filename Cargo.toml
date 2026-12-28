@@ -35,7 +35,7 @@ cosmic-text = "0.19.0"
 concurrent-queue = "2.5"
 tokio = { version = "1.54", default-features = false }
 criterion = "0.8.2"
-fontdb = "0.23"
+fontdb = "0.24"
 insta = "1.49.0"
 meneau-config = { default-features = false, version = "0.4.0", path = "crates/meneau-config" }
 meneau-core = { default-features = false, version = "0.4.0", path = "crates/meneau-core" }
