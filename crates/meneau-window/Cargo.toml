@@ -49,7 +49,7 @@ windows-sys = { version = "0.61", features = [
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.5"
-objc2-app-kit = { version = "0.2.2", features = [
+objc2-app-kit = { version = "0.3.2", features = [
     "NSAppearance",
     "NSApplication",
     "NSBitmapImageRep",
